@@ -5,6 +5,9 @@
 #include "raylib.h"
 #include "resource_dir.h"   // SearchAndSetResourceDir() from the Raylib QuickStart template
 #include "core/FileException.h"
+#include "core/Theme.h"
+#include "ui/widgets/Fonts.h"
+#include "ui/widgets/Widget.h"
 
 // The program's working folder becomes "resources" at startup (see startUp()).
 // The data folder sits next to it in the project folder, so from inside
@@ -21,11 +24,16 @@ void Application::run()
 
     // The main loop: one pass = one frame on screen.
     // WindowShouldClose() becomes true when the user closes the window.
-    // (Esc also closes it for now; in Stage 2 Esc will mean "go back".)
     while (!WindowShouldClose())
     {
+        // 1. Input: widgets read the mouse and keyboard.
+        Widget::beginFrame();
+        gallery.update(getColumnArea());
+
+        // 2. Drawing.
         BeginDrawing();
         drawFrame();
+        Widget::endFrame();   // tooltip on top + mouse cursor
         EndDrawing();
     }
 
@@ -43,10 +51,20 @@ void Application::startUp()
     SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
     SetTargetFPS(60);
 
+    // By default raylib closes the window when Esc is pressed. In FASTagram
+    // Esc means "cancel / go back", so we switch that off. (KEY_NULL = no key.)
+    SetExitKey(KEY_NULL);
+
     // Find the "resources" folder and make it the working folder, so files
     // can be loaded with short paths. This works whether the program is
     // started from Visual Studio or directly from bin/Debug.
-    if (!SearchAndSetResourceDir("resources"))
+    bool resourcesFound = SearchAndSetResourceDir("resources");
+
+    // Load Inter from resources/fonts (falls back to the built-in font if
+    // the files cannot be found).
+    Fonts::load();
+
+    if (!resourcesFound)
     {
         startupError = "Could not find the resources folder.";
         std::cout << "[FASTagram] Startup problem: " << startupError << std::endl;
@@ -75,43 +93,53 @@ void Application::startUp()
     }
 }
 
-void Application::drawFrame() const
+Rectangle Application::getColumnArea() const
 {
-    int screenWidth = GetScreenWidth();
-    int screenHeight = GetScreenHeight();
+    float screenWidth = static_cast<float>(GetScreenWidth());
+    float screenHeight = static_cast<float>(GetScreenHeight());
 
     // The app is drawn inside a column that is at most 480 px wide.
     // On a wide window the column is centred; on a narrow one it fills the width.
-    int columnWidth = COLUMN_WIDTH;
+    float columnWidth = static_cast<float>(COLUMN_WIDTH);
     if (screenWidth < columnWidth)
     {
         columnWidth = screenWidth;
     }
-    int columnX = (screenWidth - columnWidth) / 2;
+    float columnX = (screenWidth - columnWidth) / 2.0f;
 
-    ClearBackground(LIGHTGRAY);
-    DrawRectangle(columnX, 0, columnWidth, screenHeight, RAYWHITE);
+    Rectangle column = { columnX, 0.0f, columnWidth, screenHeight };
+    return column;
+}
 
-    // Title, centred inside the column. MeasureText tells us how wide
-    // the text will be, so we can work out where it should start.
-    const char* title = "FASTagram";
-    int titleWidth = MeasureText(title, 40);
-    DrawText(title, columnX + (columnWidth - titleWidth) / 2, 80, 40, DARKGRAY);
+void Application::drawFrame() const
+{
+    // Colours always come from the current theme, so switching between
+    // light and dark changes the whole window in the same frame.
+    const Theme& theme = Theme::current();
+    Rectangle column = getColumnArea();
 
-    const char* subtitle = "Stage 1: foundation ready";
-    int subtitleWidth = MeasureText(subtitle, 20);
-    DrawText(subtitle, columnX + (columnWidth - subtitleWidth) / 2, 140, 20, GRAY);
+    ClearBackground(Widget::toRaylib(theme.getBackdrop()));
+    DrawRectangleRec(column, Widget::toRaylib(theme.getBackground()));
 
-    // If startup failed, show the problem in the window as well.
+    gallery.draw(column);
+
+    // If startup failed, show the problem on top as well.
     if (!startupError.empty())
     {
-        DrawText("Startup problem:", columnX + 20, 200, 20, RED);
-        DrawText(startupError.c_str(), columnX + 20, 230, 10, RED);
+        Rectangle box = { column.x + 16.0f, column.y + 70.0f, column.width - 32.0f, 70.0f };
+        Widget::drawRoundedRect(box, 10.0f, Widget::toRaylib(theme.getSurface()));
+        Widget::drawRoundedOutline(box, 10.0f, 1.5f, Widget::toRaylib(theme.getDanger()));
+        Fonts::drawText("Startup problem:", box.x + 12.0f, box.y + 12.0f, Theme::FONT_BODY,
+                        Widget::toRaylib(theme.getDanger()), true);
+        Fonts::drawText(Fonts::fitText(startupError, box.width - 24.0f, Theme::FONT_CAPTION),
+                        box.x + 12.0f, box.y + 40.0f, Theme::FONT_CAPTION,
+                        Widget::toRaylib(theme.getTextMain()));
     }
 }
 
 void Application::shutDown()
 {
     // Later stages will save all data here before closing.
+    Fonts::unload();   // fonts live in graphics memory, so free them before the window closes
     CloseWindow();
 }

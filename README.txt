@@ -52,3 +52,8 @@ the model's data).
 External libraries
 ------------------
 raylib only (see build/external/raylib-master/LICENSE).
+
+The interface font is Inter (SIL Open Font License 1.1), stored in
+resources/fonts together with its licence. If the font files are missing,
+the program falls back to raylib's built-in font. All assets and their
+licences are listed in CREDITS.txt.

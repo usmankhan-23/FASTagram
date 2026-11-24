@@ -305,20 +305,51 @@
     <ClInclude Include="src\core\BinaryIO.h" />
     <ClInclude Include="src\core\FileException.h" />
     <ClInclude Include="src\core\Serializable.h" />
+    <ClInclude Include="src\core\Theme.h" />
+    <ClInclude Include="src\core\ThemeColour.h" />
     <ClInclude Include="src\core\Time.h" />
     <ClInclude Include="src\resource_dir.h" />
     <ClInclude Include="src\services\FileManager.h" />
+    <ClInclude Include="src\ui\screens\WidgetGallery.h" />
+    <ClInclude Include="src\ui\widgets\Avatar.h" />
+    <ClInclude Include="src\ui\widgets\Button.h" />
+    <ClInclude Include="src\ui\widgets\Fonts.h" />
+    <ClInclude Include="src\ui\widgets\Icons.h" />
+    <ClInclude Include="src\ui\widgets\Modal.h" />
+    <ClInclude Include="src\ui\widgets\ScrollView.h" />
+    <ClInclude Include="src\ui\widgets\Slider.h" />
+    <ClInclude Include="src\ui\widgets\TextBox.h" />
+    <ClInclude Include="src\ui\widgets\Toast.h" />
+    <ClInclude Include="src\ui\widgets\Toggle.h" />
+    <ClInclude Include="src\ui\widgets\Widget.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\app\Application.cpp" />
     <ClCompile Include="src\app\main.cpp" />
     <ClCompile Include="src\core\BinaryIO.cpp" />
     <ClCompile Include="src\core\FileException.cpp" />
+    <ClCompile Include="src\core\Theme.cpp" />
+    <ClCompile Include="src\core\ThemeColour.cpp" />
     <ClCompile Include="src\core\Time.cpp" />
     <ClCompile Include="src\services\FileManager.cpp" />
+    <ClCompile Include="src\ui\screens\WidgetGallery.cpp" />
+    <ClCompile Include="src\ui\widgets\Avatar.cpp" />
+    <ClCompile Include="src\ui\widgets\Button.cpp" />
+    <ClCompile Include="src\ui\widgets\Fonts.cpp" />
+    <ClCompile Include="src\ui\widgets\Icons.cpp" />
+    <ClCompile Include="src\ui\widgets\Modal.cpp" />
+    <ClCompile Include="src\ui\widgets\ScrollView.cpp" />
+    <ClCompile Include="src\ui\widgets\Slider.cpp" />
+    <ClCompile Include="src\ui\widgets\TextBox.cpp" />
+    <ClCompile Include="src\ui\widgets\Toast.cpp" />
+    <ClCompile Include="src\ui\widgets\Toggle.cpp" />
+    <ClCompile Include="src\ui\widgets\Widget.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="resources\fonts\.gitkeep" />
+    <None Include="resources\fonts\Inter-LICENSE.txt" />
+    <None Include="resources\fonts\Inter-Regular.ttf" />
+    <None Include="resources\fonts\Inter-SemiBold.ttf" />
     <None Include="resources\icons\.gitkeep" />
     <None Include="resources\images\art\.gitkeep" />
     <None Include="resources\images\avatars\.gitkeep" />

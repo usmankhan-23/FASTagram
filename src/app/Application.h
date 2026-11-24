@@ -2,7 +2,9 @@
 
 #include <string>
 
+#include "raylib.h"
 #include "services/FileManager.h"
+#include "ui/screens/WidgetGallery.h"
 
 // Application is the top of the program (the App layer).
 // Its job, as described in the handbook:
@@ -38,7 +40,15 @@ private:
     void drawFrame() const;   // const: drawing only reads the Application
     void shutDown();
 
+    // The centred app column for the current window size: at most 480 px
+    // wide, centred on wide windows, full width on narrow ones.
+    Rectangle getColumnArea() const;
+
     FileManager fileManager;
+
+    // TEMPORARY (part 2A): the widget gallery. Replaced by the
+    // ScreenManager in part 2B.
+    WidgetGallery gallery;
 
     // Empty when startup worked. Otherwise holds a message that is shown
     // in the window instead of crashing (the start of feature D3).
