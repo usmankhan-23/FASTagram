@@ -24,11 +24,12 @@ A layer may include only the layers below it, never the layers above it.
 
   src/app       Application and main.cpp: create the managers, open the
                 window and run the main loop.
-  src/ui        Widgets (src/ui/widgets) and screens (src/ui/screens).
+  src/ui        Widgets (src/ui/widgets) and screens (src/ui/screens),
+                run by the ScreenManager.
   src/services  Managers such as FileManager.
   src/models    The data classes (accounts, posts, messages, ...).
   src/core      Small shared pieces: Serializable, Time, BinaryIO,
-                FileException.
+                FileException, Theme, ThemeColour.
 
 Dependency direction: App -> UI -> Services -> Models -> Core.
 
@@ -45,8 +46,27 @@ it in, so a crash during saving cannot destroy the previous data.
 
 Drawing design
 --------------
-To be decided in Stage 2 (view classes or a draw method that only reads
-the model's data).
+FASTagram uses VIEW CLASSES (the stronger design of handbook section 4).
+Model classes never include anything from src/ui and contain no drawing
+code. Instead, a view class in src/ui/widgets draws a model: PostCard
+draws a post (and a small tile of it for the Explore and Profile grids),
+and the screens draw comments, messages and notifications from their data.
+
+Screens: every page derives from the abstract Screen class. The
+ScreenManager keeps the five tab screens alive and owns a stack of detail
+screens (opened with "new", deleted when going back with the back arrow
+or Esc).
+
+Stage 2 note: until the model and service classes exist (Stage 3), the
+screens show sample data from the temporary SampleContent class.
+
+
+Keyboard shortcuts
+------------------
+Esc       go back / cancel a dialog
+Ctrl+N    new post
+F11       full screen on/off
+F1        layout overlay (outlines every control)
 
 
 External libraries

@@ -639,7 +639,9 @@ void ProfileScreen::draw(Rectangle area) const
     {
         requestsRow.draw();
         Rectangle row = requestsRow.getBounds();
-        Fonts::drawText("Follow requests", row.x + 8.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
+        // Same layout as the Groups row: icon, then the label.
+        Icons::draw(Icons::USER, { row.x + 20.0f, row.y + 24.0f }, 20.0f, Widget::toRaylib(theme.getPrimary()));
+        Fonts::drawText("Follow requests", row.x + 40.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
         int pending = SampleContent::getPendingRequestCount();
         if (pending > 0)
         {

@@ -226,11 +226,20 @@ void TextBox::draw() const
             shown = std::string(text.size(), '*');
         }
 
-        // If the text is longer than the box, show only its end (the part
-        // being typed), by removing characters from the front.
-        while (!shown.empty() && Fonts::measureWidth(shown, fontSize) > availableWidth)
+        // If the text is longer than the box:
+        // - while typing, show its END (the part being typed), by removing
+        //   characters from the front;
+        // - otherwise show its START and finish it with "...".
+        if (focused)
         {
-            shown.erase(0, 1);
+            while (!shown.empty() && Fonts::measureWidth(shown, fontSize) > availableWidth)
+            {
+                shown.erase(0, 1);
+            }
+        }
+        else
+        {
+            shown = Fonts::fitText(shown, availableWidth, fontSize);
         }
         Fonts::drawText(shown, textX, textY, fontSize, toRaylib(theme.getTextMain()));
 
