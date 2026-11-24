@@ -3,7 +3,6 @@
 #include "core/Theme.h"
 #include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
-#include "ui/screens/TagScreen.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
@@ -418,10 +417,10 @@ void PostDetailScreen::update(Rectangle area)
     }
 
     // ----- React -----
-    std::string link = card.getClickedLink();
-    if (!link.empty() && link[0] == '#')
+    openLink(card.getClickedLink());
+    if (card.wasAuthorClicked())
     {
-        manager.push(new TagScreen(manager, link));
+        openAuthor(card.getAuthorName());
     }
 
     int commentToDelete = -1;

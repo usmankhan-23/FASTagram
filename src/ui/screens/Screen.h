@@ -56,6 +56,11 @@ protected:
     // switch tabs, or show the shared toast and dialog.
     ScreenManager& manager;
 
+    // Shared navigation helpers (feature P6): a "#tag" opens the tag page,
+    // an "@name" opens that person's profile; an author name opens the profile.
+    void openLink(const std::string& link);
+    void openAuthor(const std::string& authorName);
+
     // Small drawing helpers shared by all screens.
     static void drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,
                                const std::string& message);

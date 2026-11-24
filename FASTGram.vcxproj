@@ -310,11 +310,14 @@
     <ClInclude Include="src\core\Time.h" />
     <ClInclude Include="src\resource_dir.h" />
     <ClInclude Include="src\services\FileManager.h" />
+    <ClInclude Include="src\ui\screens\EditProfileScreen.h" />
     <ClInclude Include="src\ui\screens\ExploreScreen.h" />
+    <ClInclude Include="src\ui\screens\FollowRequestsScreen.h" />
     <ClInclude Include="src\ui\screens\HomeScreen.h" />
     <ClInclude Include="src\ui\screens\LoginScreen.h" />
     <ClInclude Include="src\ui\screens\NewPostScreen.h" />
     <ClInclude Include="src\ui\screens\NotificationScreen.h" />
+    <ClInclude Include="src\ui\screens\PeopleListScreen.h" />
     <ClInclude Include="src\ui\screens\PostDetailScreen.h" />
     <ClInclude Include="src\ui\screens\ProfileScreen.h" />
     <ClInclude Include="src\ui\screens\SampleContent.h" />
@@ -322,6 +325,7 @@
     <ClInclude Include="src\ui\screens\ScreenManager.h" />
     <ClInclude Include="src\ui\screens\SettingsScreen.h" />
     <ClInclude Include="src\ui\screens\SignUpScreen.h" />
+    <ClInclude Include="src\ui\screens\SwitchAccountScreen.h" />
     <ClInclude Include="src\ui\screens\TagScreen.h" />
     <ClInclude Include="src\ui\widgets\Avatar.h" />
     <ClInclude Include="src\ui\widgets\BottomBar.h" />
@@ -347,11 +351,14 @@
     <ClCompile Include="src\core\ThemeColour.cpp" />
     <ClCompile Include="src\core\Time.cpp" />
     <ClCompile Include="src\services\FileManager.cpp" />
+    <ClCompile Include="src\ui\screens\EditProfileScreen.cpp" />
     <ClCompile Include="src\ui\screens\ExploreScreen.cpp" />
+    <ClCompile Include="src\ui\screens\FollowRequestsScreen.cpp" />
     <ClCompile Include="src\ui\screens\HomeScreen.cpp" />
     <ClCompile Include="src\ui\screens\LoginScreen.cpp" />
     <ClCompile Include="src\ui\screens\NewPostScreen.cpp" />
     <ClCompile Include="src\ui\screens\NotificationScreen.cpp" />
+    <ClCompile Include="src\ui\screens\PeopleListScreen.cpp" />
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp" />
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp" />
     <ClCompile Include="src\ui\screens\SampleContent.cpp" />
@@ -359,6 +366,7 @@
     <ClCompile Include="src\ui\screens\ScreenManager.cpp" />
     <ClCompile Include="src\ui\screens\SettingsScreen.cpp" />
     <ClCompile Include="src\ui\screens\SignUpScreen.cpp" />
+    <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp" />
     <ClCompile Include="src\ui\screens\TagScreen.cpp" />
     <ClCompile Include="src\ui\widgets\Avatar.cpp" />
     <ClCompile Include="src\ui\widgets\BottomBar.cpp" />

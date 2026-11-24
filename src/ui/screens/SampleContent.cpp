@@ -1,12 +1,16 @@
 #include "ui/screens/SampleContent.h"
 
+// ---------------------------------------------------------------------------
+// Sample posts
+// ---------------------------------------------------------------------------
+
 void SampleContent::loadPost(int index, PostCard& card)
 {
     // Every post kind of the Core features appears at least once.
     if (index == 0)
     {
         card.setKind(PostCard::PHOTO);
-        card.setAuthor("Ayesha Rehman", "Student");
+        card.setAuthor(names[0], "Student");
         card.setTimeLabel("2 min ago");
         card.setAgeMinutes(2);
         card.setCaption("Golden hour over the main block after the last lab. #fastlife #campus");
@@ -17,7 +21,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 1)
     {
         card.setKind(PostCard::TEXT);
-        card.setAuthor("Hamza Khan", "Student");
+        card.setAuthor(names[1], "Student");
         card.setTimeLabel("18 min ago");
         card.setAgeMinutes(18);
         card.setCaption("Does anyone have the notes for OOP lecture 12? @ayesha.r said she wrote them down. #oop");
@@ -27,7 +31,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 2)
     {
         card.setKind(PostCard::POLL);
-        card.setAuthor("Robotics Society", "Society");
+        card.setAuthor(names[4], "Society");
         card.setTimeLabel("1 h ago");
         card.setAgeMinutes(60);
         card.setCaption("Which day works best for the robotics workshop?");
@@ -40,7 +44,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 3)
     {
         card.setKind(PostCard::CAROUSEL);
-        card.setAuthor("Sara Ahmed", "Student");
+        card.setAuthor(names[2], "Student");
         card.setTimeLabel("3 h ago");
         card.setAgeMinutes(180);
         card.setCaption("Highlights from Procom day! #procom #fastlife");
@@ -51,7 +55,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 4)
     {
         card.setKind(PostCard::PHOTO);
-        card.setAuthor("Dr. Imran Ali", "Faculty");
+        card.setAuthor(names[3], "Faculty");
         card.setTimeLabel("Yesterday");
         card.setAgeMinutes(1500);
         card.setCaption("Lab 3 is open for the evening batch this week. #labs");
@@ -62,7 +66,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 5)
     {
         card.setKind(PostCard::NOTICE);
-        card.setAuthor("Admin Office", "Admin");
+        card.setAuthor(names[6], "Admin");
         card.setTimeLabel("2 h ago");
         card.setAgeMinutes(120);
         card.setTitle("Mid-term exams start on Monday");
@@ -73,7 +77,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 6)
     {
         card.setKind(PostCard::LOST_FOUND);
-        card.setAuthor("Hamza Khan", "Student");
+        card.setAuthor(names[1], "Student");
         card.setTimeLabel("5 h ago");
         card.setAgeMinutes(300);
         card.setLostOrFound("Lost");
@@ -87,7 +91,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else if (index == 7)
     {
         card.setKind(PostCard::TEXT);
-        card.setAuthor("Sara Ahmed", "Student");
+        card.setAuthor(names[2], "Student");
         card.setTimeLabel("2 days ago");
         card.setAgeMinutes(2880);
         card.setCaption("Study group for Linear Algebra this Thursday at 4 pm. Everyone is welcome! #study");
@@ -97,7 +101,7 @@ void SampleContent::loadPost(int index, PostCard& card)
     else
     {
         card.setKind(PostCard::PHOTO);
-        card.setAuthor("Robotics Society", "Society");
+        card.setAuthor(names[4], "Society");
         card.setTimeLabel("3 days ago");
         card.setAgeMinutes(4320);
         card.setCaption("Our line-follower robot finally works! #robotics #procom");
@@ -107,27 +111,60 @@ void SampleContent::loadPost(int index, PostCard& card)
     }
 }
 
-std::string SampleContent::getCurrentUserName()
+// ---------------------------------------------------------------------------
+// Sample people and shared state (static members)
+// ---------------------------------------------------------------------------
+
+std::string SampleContent::names[PERSON_COUNT] = {
+    "Ayesha Rehman", "Hamza Khan", "Sara Ahmed", "Dr. Imran Ali",
+    "Robotics Society", "FAST Buddy", "Admin Office", "Zainab Malik"
+};
+std::string SampleContent::bios[PERSON_COUNT] = {
+    "CS student. Coffee, code and campus photos.",
+    "Robotics and late-night labs.",
+    "Procom volunteer.",
+    "Assistant Professor, Computer Science.",
+    "Building robots on campus since 2009.",
+    "Your practice partner. I reply to every message.",
+    "Official campus notices.",
+    "Photography club."
+};
+bool SampleContent::privateAccounts[PERSON_COUNT] = { false, false, false, false, false, false, false, true };
+bool SampleContent::followedByMe[PERSON_COUNT] = { false, true, true, true, true, false, false, false };
+int SampleContent::followerCounts[PERSON_COUNT] = { 128, 96, 210, 340, 512, 1, 980, 75 };
+int SampleContent::followingCounts[PERSON_COUNT] = { 180, 140, 160, 40, 20, 0, 5, 90 };
+int SampleContent::currentUser = 0;
+std::vector<int> SampleContent::openAccounts = { 0 };
+int SampleContent::requestFrom[2] = { 7, 1 };   // Zainab Malik and Hamza Khan
+int SampleContent::requestStates[2] = { REQUEST_PENDING, REQUEST_PENDING };
+
+static bool isValidPerson(int index)
 {
-    return "Ayesha Rehman";
+    return index >= 0 && index < SampleContent::PERSON_COUNT;
 }
 
 std::string SampleContent::getPersonName(int index)
 {
-    const char* names[PERSON_COUNT] = { "Ayesha Rehman", "Hamza Khan", "Sara Ahmed", "Dr. Imran Ali",
-                                        "Robotics Society", "FAST Buddy", "Admin Office" };
-    if (index < 0 || index >= PERSON_COUNT)
+    if (!isValidPerson(index))
     {
         return "";
     }
     return names[index];
 }
 
+void SampleContent::setPersonName(int index, const std::string& name)
+{
+    if (isValidPerson(index))
+    {
+        names[index] = name;
+    }
+}
+
 std::string SampleContent::getPersonUsername(int index)
 {
     const char* usernames[PERSON_COUNT] = { "ayesha.r", "hamza.k", "sara.a", "imran.ali",
-                                            "robotics", "fast.buddy", "admin" };
-    if (index < 0 || index >= PERSON_COUNT)
+                                            "robotics", "fast.buddy", "admin", "zainab.m" };
+    if (!isValidPerson(index))
     {
         return "";
     }
@@ -138,18 +175,214 @@ std::string SampleContent::getPersonType(int index)
 {
     // "Bot" is the practice-partner account (feature M6).
     const char* types[PERSON_COUNT] = { "Student", "Student", "Student", "Faculty",
-                                        "Society", "Bot", "Admin" };
-    if (index < 0 || index >= PERSON_COUNT)
+                                        "Society", "Bot", "Admin", "Student" };
+    if (!isValidPerson(index))
     {
         return "";
     }
     return types[index];
 }
 
+std::string SampleContent::getPersonBio(int index)
+{
+    if (!isValidPerson(index))
+    {
+        return "";
+    }
+    return bios[index];
+}
+
+void SampleContent::setPersonBio(int index, const std::string& bio)
+{
+    if (isValidPerson(index))
+    {
+        bios[index] = bio;
+    }
+}
+
+int SampleContent::findPersonByName(const std::string& name)
+{
+    for (int i = 0; i < PERSON_COUNT; i++)
+    {
+        if (names[i] == name)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int SampleContent::findPersonByUsername(const std::string& username)
+{
+    for (int i = 0; i < PERSON_COUNT; i++)
+    {
+        if (getPersonUsername(i) == username)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool SampleContent::isPrivate(int index)
+{
+    return isValidPerson(index) && privateAccounts[index];
+}
+
+void SampleContent::setPrivate(int index, bool isPrivateAccount)
+{
+    if (isValidPerson(index))
+    {
+        privateAccounts[index] = isPrivateAccount;
+    }
+}
+
 bool SampleContent::isFollowed(const std::string& personName)
 {
-    return personName == "Hamza Khan" || personName == "Sara Ahmed"
-        || personName == "Dr. Imran Ali" || personName == "Robotics Society";
+    return isFollowedIndex(findPersonByName(personName));
+}
+
+bool SampleContent::isFollowedIndex(int index)
+{
+    return isValidPerson(index) && followedByMe[index];
+}
+
+// One call keeps both sides consistent (feature R2): the other person's
+// follower count and the current user's following count change together.
+void SampleContent::setFollowed(int index, bool follow)
+{
+    if (!isValidPerson(index) || followedByMe[index] == follow)
+    {
+        return;
+    }
+    followedByMe[index] = follow;
+    if (follow)
+    {
+        followerCounts[index]++;
+        followingCounts[currentUser]++;
+    }
+    else
+    {
+        followerCounts[index]--;
+        followingCounts[currentUser]--;
+    }
+}
+
+int SampleContent::getFollowerCount(int index)
+{
+    if (!isValidPerson(index))
+    {
+        return 0;
+    }
+    return followerCounts[index];
+}
+
+int SampleContent::getFollowingCount(int index)
+{
+    if (!isValidPerson(index))
+    {
+        return 0;
+    }
+    return followingCounts[index];
+}
+
+int SampleContent::getRequestCount()
+{
+    return 2;
+}
+
+int SampleContent::getPendingRequestCount()
+{
+    int count = 0;
+    for (int i = 0; i < getRequestCount(); i++)
+    {
+        if (requestStates[i] == REQUEST_PENDING)
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
+int SampleContent::getRequestFrom(int request)
+{
+    return requestFrom[request];
+}
+
+int SampleContent::getRequestState(int request)
+{
+    return requestStates[request];
+}
+
+// The state only changes through this one method, and only from pending.
+// Accepting changes the counts of both people together.
+void SampleContent::answerRequest(int request, bool accept)
+{
+    if (requestStates[request] != REQUEST_PENDING)
+    {
+        return;
+    }
+    if (accept)
+    {
+        requestStates[request] = REQUEST_ACCEPTED;
+        followerCounts[currentUser]++;
+        followingCounts[requestFrom[request]]++;
+    }
+    else
+    {
+        requestStates[request] = REQUEST_DECLINED;
+    }
+}
+
+int SampleContent::getStreakDays(int index)
+{
+    const int streaks[PERSON_COUNT] = { 6, 2, 0, 1, 9, 0, 0, 3 };
+    if (!isValidPerson(index))
+    {
+        return 0;
+    }
+    return streaks[index];
+}
+
+int SampleContent::getCurrentUser()
+{
+    return currentUser;
+}
+
+std::string SampleContent::getCurrentUserName()
+{
+    return names[currentUser];
+}
+
+void SampleContent::setCurrentUser(int index)
+{
+    if (isValidPerson(index))
+    {
+        currentUser = index;
+        addOpenAccount(index);
+    }
+}
+
+int SampleContent::getOpenAccountCount()
+{
+    return static_cast<int>(openAccounts.size());
+}
+
+int SampleContent::getOpenAccount(int position)
+{
+    return openAccounts[position];
+}
+
+void SampleContent::addOpenAccount(int index)
+{
+    for (std::size_t i = 0; i < openAccounts.size(); i++)
+    {
+        if (openAccounts[i] == index)
+        {
+            return;   // already open
+        }
+    }
+    openAccounts.push_back(index);
 }
 
 std::string SampleContent::getTag(int index)

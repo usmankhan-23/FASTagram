@@ -4,6 +4,7 @@
 
 #include "core/Theme.h"
 #include "ui/screens/PostDetailScreen.h"
+#include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/widgets/Avatar.h"
@@ -61,6 +62,18 @@ ExploreScreen::ExploreScreen(ScreenManager& screenManager)
 std::string ExploreScreen::getTitle() const
 {
     return "Explore";
+}
+
+// Names may have changed (Edit profile, feature A4): refresh the authors.
+void ExploreScreen::onShow()
+{
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        PostCard fresh;
+        SampleContent::loadPost(static_cast<int>(i), fresh);
+        posts[i].setAuthor(fresh.getAuthorName(), fresh.getAccountType());
+    }
+    findMatches();
 }
 
 // Feature Q1/Q2: works out which people, tags and posts match the search.
@@ -253,7 +266,15 @@ void ExploreScreen::update(Rectangle area)
     }
     scroll.endInput();
 
-    // Clicks: tags open the tag page, tiles and post rows open the post.
+    // Clicks: people open their profile, tags open the tag page, tiles and
+    // post rows open the post.
+    for (std::size_t i = 0; i < matchingPeople.size(); i++)
+    {
+        if (personRows[matchingPeople[i]].wasClicked())
+        {
+            ProfileScreen::openProfile(manager, matchingPeople[i]);
+        }
+    }
     for (int i = 0; i < SampleContent::TAG_COUNT; i++)
     {
         if (tagChips[i].wasClicked())
@@ -267,61 +288,6 @@ void ExploreScreen::update(Rectangle area)
         {
             manager.push(new PostDetailScreen(manager, static_cast<int>(i)));
         }
-    }
-}
-
-// One square tile of the grid. Each kind of post gets a simple preview.
-void ExploreScreen::drawTile(int index) const
-{
-    const Theme& theme = Theme::current();
-    const PostCard& post = posts[index];
-    Rectangle tile = tiles[index].getBounds();
-    float padding = 10.0f;
-
-    if (post.getKind() == PostCard::PHOTO || post.getKind() == PostCard::CAROUSEL)
-    {
-        PostCard::drawPicture(tile, post.getPictureSeed(), PostCard::FILTER_NONE, 0.0f);
-        if (post.getKind() == PostCard::CAROUSEL)
-        {
-            // Two small squares in the corner mean "several pictures".
-            Color mark = { 255, 255, 255, 230 };
-            DrawRectangleLinesEx({ tile.x + tile.width - 24.0f, tile.y + 8.0f, 12.0f, 12.0f }, 2.0f, mark);
-            DrawRectangleLinesEx({ tile.x + tile.width - 20.0f, tile.y + 12.0f, 12.0f, 12.0f }, 2.0f, mark);
-        }
-    }
-    else
-    {
-        // Text-based posts: a soft square with a label and a few words.
-        DrawRectangleRec(tile, Widget::toRaylib(theme.getPrimarySoft()));
-        std::string label = "TEXT";
-        std::string text = post.getCaption();
-        if (post.getKind() == PostCard::POLL)
-        {
-            label = "POLL";
-        }
-        else if (post.getKind() == PostCard::NOTICE)
-        {
-            label = "NOTICE";
-            text = post.getTitle();
-        }
-        else if (post.getKind() == PostCard::LOST_FOUND)
-        {
-            label = "LOST & FOUND";
-            text = post.getTitle();
-        }
-        Fonts::drawText(label, tile.x + padding, tile.y + padding, 11, Widget::toRaylib(theme.getPrimary()), true);
-        std::vector<std::string> lines = Fonts::wrapText(text, tile.width - padding * 2.0f, Theme::FONT_CAPTION + 1);
-        for (std::size_t i = 0; i < lines.size() && i < 4; i++)
-        {
-            Fonts::drawText(lines[i], tile.x + padding, tile.y + padding + 20.0f + i * 18.0f,
-                            Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getTextMain()));
-        }
-    }
-
-    // A light layer while the mouse is over the tile.
-    if (tiles[index].isHovered())
-    {
-        DrawRectangleRec(tile, Color{ 255, 255, 255, 60 });
     }
 }
 
@@ -343,7 +309,7 @@ void ExploreScreen::draw(Rectangle area) const
         drawSectionTitle("PUBLIC POSTS", x, gridTitleY);
         for (std::size_t i = 0; i < tiles.size(); i++)
         {
-            drawTile(static_cast<int>(i));
+            PostCard::drawTile(tiles[i].getBounds(), posts[i], tiles[i].isHovered());
         }
     }
     else

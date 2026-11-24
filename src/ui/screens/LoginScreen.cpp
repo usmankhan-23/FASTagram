@@ -1,6 +1,7 @@
 #include "ui/screens/LoginScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SignUpScreen.h"
 #include "ui/widgets/Fonts.h"
@@ -114,11 +115,29 @@ void LoginScreen::tryLogIn()
 
     if (addAccountMode)
     {
-        manager.showToast("Account added: " + username);
+        // Stage 2: only the sample accounts exist, so the username must be
+        // one of them (for example "robotics"). It is added to the list of
+        // open accounts; Stage 3 asks the UserManager and the Session instead.
+        int person = SampleContent::findPersonByUsername(username);
+        if (person == -1)
+        {
+            usernameBox.setError("No sample account has this username (try \"robotics\").");
+            return;
+        }
+        SampleContent::addOpenAccount(person);
+        manager.showToast("Account added: " + SampleContent::getPersonName(person));
         manager.goBack();
     }
     else
     {
+        // TEMPORARY: a sample username (e.g. "robotics") signs in as that
+        // account; any other name uses the default sample student.
+        int person = SampleContent::findPersonByUsername(username);
+        if (person == -1)
+        {
+            person = 0;
+        }
+        SampleContent::setCurrentUser(person);
         manager.enterMainWindow();
     }
 }

@@ -778,3 +778,55 @@ void PostCard::drawPicture(Rectangle area, int seed, Filter filter, float streng
         DrawRectangleRec(area, Color{ 255, 255, 255, static_cast<unsigned char>(110 * strength) });
     }
 }
+
+void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
+{
+    const Theme& theme = Theme::current();
+    float padding = 10.0f;
+
+    if (post.kind == PHOTO || post.kind == CAROUSEL)
+    {
+        drawPicture(tile, post.pictureSeed, FILTER_NONE, 0.0f);
+        if (post.kind == CAROUSEL)
+        {
+            // Two small squares in the corner mean "several pictures".
+            Color mark = { 255, 255, 255, 230 };
+            DrawRectangleLinesEx({ tile.x + tile.width - 24.0f, tile.y + 8.0f, 12.0f, 12.0f }, 2.0f, mark);
+            DrawRectangleLinesEx({ tile.x + tile.width - 20.0f, tile.y + 12.0f, 12.0f, 12.0f }, 2.0f, mark);
+        }
+    }
+    else
+    {
+        // Text-based posts: a soft square with a label and a few words.
+        DrawRectangleRec(tile, toRaylib(theme.getPrimarySoft()));
+        std::string label = "TEXT";
+        std::string text = post.caption;
+        if (post.kind == POLL)
+        {
+            label = "POLL";
+        }
+        else if (post.kind == NOTICE)
+        {
+            label = "NOTICE";
+            text = post.title;
+        }
+        else if (post.kind == LOST_FOUND)
+        {
+            label = "LOST & FOUND";
+            text = post.title;
+        }
+        Fonts::drawText(label, tile.x + padding, tile.y + padding, 11, toRaylib(theme.getPrimary()), true);
+        std::vector<std::string> lines = Fonts::wrapText(text, tile.width - padding * 2.0f, Theme::FONT_CAPTION + 1);
+        for (std::size_t i = 0; i < lines.size() && i < 4; i++)
+        {
+            Fonts::drawText(lines[i], tile.x + padding, tile.y + padding + 20.0f + i * 18.0f,
+                            Theme::FONT_CAPTION + 1, toRaylib(theme.getTextMain()));
+        }
+    }
+
+    // A light layer while the mouse is over the tile.
+    if (hovered)
+    {
+        DrawRectangleRec(tile, Color{ 255, 255, 255, 60 });
+    }
+}

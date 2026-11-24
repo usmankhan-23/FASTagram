@@ -3,6 +3,10 @@
 #include <vector>
 
 #include "core/Theme.h"
+#include "ui/screens/ProfileScreen.h"
+#include "ui/screens/SampleContent.h"
+#include "ui/screens/ScreenManager.h"
+#include "ui/screens/TagScreen.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/Widget.h"
@@ -51,6 +55,35 @@ void Screen::onConfirmResult(int requestId, bool confirmed)
 void Screen::onToastAction(int actionId)
 {
     (void)actionId;
+}
+
+void Screen::openLink(const std::string& link)
+{
+    if (link.size() < 2)
+    {
+        return;
+    }
+    if (link[0] == '#')
+    {
+        manager.push(new TagScreen(manager, link));
+    }
+    else if (link[0] == '@')
+    {
+        int person = SampleContent::findPersonByUsername(link.substr(1));
+        if (person == -1)
+        {
+            manager.showToast("No account called " + link);
+        }
+        else
+        {
+            ProfileScreen::openProfile(manager, person);
+        }
+    }
+}
+
+void Screen::openAuthor(const std::string& authorName)
+{
+    ProfileScreen::openProfile(manager, SampleContent::findPersonByName(authorName));
 }
 
 void Screen::drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,

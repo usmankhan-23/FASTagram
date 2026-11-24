@@ -32,7 +32,6 @@ private:
 
     void rebuildOrder();
     bool comesBefore(int first, int second) const;
-    void openLink(const std::string& link);
 
     ScrollView scroll;
     Button sortButtons[3];

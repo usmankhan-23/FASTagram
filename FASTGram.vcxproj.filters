@@ -96,7 +96,13 @@
     <ClInclude Include="src\services\FileManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\EditProfileScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\ExploreScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\FollowRequestsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\HomeScreen.h">
@@ -109,6 +115,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\NotificationScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\PeopleListScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\PostDetailScreen.h">
@@ -130,6 +139,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\SignUpScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\SwitchAccountScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\TagScreen.h">
@@ -203,7 +215,13 @@
     <ClCompile Include="src\services\FileManager.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\EditProfileScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\ExploreScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\FollowRequestsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\HomeScreen.cpp">
@@ -216,6 +234,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\NotificationScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\PeopleListScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp">
@@ -237,6 +258,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\SignUpScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\TagScreen.cpp">

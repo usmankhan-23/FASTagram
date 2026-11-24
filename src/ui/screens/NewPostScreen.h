@@ -74,6 +74,10 @@ private:
     Button addOptionButton;
     Button removeOptionButton;
 
+    // Notice (feature X2)
+    TextBox noticeTitleBox;
+    TextBox noticeBodyBox;
+
     // Lost & Found
     Button lostFoundChips[2];
     int lostOrFound;          // 0 = Lost, 1 = Found

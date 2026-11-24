@@ -24,6 +24,7 @@ public:
     explicit ExploreScreen(ScreenManager& screenManager);
 
     std::string getTitle() const override;
+    void onShow() override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
@@ -31,7 +32,6 @@ private:
     void layoutBrowse(Rectangle area, float y);
     void layoutResults(Rectangle area, float y);
     void findMatches();
-    void drawTile(int index) const;
 
     TextBox searchBox;
     ScrollView scroll;

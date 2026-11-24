@@ -1,21 +1,54 @@
 #pragma once
 
 #include "ui/screens/Screen.h"
+#include "ui/widgets/Button.h"
+#include "ui/widgets/ScrollView.h"
 #include "ui/widgets/Toggle.h"
 
 // SettingsScreen (screen 11) - opened from the gear on the Profile tab.
-// Part 2B contains the Appearance section with the working light/dark
-// switch (feature T1). The window and account sections are added in part 2E.
+//   Appearance: light/dark theme switch (feature T1).
+//   Window:     full screen (F11) and the layout overlay (F1) (T2, T3).
+//   Account:    private account (A5), switch account (A7), export summary
+//               (D5), log out (A2) and delete account (A6, after an
+//               "Are you sure?" dialog).
 class SettingsScreen : public Screen
 {
 public:
     explicit SettingsScreen(ScreenManager& screenManager);
 
     std::string getTitle() const override;
+    void onConfirmResult(int requestId, bool confirmed) override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
 private:
+    static const int LOG_OUT_REQUEST = 1;
+    static const int DELETE_REQUEST = 2;
+
+    void drawToggleRow(Rectangle row, const std::string& label, const std::string& hint,
+                       const Toggle& toggle) const;
+    void drawLinkRow(const Button& row, const std::string& label, bool danger) const;
+
+    ScrollView scroll;
     Toggle darkThemeToggle;
-    Rectangle appearanceCard;
+    Toggle fullScreenToggle;
+    Toggle overlayToggle;
+    Toggle privateToggle;
+    Button switchAccountRow;
+    Button exportRow;
+    Button logOutRow;
+    Button deleteRow;
+
+    // Positions worked out in update()
+    float contentX;
+    float contentWidth;
+    float appearanceTitleY;
+    float windowTitleY;
+    float accountTitleY;
+    float aboutTitleY;
+    Rectangle darkRow;
+    Rectangle fullScreenRow;
+    Rectangle overlayRow;
+    Rectangle privateRow;
+    float windowInfoY;
 };

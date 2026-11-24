@@ -83,6 +83,10 @@ public:
     // static so other screens (Explore grid, New post preview) can reuse it.
     static void drawPicture(Rectangle area, int seed, Filter filter, float strength);
 
+    // Draws a small square preview of a post, used by grids (Explore and
+    // Profile). Each kind of post gets a simple preview.
+    static void drawTile(Rectangle tile, const PostCard& post, bool hovered);
+
 protected:
     int getHoverCursor() const override;   // the card itself is not a button
 

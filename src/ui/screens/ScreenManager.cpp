@@ -30,7 +30,7 @@ ScreenManager::ScreenManager()
     tabs[EXPLORE_TAB] = new ExploreScreen(*this);
     tabs[NEW_POST_TAB] = new NewPostScreen(*this);
     tabs[NOTIFICATIONS_TAB] = new NotificationScreen(*this);
-    tabs[PROFILE_TAB] = new ProfileScreen(*this);
+    tabs[PROFILE_TAB] = new ProfileScreen(*this, 0, true);   // the signed-in user's own profile
 
     // The program opens on the Login screen (handbook section 2).
     authStack.push_back(new LoginScreen(*this, false));

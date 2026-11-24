@@ -1,6 +1,7 @@
 #include "ui/screens/NewPostScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
@@ -26,6 +27,8 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
       optionCount(2),
       addOptionButton("Add option", Button::TEXT),
       removeOptionButton("Remove option", Button::TEXT),
+      noticeTitleBox("Notice title (e.g. Mid-terms start Monday)"),
+      noticeBodyBox("Details for everyone on campus"),
       lostOrFound(0),
       itemBox("What is it? (e.g. Blue water bottle)"),
       placeBox("Where? (e.g. Library, 2nd floor)"),
@@ -39,9 +42,6 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
         kindChips[i] = Button(kindNames[i], Button::CHIP);
     }
 
-    // Feature X2: only Faculty, Society and Admin accounts may post notices.
-    // The sample user is a Student, so the choice is shown but disabled.
-    kindChips[PostCard::NOTICE].setEnabled(false);
     kindChips[PostCard::NOTICE].setTooltip("Only Faculty, Society and Admin accounts can post notices");
 
     const char* filterNames[FILTER_COUNT] = { "None", "Grayscale", "Brightness", "Contrast", "Blur" };
@@ -63,6 +63,9 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
         optionBoxes[i] = TextBox("Option " + std::to_string(i + 1));
         optionBoxes[i].setMaxLength(40);
     }
+    noticeTitleBox.setMaxLength(80);
+    noticeBodyBox.setMaxLength(200);
+    noticeBodyBox.setShowCounter(true);
     itemBox.setMaxLength(60);
     placeBox.setMaxLength(60);
     strengthSlider.setValue(0.7f);
@@ -262,6 +265,8 @@ void NewPostScreen::resetForm()
     optionCount = 2;
     itemBox.setText("");
     placeBox.setText("");
+    noticeTitleBox.setText("");
+    noticeBodyBox.setText("");
     selectFilter(PostCard::FILTER_NONE);
     scroll.scrollToTop();
 }
@@ -302,6 +307,19 @@ void NewPostScreen::share()
             }
         }
     }
+    else if (kind == PostCard::NOTICE)
+    {
+        if (noticeTitleBox.getText().empty())
+        {
+            noticeTitleBox.setError("A notice needs a title.");
+            ready = false;
+        }
+        if (noticeBodyBox.getText().empty())
+        {
+            noticeBodyBox.setError("Add the details of the notice.");
+            ready = false;
+        }
+    }
     else if (kind == PostCard::LOST_FOUND)
     {
         if (itemBox.getText().empty())
@@ -330,6 +348,17 @@ void NewPostScreen::share()
 void NewPostScreen::update(Rectangle area)
 {
     receiveDroppedFile();
+
+    // Feature X2: only Faculty, Society and Admin accounts may post notices.
+    // Checked every frame, because Switch account (A7) can change the user.
+    // (In Stage 3 this is a virtual permission question on the Account.)
+    std::string type = SampleContent::getPersonType(SampleContent::getCurrentUser());
+    bool canPostNotice = (type == "Faculty" || type == "Society" || type == "Admin");
+    kindChips[PostCard::NOTICE].setEnabled(canPostNotice);
+    if (!canPostNotice && kind == PostCard::NOTICE)
+    {
+        selectKind(PostCard::PHOTO);
+    }
 
     scroll.setBounds(area);
     scroll.update();
@@ -371,6 +400,13 @@ void NewPostScreen::update(Rectangle area)
     else if (kind == PostCard::POLL)
     {
         y = layoutPollSection(x, y, width);
+    }
+    else if (kind == PostCard::NOTICE)
+    {
+        noticeTitleBox.setBounds({ x, y, width, FIELD_HEIGHT });
+        y += FIELD_HEIGHT + FIELD_GAP;
+        noticeBodyBox.setBounds({ x, y, width, FIELD_HEIGHT });
+        y += FIELD_HEIGHT + FIELD_GAP;
     }
     else if (kind == PostCard::LOST_FOUND)
     {
@@ -421,6 +457,11 @@ void NewPostScreen::update(Rectangle area)
         }
         addOptionButton.update();
         removeOptionButton.update();
+    }
+    else if (kind == PostCard::NOTICE)
+    {
+        noticeTitleBox.update();
+        noticeBodyBox.update();
     }
     else if (kind == PostCard::LOST_FOUND)
     {
@@ -613,6 +654,12 @@ void NewPostScreen::draw(Rectangle area) const
         }
         addOptionButton.draw();
         removeOptionButton.draw();
+    }
+    else if (kind == PostCard::NOTICE)
+    {
+        drawSectionTitle("NOTICE (PINNED FOR EVERYONE)", contentX, sectionTitleY);
+        noticeTitleBox.draw();
+        noticeBodyBox.draw();
     }
     else if (kind == PostCard::LOST_FOUND)
     {

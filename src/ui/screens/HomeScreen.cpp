@@ -4,7 +4,6 @@
 #include "ui/screens/PostDetailScreen.h"
 #include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
-#include "ui/screens/TagScreen.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
@@ -52,6 +51,14 @@ bool HomeScreen::showsLogo() const
 // feed and shows it from the top.
 void HomeScreen::onShow()
 {
+    // Names may have changed (Edit profile, feature A4): refresh only the
+    // author names, so likes and poll votes made here are kept.
+    for (std::size_t i = 0; i < cards.size(); i++)
+    {
+        PostCard fresh;
+        SampleContent::loadPost(static_cast<int>(i), fresh);
+        cards[i].setAuthor(fresh.getAuthorName(), fresh.getAccountType());
+    }
     rebuildOrder();
     scroll.scrollToTop();
 }
@@ -107,14 +114,6 @@ void HomeScreen::rebuildOrder()
     if (pinnedNotice != -1)
     {
         order.insert(order.begin(), pinnedNotice);
-    }
-}
-
-void HomeScreen::openLink(const std::string& link)
-{
-    if (!link.empty() && link[0] == '#')
-    {
-        manager.push(new TagScreen(manager, link));
     }
 }
 
@@ -176,6 +175,10 @@ void HomeScreen::update(Rectangle area)
         if (card.wasOpenRequested())
         {
             manager.push(new PostDetailScreen(manager, order[i]));
+        }
+        if (card.wasAuthorClicked())
+        {
+            openAuthor(card.getAuthorName());
         }
         openLink(card.getClickedLink());
     }

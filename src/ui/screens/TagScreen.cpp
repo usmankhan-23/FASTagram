@@ -90,10 +90,15 @@ void TagScreen::update(Rectangle area)
         {
             manager.push(new PostDetailScreen(manager, postIndexes[i]));
         }
-        std::string link = cards[i].getClickedLink();
-        if (!link.empty() && link[0] == '#' && toLowerCase(link) != toLowerCase(tag))
+        if (cards[i].wasAuthorClicked())
         {
-            manager.push(new TagScreen(manager, link));
+            openAuthor(cards[i].getAuthorName());
+        }
+        // A link to this same tag page would only open it again, so it is ignored.
+        std::string link = cards[i].getClickedLink();
+        if (toLowerCase(link) != toLowerCase(tag))
+        {
+            openLink(link);
         }
     }
 }
