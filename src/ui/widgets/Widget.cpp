@@ -92,6 +92,11 @@ int Widget::getHoverCursor() const
     return MOUSE_CURSOR_POINTING_HAND;
 }
 
+void Widget::requestCursor(int cursor)
+{
+    wantedCursor = cursor;
+}
+
 void Widget::update()
 {
     clicked = false;
@@ -102,8 +107,8 @@ void Widget::update()
         frameWidgetBounds.push_back(bounds);
     }
 
-    // Hidden or disabled widgets ignore the mouse completely.
-    if (!visible || !enabled)
+    // Hidden widgets ignore the mouse completely.
+    if (!visible)
     {
         hovered = false;
         pressed = false;
@@ -112,6 +117,34 @@ void Widget::update()
     }
 
     Vector2 mouse = GetMousePosition();
+
+    // Disabled widgets cannot be hovered or clicked, but they still show
+    // their tooltip - often it explains WHY the control is disabled.
+    if (!enabled)
+    {
+        hovered = false;
+        pressed = false;
+        bool mouseOver = hitTest(mouse);
+        if (clipActive && !CheckCollisionPointRec(mouse, clipArea))
+        {
+            mouseOver = false;
+        }
+        if (mouseOver)
+        {
+            hoverSeconds += GetFrameTime();
+            if (hoverSeconds >= TOOLTIP_DELAY_SECONDS && !tooltip.empty())
+            {
+                tooltipText = tooltip;
+                tooltipPosition = mouse;
+            }
+        }
+        else
+        {
+            hoverSeconds = 0.0f;
+        }
+        return;
+    }
+
     hovered = hitTest(mouse);
 
     // Inside a scroll view, only the visible part counts.

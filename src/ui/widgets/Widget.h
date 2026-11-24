@@ -90,6 +90,10 @@ protected:
     // changes this to the text cursor (I-beam).
     virtual int getHoverCursor() const;
 
+    // Lets a widget ask for a cursor for a part of itself that is not a
+    // separate widget (for example a #tag link inside a caption).
+    static void requestCursor(int cursor);
+
     Rectangle bounds;
     bool enabled;
     bool visible;

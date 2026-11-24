@@ -111,7 +111,13 @@
     <ClInclude Include="src\ui\screens\NotificationScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\PostDetailScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\ProfileScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\SampleContent.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\Screen.h">
@@ -124,6 +130,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\SignUpScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\TagScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Avatar.h">
@@ -142,6 +151,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Modal.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\PostCard.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\ScrollView.h">
@@ -206,7 +218,13 @@
     <ClCompile Include="src\ui\screens\NotificationScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\PostDetailScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\SampleContent.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\Screen.cpp">
@@ -219,6 +237,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\SignUpScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\TagScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Avatar.cpp">
@@ -237,6 +258,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Modal.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\PostCard.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\ScrollView.cpp">
