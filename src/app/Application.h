@@ -1,0 +1,46 @@
+#pragma once
+
+#include <string>
+
+#include "services/FileManager.h"
+
+// Application is the top of the program (the App layer).
+// Its job, as described in the handbook:
+//   - create the managers (in Stage 1, only the FileManager),
+//   - open the window,
+//   - run the main loop until the window is closed.
+//
+// Later stages will add the other managers (UserManager, PostManager, ...)
+// and the ScreenManager here. main.cpp only creates an Application and
+// calls run(), so main.cpp stays tiny.
+//
+// OOP concept - COMPOSITION: an Application "has a" FileManager.
+// The FileManager is a normal member object, so it is created together with
+// the Application and destroyed automatically when the Application ends.
+class Application
+{
+public:
+    Application();
+
+    // Opens the window, runs the main loop and closes everything at the end.
+    void run();
+
+private:
+    // Window sizes required by the handbook (section 3.2).
+    // STATIC CONST members: one shared value for the whole class.
+    static const int DEFAULT_WINDOW_WIDTH = 480;
+    static const int DEFAULT_WINDOW_HEIGHT = 820;
+    static const int MIN_WINDOW_WIDTH = 360;
+    static const int MIN_WINDOW_HEIGHT = 640;
+    static const int COLUMN_WIDTH = 480;   // wide windows keep a centred 480 px column
+
+    void startUp();
+    void drawFrame() const;   // const: drawing only reads the Application
+    void shutDown();
+
+    FileManager fileManager;
+
+    // Empty when startup worked. Otherwise holds a message that is shown
+    // in the window instead of crashing (the start of feature D3).
+    std::string startupError;
+};

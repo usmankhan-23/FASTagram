@@ -301,12 +301,28 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="src\app\Application.h" />
+    <ClInclude Include="src\core\BinaryIO.h" />
+    <ClInclude Include="src\core\FileException.h" />
+    <ClInclude Include="src\core\Serializable.h" />
+    <ClInclude Include="src\core\Time.h" />
     <ClInclude Include="src\resource_dir.h" />
+    <ClInclude Include="src\services\FileManager.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\app\Application.cpp" />
+    <ClCompile Include="src\app\main.cpp" />
+    <ClCompile Include="src\core\BinaryIO.cpp" />
+    <ClCompile Include="src\core\FileException.cpp" />
+    <ClCompile Include="src\core\Time.cpp" />
+    <ClCompile Include="src\services\FileManager.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="resources\fonts\.gitkeep" />
+    <None Include="resources\icons\.gitkeep" />
+    <None Include="resources\images\art\.gitkeep" />
+    <None Include="resources\images\avatars\.gitkeep" />
+    <None Include="resources\images\posts\.gitkeep" />
     <None Include="src\icon.ico" />
   </ItemGroup>
   <ItemGroup>
