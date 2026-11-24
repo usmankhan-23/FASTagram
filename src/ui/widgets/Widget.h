@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "raylib.h"
 #include "core/ThemeColour.h"
@@ -79,6 +80,11 @@ public:
     static void setInputClip(Rectangle area);
     static void clearInputClip();
 
+    // Layout overlay (feature T3, F1 key): when switched on, endFrame() draws
+    // the outline of every widget that was updated this frame.
+    static void setLayoutOverlay(bool showOverlay);
+    static bool isLayoutOverlayOn();
+
 protected:
     // The mouse cursor shown while hovering. Buttons show a hand; TextBox
     // changes this to the text cursor (I-beam).
@@ -101,4 +107,6 @@ private:
     static Vector2 tooltipPosition;
     static bool clipActive;
     static Rectangle clipArea;
+    static bool layoutOverlayOn;
+    static std::vector<Rectangle> frameWidgetBounds;   // collected for the overlay
 };

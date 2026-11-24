@@ -10,6 +10,8 @@ std::string Widget::tooltipText = "";
 Vector2 Widget::tooltipPosition = { 0.0f, 0.0f };
 bool Widget::clipActive = false;
 Rectangle Widget::clipArea = { 0.0f, 0.0f, 0.0f, 0.0f };
+bool Widget::layoutOverlayOn = false;
+std::vector<Rectangle> Widget::frameWidgetBounds;
 
 // A tooltip appears after the mouse has rested on a widget this long.
 static const float TOOLTIP_DELAY_SECONDS = 0.6f;
@@ -93,6 +95,12 @@ int Widget::getHoverCursor() const
 void Widget::update()
 {
     clicked = false;
+
+    // Remember where this widget is, for the F1 layout overlay.
+    if (layoutOverlayOn && visible)
+    {
+        frameWidgetBounds.push_back(bounds);
+    }
 
     // Hidden or disabled widgets ignore the mouse completely.
     if (!visible || !enabled)
@@ -207,10 +215,21 @@ void Widget::beginFrame()
     wantedCursor = MOUSE_CURSOR_DEFAULT;
     tooltipText = "";
     clipActive = false;
+    frameWidgetBounds.clear();
 }
 
 void Widget::endFrame()
 {
+    // Layout overlay: a thin outline around every widget of this frame.
+    if (layoutOverlayOn)
+    {
+        for (std::size_t i = 0; i < frameWidgetBounds.size(); i++)
+        {
+            DrawRectangleLinesEx(frameWidgetBounds[i], 1.0f, Color{ 230, 60, 60, 200 });
+        }
+        Fonts::drawText("Layout overlay (F1)", 8.0f, 8.0f, Theme::FONT_CAPTION, Color{ 230, 60, 60, 255 }, true);
+    }
+
     // Draw the tooltip last, so it appears on top of everything else.
     if (!tooltipText.empty())
     {
@@ -255,4 +274,14 @@ void Widget::setInputClip(Rectangle area)
 void Widget::clearInputClip()
 {
     clipActive = false;
+}
+
+void Widget::setLayoutOverlay(bool showOverlay)
+{
+    layoutOverlayOn = showOverlay;
+}
+
+bool Widget::isLayoutOverlayOn()
+{
+    return layoutOverlayOn;
 }

@@ -244,6 +244,23 @@ void Icons::draw(Type type, Vector2 centre, float size, Color colour, bool fille
     }
 }
 
+void Icons::drawAppMark(Vector2 centre, float size, Color colour)
+{
+    float t = size * 0.10f;   // line thickness
+    float cx = centre.x;
+    float cy = centre.y;
+    float s = size;
+
+    // The lens ring, with a small "flash" dot at the top right.
+    circleOutline(centre, 0.44f * s, t, colour);
+    DrawCircleV({ cx + 0.30f * s, cy - 0.30f * s }, t * 0.6f, colour);
+
+    // The letter F inside the ring.
+    line({ cx - 0.10f * s, cy - 0.22f * s }, { cx - 0.10f * s, cy + 0.24f * s }, t, colour);   // stem
+    line({ cx - 0.10f * s, cy - 0.22f * s }, { cx + 0.16f * s, cy - 0.22f * s }, t, colour);   // top bar
+    line({ cx - 0.10f * s, cy + 0.00f * s }, { cx + 0.10f * s, cy + 0.00f * s }, t, colour);   // middle bar
+}
+
 const char* Icons::getName(Type type)
 {
     switch (type)

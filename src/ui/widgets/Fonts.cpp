@@ -74,11 +74,6 @@ void Fonts::unload()
     boldLoaded = false;
 }
 
-bool Fonts::isUsingInter()
-{
-    return interLoaded;
-}
-
 const Font& Fonts::pickFont(bool bold)
 {
     if (bold)

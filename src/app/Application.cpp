@@ -28,7 +28,7 @@ void Application::run()
     {
         // 1. Input: widgets read the mouse and keyboard.
         Widget::beginFrame();
-        gallery.update(getColumnArea());
+        screenManager.update(getColumnArea());
 
         // 2. Drawing.
         BeginDrawing();
@@ -68,6 +68,7 @@ void Application::startUp()
     {
         startupError = "Could not find the resources folder.";
         std::cout << "[FASTagram] Startup problem: " << startupError << std::endl;
+        screenManager.setStartupError(startupError);
         return;
     }
 
@@ -91,6 +92,10 @@ void Application::startUp()
         startupError = problem.what();
         std::cout << "[FASTagram] Startup problem: " << startupError << std::endl;
     }
+
+    // Feature D3: if anything went wrong, the screen manager shows a clear
+    // message instead of the normal screens.
+    screenManager.setStartupError(startupError);
 }
 
 Rectangle Application::getColumnArea() const
@@ -121,20 +126,8 @@ void Application::drawFrame() const
     ClearBackground(Widget::toRaylib(theme.getBackdrop()));
     DrawRectangleRec(column, Widget::toRaylib(theme.getBackground()));
 
-    gallery.draw(column);
-
-    // If startup failed, show the problem on top as well.
-    if (!startupError.empty())
-    {
-        Rectangle box = { column.x + 16.0f, column.y + 70.0f, column.width - 32.0f, 70.0f };
-        Widget::drawRoundedRect(box, 10.0f, Widget::toRaylib(theme.getSurface()));
-        Widget::drawRoundedOutline(box, 10.0f, 1.5f, Widget::toRaylib(theme.getDanger()));
-        Fonts::drawText("Startup problem:", box.x + 12.0f, box.y + 12.0f, Theme::FONT_BODY,
-                        Widget::toRaylib(theme.getDanger()), true);
-        Fonts::drawText(Fonts::fitText(startupError, box.width - 24.0f, Theme::FONT_CAPTION),
-                        box.x + 12.0f, box.y + 40.0f, Theme::FONT_CAPTION,
-                        Widget::toRaylib(theme.getTextMain()));
-    }
+    // The screens, bars, toast and dialog (or the startup problem, D3).
+    screenManager.draw(column);
 }
 
 void Application::shutDown()

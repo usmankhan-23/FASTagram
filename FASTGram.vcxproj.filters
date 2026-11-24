@@ -96,10 +96,34 @@
     <ClInclude Include="src\services\FileManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
-    <ClInclude Include="src\ui\screens\WidgetGallery.h">
+    <ClInclude Include="src\ui\screens\ExploreScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\HomeScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\NewPostScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\NotificationScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ProfileScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\Screen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ScreenManager.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\SettingsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Avatar.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\BottomBar.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Button.h">
@@ -127,6 +151,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Toggle.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\TopBar.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Widget.h">
@@ -158,10 +185,34 @@
     <ClCompile Include="src\services\FileManager.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
-    <ClCompile Include="src\ui\screens\WidgetGallery.cpp">
+    <ClCompile Include="src\ui\screens\ExploreScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\HomeScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\NewPostScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\NotificationScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ProfileScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\Screen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ScreenManager.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\SettingsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Avatar.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\BottomBar.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Button.cpp">
@@ -189,6 +240,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Toggle.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\TopBar.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Widget.cpp">

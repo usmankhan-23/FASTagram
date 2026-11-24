@@ -22,9 +22,6 @@ public:
     // Call once before the window closes (fonts live in graphics memory).
     static void unload();
 
-    // True if Inter was loaded; false if the built-in fallback font is used.
-    static bool isUsingInter();
-
     // Draws text with its top-left corner at (x, y).
     static void drawText(const std::string& text, float x, float y, int size,
                          Color colour, bool bold = false);

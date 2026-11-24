@@ -24,8 +24,12 @@ public:
     // "filled" is used by HEART (a liked post) and BOOKMARK.
     static void draw(Type type, Vector2 centre, float size, Color colour, bool filled = false);
 
-    // A short readable name, e.g. "heart" (used by the widget gallery).
+    // A short readable name, e.g. "heart".
     static const char* getName(Type type);
+
+    // FASTagram's own app mark (handbook section 8): a camera-lens ring around
+    // the letter F, drawn in code so it stays sharp at any size and in any colour.
+    static void drawAppMark(Vector2 centre, float size, Color colour);
 
 private:
     // Small drawing helpers shared by the icons.

@@ -4,21 +4,21 @@
 
 #include "raylib.h"
 #include "services/FileManager.h"
-#include "ui/screens/WidgetGallery.h"
+#include "ui/screens/ScreenManager.h"
 
 // Application is the top of the program (the App layer).
 // Its job, as described in the handbook:
-//   - create the managers (in Stage 1, only the FileManager),
+//   - create the managers (so far the FileManager and the ScreenManager),
 //   - open the window,
 //   - run the main loop until the window is closed.
 //
 // Later stages will add the other managers (UserManager, PostManager, ...)
-// and the ScreenManager here. main.cpp only creates an Application and
-// calls run(), so main.cpp stays tiny.
+// here. main.cpp only creates an Application and calls run(), so main.cpp
+// stays tiny.
 //
-// OOP concept - COMPOSITION: an Application "has a" FileManager.
-// The FileManager is a normal member object, so it is created together with
-// the Application and destroyed automatically when the Application ends.
+// OOP concept - COMPOSITION: an Application "has a" FileManager and a
+// ScreenManager. They are normal member objects, so they are created
+// together with the Application and destroyed automatically when it ends.
 class Application
 {
 public:
@@ -46,9 +46,9 @@ private:
 
     FileManager fileManager;
 
-    // TEMPORARY (part 2A): the widget gallery. Replaced by the
-    // ScreenManager in part 2B.
-    WidgetGallery gallery;
+    // Runs all screens, the top/bottom bars, the toast and the dialog.
+    // COMPOSITION: it is created and destroyed together with the Application.
+    ScreenManager screenManager;
 
     // Empty when startup worked. Otherwise holds a message that is shown
     // in the window instead of crashing (the start of feature D3).
