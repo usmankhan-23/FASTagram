@@ -13,7 +13,15 @@
 // ScreenManager runs the main window (feature F3): the top bar, the screen
 // area, the five-tab bottom bar, and the shared Toast and Modal (T4).
 //
+// TWO MODES (handbook section 2, Navigation):
+//   - Before logging in, the "auth" screens are shown: the Login screen,
+//     and the Sign-up form pushed on top of it. There is no tab bar.
+//   - After logging in, the main window is shown: top bar, five tabs and
+//     detail screens. Logging out returns to the Login screen.
+//
 // OWNERSHIP (dynamic memory, stated here as the handbook asks):
+//   - authStack    : the Login screen (created once, kept until the end) and
+//                    the screens pushed on top of it before logging in.
 //   - tabs[]       : the five tab screens. Created with "new" once in the
 //                    constructor and kept ALIVE until the program ends, so
 //                    each tab remembers its state while you look at another.
@@ -54,6 +62,11 @@ public:
     void switchTab(int tab);        // shows a tab and closes all detail screens
     int getCurrentTab() const;
 
+    // Login screen -> main window (Home tab), and back again on log out.
+    void enterMainWindow();
+    void logOut();
+    bool isInMainWindow() const;
+
     // --- Shared toast and dialog (T4) ---
     // Simple message without an action.
     void showToast(const std::string& message);
@@ -85,14 +98,20 @@ private:
     void deleteScreen(Screen* screen);
     void drawStartupError(Rectangle column) const;
 
+    // Closes every screen on a stack except the first "keep" ones.
+    void closeScreens(std::vector<Screen*>& stack, std::size_t keep);
+
+    std::vector<Screen*> authStack;
     Screen* tabs[BottomBar::TAB_COUNT];
     std::vector<Screen*> detailStack;
     int currentTab;
+    bool inMainWindow;
 
     // Requests written down during the frame (see DEFERRED CHANGES above).
     std::vector<Screen*> pendingPush;
     int pendingBackCount;
     int pendingTab;          // -1 = no tab change requested
+    int pendingMode;         // 0 = no change, 1 = enter main window, 2 = log out
 
     TopBar topBar;
     BottomBar bottomBar;

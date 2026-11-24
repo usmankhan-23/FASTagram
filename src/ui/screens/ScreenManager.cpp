@@ -5,6 +5,7 @@
 #include "core/Theme.h"
 #include "ui/screens/ExploreScreen.h"
 #include "ui/screens/HomeScreen.h"
+#include "ui/screens/LoginScreen.h"
 #include "ui/screens/NewPostScreen.h"
 #include "ui/screens/NotificationScreen.h"
 #include "ui/screens/ProfileScreen.h"
@@ -13,8 +14,10 @@
 
 ScreenManager::ScreenManager()
     : currentTab(HOME_TAB),
+      inMainWindow(false),
       pendingBackCount(0),
       pendingTab(-1),
+      pendingMode(0),
       modalOwner(nullptr),
       modalRequestId(0),
       toastOwner(nullptr),
@@ -28,6 +31,9 @@ ScreenManager::ScreenManager()
     tabs[NEW_POST_TAB] = new NewPostScreen(*this);
     tabs[NOTIFICATIONS_TAB] = new NotificationScreen(*this);
     tabs[PROFILE_TAB] = new ProfileScreen(*this);
+
+    // The program opens on the Login screen (handbook section 2).
+    authStack.push_back(new LoginScreen(*this, false));
 }
 
 ScreenManager::~ScreenManager()
@@ -44,6 +50,10 @@ ScreenManager::~ScreenManager()
     for (int i = 0; i < BottomBar::TAB_COUNT; i++)
     {
         delete tabs[i];
+    }
+    for (std::size_t i = 0; i < authStack.size(); i++)
+    {
+        delete authStack[i];
     }
 }
 
@@ -75,6 +85,21 @@ void ScreenManager::switchTab(int tab)
 int ScreenManager::getCurrentTab() const
 {
     return currentTab;
+}
+
+void ScreenManager::enterMainWindow()
+{
+    pendingMode = 1;
+}
+
+void ScreenManager::logOut()
+{
+    pendingMode = 2;
+}
+
+bool ScreenManager::isInMainWindow() const
+{
+    return inMainWindow;
 }
 
 // ---------------------------------------------------------------------------
@@ -115,7 +140,12 @@ void ScreenManager::setStartupError(const std::string& message)
 
 Screen* ScreenManager::getActiveScreen() const
 {
-    // The top detail screen if there is one, otherwise the current tab.
+    // Before logging in: the top screen of the auth stack (Login or Sign-up).
+    if (!inMainWindow)
+    {
+        return authStack.back();
+    }
+    // In the main window: the top detail screen if there is one, otherwise the current tab.
     if (!detailStack.empty())
     {
         return detailStack.back();
@@ -125,13 +155,17 @@ Screen* ScreenManager::getActiveScreen() const
 
 bool ScreenManager::canGoBack() const
 {
+    if (!inMainWindow)
+    {
+        return authStack.size() > 1;   // the Login screen itself cannot be closed
+    }
     return !detailStack.empty();
 }
 
-// The tab bar is shown only while a tab screen itself is visible.
+// The tab bar is shown only in the main window, while a tab screen itself is visible.
 bool ScreenManager::isBottomBarVisible() const
 {
-    return detailStack.empty();
+    return inMainWindow && detailStack.empty();
 }
 
 Rectangle ScreenManager::getTopBarArea(Rectangle column) const
@@ -186,8 +220,8 @@ void ScreenManager::handleShortcuts()
         goBack();
     }
 
-    // Ctrl+N: new post.
-    if (controlDown && IsKeyPressed(KEY_N))
+    // Ctrl+N: new post (only after logging in).
+    if (controlDown && IsKeyPressed(KEY_N) && inMainWindow)
     {
         switchTab(NEW_POST_TAB);
     }
@@ -222,36 +256,82 @@ void ScreenManager::deleteScreen(Screen* screen)
     delete screen;
 }
 
+void ScreenManager::closeScreens(std::vector<Screen*>& stack, std::size_t keep)
+{
+    while (stack.size() > keep)
+    {
+        deleteScreen(stack.back());
+        stack.pop_back();
+    }
+}
+
 void ScreenManager::applyPendingChanges()
 {
     Screen* before = getActiveScreen();
 
-    // 1. Going back: delete the top detail screens.
-    while (pendingBackCount > 0 && !detailStack.empty())
+    // 1. Going back: delete the top screen(s) of the stack in use.
+    //    (The Login screen at the bottom of the auth stack is never deleted.)
+    if (pendingBackCount > 0)
     {
-        deleteScreen(detailStack.back());
-        detailStack.pop_back();
-        pendingBackCount--;
+        if (inMainWindow)
+        {
+            std::size_t keep = 0;
+            if (detailStack.size() > static_cast<std::size_t>(pendingBackCount))
+            {
+                keep = detailStack.size() - pendingBackCount;
+            }
+            closeScreens(detailStack, keep);
+        }
+        else
+        {
+            std::size_t keep = 1;
+            if (authStack.size() > static_cast<std::size_t>(pendingBackCount) + 1)
+            {
+                keep = authStack.size() - pendingBackCount;
+            }
+            closeScreens(authStack, keep);
+        }
+        pendingBackCount = 0;
     }
-    pendingBackCount = 0;
 
-    // 2. Switching tab: close all detail screens, then show the tab.
+    // 2. Logging in or out.
+    if (pendingMode == 1)
+    {
+        closeScreens(authStack, 1);      // e.g. close the Sign-up form
+        inMainWindow = true;
+        currentTab = HOME_TAB;           // logging in opens the Home tab
+    }
+    else if (pendingMode == 2)
+    {
+        closeScreens(detailStack, 0);
+        inMainWindow = false;
+        currentTab = HOME_TAB;
+    }
+    pendingMode = 0;
+
+    // 3. Switching tab: close all detail screens, then show the tab.
     if (pendingTab != -1)
     {
-        while (!detailStack.empty())
+        if (inMainWindow)
         {
-            deleteScreen(detailStack.back());
-            detailStack.pop_back();
+            closeScreens(detailStack, 0);
+            currentTab = pendingTab;
         }
-        currentTab = pendingTab;
         pendingTab = -1;
     }
 
-    // 3. Opening new screens: they go on top of the stack.
+    // 4. Opening new screens: they go on top of the stack in use.
     for (std::size_t i = 0; i < pendingPush.size(); i++)
     {
         std::cout << "[FASTagram] Opened screen: " << pendingPush[i]->getTitle() << std::endl;
-        detailStack.push_back(pendingPush[i]);
+        if (inMainWindow)
+        {
+            detailStack.push_back(pendingPush[i]);
+        }
+        else
+        {
+            authStack.push_back(pendingPush[i]);
+        }
     }
     pendingPush.clear();
 

@@ -111,6 +111,9 @@ void TextBox::update()
 
     blinkTimer += GetFrameTime();
 
+    // Remember the text before this frame's typing, to notice any change.
+    std::string textBefore = text;
+
     // Typed characters wait in a queue; GetCharPressed() returns them one by
     // one and returns 0 when the queue is empty. We only accept normal
     // keyboard characters (codes 32 to 126).
@@ -149,6 +152,13 @@ void TextBox::update()
                 }
             }
         }
+    }
+
+    // As soon as the user edits the text, an old error message no longer
+    // applies, so it is removed. (The form checks again on the next submit.)
+    if (text != textBefore)
+    {
+        errorMessage = "";
     }
 
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER))
