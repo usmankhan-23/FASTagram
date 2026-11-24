@@ -33,6 +33,7 @@ public:
 
     float getOffset() const;
     void scrollToTop();
+    void scrollToBottom();   // e.g. to show the newest chat message
 
     void beginInput() const;
     void endInput() const;

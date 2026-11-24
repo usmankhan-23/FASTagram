@@ -1,6 +1,7 @@
 #include "ui/screens/NotificationScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/ChatScreen.h"
 #include "ui/screens/PostDetailScreen.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/SampleContent.h"
@@ -17,6 +18,7 @@ NotificationScreen::NotificationScreen(ScreenManager& screenManager)
       headerY(0.0f)
 {
     // Sample notifications (people are SampleContent indexes).
+    add(MESSAGE, 1, "sent you a message: \"Great, see you there!\"", "2 min ago", -1, true);
     add(LIKE, 1, "liked your photo.", "5 min ago", 0, true);
     add(COMMENT, 2, "commented: \"Agreed, great work.\"", "12 min ago", 0, true);
     add(FOLLOW, 7, "started following you.", "1 h ago", -1, true);
@@ -114,6 +116,10 @@ Icons::Type NotificationScreen::iconFor(Kind kind)
     {
         return Icons::CHECK;
     }
+    if (kind == MESSAGE)
+    {
+        return Icons::SEND;
+    }
     return Icons::MEGAPHONE;
 }
 
@@ -125,6 +131,10 @@ void NotificationScreen::openNotification(int index)
     if (kind == LIKE || kind == COMMENT || kind == NOTICE)
     {
         manager.push(new PostDetailScreen(manager, posts[index]));
+    }
+    else if (kind == MESSAGE)
+    {
+        manager.push(new ChatScreen(manager, SampleContent::findOrCreateChat(people[index])));
     }
     else
     {

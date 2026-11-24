@@ -23,6 +23,8 @@ public:
 
     std::string getTitle() const override;
     bool showsLogo() const override;
+    void addTopBarActions(TopBar& bar) const override;   // paper plane -> messages (M1)
+    void onTopBarAction(int slot) override;
     void onShow() override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;

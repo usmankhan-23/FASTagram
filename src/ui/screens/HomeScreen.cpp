@@ -1,10 +1,13 @@
 #include "ui/screens/HomeScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/CampusScreen.h"
+#include "ui/screens/ChatListScreen.h"
 #include "ui/screens/PostDetailScreen.h"
 #include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/TopBar.h"
 #include "ui/widgets/Widget.h"
 
 static const float CARD_GAP = 8.0f;
@@ -45,6 +48,19 @@ std::string HomeScreen::getTitle() const
 bool HomeScreen::showsLogo() const
 {
     return true;
+}
+
+void HomeScreen::addTopBarActions(TopBar& bar) const
+{
+    bar.setIconAction(0, Icons::SEND, "Messages");
+}
+
+void HomeScreen::onTopBarAction(int slot)
+{
+    if (slot == 0)
+    {
+        manager.push(new ChatListScreen(manager));
+    }
 }
 
 // Coming back to Home (for example after publishing a post) refreshes the
@@ -179,6 +195,11 @@ void HomeScreen::update(Rectangle area)
         if (card.wasAuthorClicked())
         {
             openAuthor(card.getAuthorName());
+        }
+        // The pinned notice opens the campus board (handbook section 2).
+        if (card.wasBodyClicked())
+        {
+            manager.push(new CampusScreen(manager));
         }
         openLink(card.getClickedLink());
     }

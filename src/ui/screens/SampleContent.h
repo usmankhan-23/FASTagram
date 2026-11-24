@@ -66,6 +66,33 @@ public:
     // Days in a row with at least one post (feature X8).
     static int getStreakDays(int index);
 
+    // --- Chats (features M1, M2, M3, M6) ---
+    // Every message belongs to one chat. Messages are kept in parallel
+    // lists: entry i of each list belongs to message i.
+    static const int STATUS_SENT = 0;
+    static const int STATUS_DELIVERED = 1;
+    static const int STATUS_SEEN = 2;
+    static int getChatCount();
+    static int getChatPartner(int chat);
+    static int findOrCreateChat(int person);
+    static std::vector<int> getMessagesOfChat(int chat);   // message numbers, oldest first
+    static std::string getMessageText(int message);
+    static bool isMessageMine(int message);
+    static bool isMessagePhoto(int message);
+    static std::string getMessageTime(int message);
+    static int getMessageStatus(int message);
+    static void setMessageStatus(int message, int status);
+    static int addMessage(int chat, const std::string& text, bool mine, bool photo);
+    static int getUnreadCount(int chat);
+    static void markChatRead(int chat);
+
+    // --- Society membership (feature X5) ---
+    // The society holds member Ids, not copies of the members (aggregation).
+    static int getSocietyMemberCount();
+    static std::vector<int> getSocietyMembers();
+    static bool isSocietyMember(int person);
+    static void setSocietyMember(int person, bool member);
+
     // --- Signed-in account (features A2, A7) ---
     static int getCurrentUser();
     static std::string getCurrentUserName();
@@ -85,4 +112,16 @@ private:
     static std::vector<int> openAccounts;
     static int requestFrom[2];
     static int requestStates[2];
+
+    static void createSampleChats();
+    static bool chatsCreated;
+    static std::vector<int> chatPartners;
+    static std::vector<int> chatUnread;
+    static std::vector<int> messageChat;
+    static std::vector<std::string> messageText;
+    static std::vector<bool> messageMine;
+    static std::vector<bool> messagePhoto;
+    static std::vector<std::string> messageTime;
+    static std::vector<int> messageStatus;
+    static std::vector<int> societyMembers;
 };

@@ -9,9 +9,9 @@
 #include "ui/widgets/ScrollView.h"
 
 // NotificationScreen (screen 09) is the fourth tab.
-//   - N1: likes, comments, follows, accepted requests and notices, each kind
-//     with its own icon and its own click action (open the post, the profile
-//     or - from part 2F - the chat).
+//   - N1: likes, comments, follows, accepted requests, notices and messages,
+//     each kind with its own icon and its own click action (open the post,
+//     the profile or the chat).
 //   - N2: unread dots; "Mark all" marks everything as read and "Clear"
 //     empties the list. The list and the unread count change together.
 //
@@ -31,7 +31,7 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    enum Kind { LIKE, COMMENT, FOLLOW, REQUEST_ACCEPTED, NOTICE };
+    enum Kind { LIKE, COMMENT, FOLLOW, REQUEST_ACCEPTED, NOTICE, MESSAGE };
     static const int CLEAR_REQUEST = 1;
 
     void add(Kind kind, int person, const std::string& text, const std::string& time, int post, bool unread);

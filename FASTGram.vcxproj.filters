@@ -96,6 +96,15 @@
     <ClInclude Include="src\services\FileManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\CampusScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ChatListScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ChatScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\EditProfileScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
@@ -139,6 +148,12 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\SignUpScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\SocietyScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\StudyGroupScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\SwitchAccountScreen.h">
@@ -215,6 +230,15 @@
     <ClCompile Include="src\services\FileManager.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\CampusScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ChatListScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ChatScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\EditProfileScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
@@ -258,6 +282,12 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\SignUpScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\SocietyScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\StudyGroupScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp">

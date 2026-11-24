@@ -1,6 +1,7 @@
 #include "ui/screens/ProfileScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/ChatScreen.h"
 #include "ui/screens/EditProfileScreen.h"
 #include "ui/screens/FollowRequestsScreen.h"
 #include "ui/screens/PeopleListScreen.h"
@@ -8,6 +9,8 @@
 #include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SettingsScreen.h"
+#include "ui/screens/SocietyScreen.h"
+#include "ui/screens/StudyGroupScreen.h"
 #include "ui/screens/SwitchAccountScreen.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
@@ -26,7 +29,9 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int person, bool isOw
       editButton("Edit profile", Button::SECONDARY),
       exportButton("Export summary", Button::SECONDARY),
       followButton("Follow", Button::PRIMARY),
+      messageButton("Message", Button::SECONDARY),
       requestsRow("", Button::TEXT),
+      groupsRow("", Button::TEXT),
       menuOpen(false),
       blockButton("Block", Button::TEXT),
       muteButton("Mute", Button::TEXT),
@@ -55,6 +60,11 @@ void ProfileScreen::openProfile(ScreenManager& screenManager, int person)
     if (person == SampleContent::getCurrentUser())
     {
         screenManager.switchTab(ScreenManager::PROFILE_TAB);
+    }
+    else if (SampleContent::getPersonType(person) == "Society")
+    {
+        // A Society account has its own page (screen 12, feature X5).
+        screenManager.push(new SocietyScreen(screenManager, person));
     }
     else
     {
@@ -278,9 +288,19 @@ void ProfileScreen::layout(Rectangle area)
     }
     else
     {
-        followButton.setBounds({ x, y, width, buttonHeight });
+        float half = (width - Theme::SPACE_M) / 2.0f;
+        followButton.setBounds({ x, y, half, buttonHeight });
+        messageButton.setBounds({ x + half + Theme::SPACE_M, y, half, buttonHeight });
     }
     y += buttonHeight + Theme::SPACE_M;
+
+    // Study groups row (own profile, feature X6).
+    groupsRow.setVisible(isOwnProfile());
+    if (groupsRow.isVisible())
+    {
+        groupsRow.setBounds({ x - 8.0f, y, width + 16.0f, 48.0f });
+        y += 48.0f;
+    }
 
     // Follow requests row (own private account, feature R6).
     requestsRow.setVisible(isOwnProfile() && SampleContent::isPrivate(person));
@@ -431,6 +451,7 @@ void ProfileScreen::update(Rectangle area)
             followButton.setStyle(Button::PRIMARY);
         }
         followButton.setEnabled(!blocked);
+        messageButton.setEnabled(!blocked);   // blocked people cannot message each other (R4)
     }
 
     scroll.setBounds(area);
@@ -449,10 +470,12 @@ void ProfileScreen::update(Rectangle area)
         editButton.update();
         exportButton.update();
         requestsRow.update();
+        groupsRow.update();
     }
     else
     {
         followButton.update();
+        messageButton.update();
     }
     if (canSeePosts())
     {
@@ -504,6 +527,14 @@ void ProfileScreen::update(Rectangle area)
     if (requestsRow.isVisible() && requestsRow.wasClicked())
     {
         manager.push(new FollowRequestsScreen(manager));
+    }
+    if (groupsRow.isVisible() && groupsRow.wasClicked())
+    {
+        manager.push(new StudyGroupScreen(manager, 0));
+    }
+    if (!isOwnProfile() && messageButton.wasClicked())
+    {
+        manager.push(new ChatScreen(manager, SampleContent::findOrCreateChat(person)));
     }
     for (int i = 0; i < BADGE_COUNT; i++)
     {
@@ -592,6 +623,16 @@ void ProfileScreen::draw(Rectangle area) const
     else
     {
         followButton.draw();
+        messageButton.draw();
+    }
+
+    if (groupsRow.isVisible())
+    {
+        groupsRow.draw();
+        Rectangle row = groupsRow.getBounds();
+        Icons::draw(Icons::USERS, { row.x + 20.0f, row.y + 24.0f }, 20.0f, Widget::toRaylib(theme.getPrimary()));
+        Fonts::drawText("Groups", row.x + 40.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
+        Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
     }
 
     if (requestsRow.isVisible())

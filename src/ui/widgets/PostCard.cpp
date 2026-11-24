@@ -24,7 +24,7 @@ PostCard::PostCard()
       avatarArea({ 0, 0, 0, 0 }), authorNameArea({ 0, 0, 0, 0 }), pictureArea({ 0, 0, 0, 0 }),
       bodyArea({ 0, 0, 0, 0 }), commentLinkArea({ 0, 0, 0, 0 }), actionsY(0.0f),
       captionFontSize(Theme::FONT_BODY),
-      openRequested(false), authorClicked(false), likeChanged(false), clickedLink(""),
+      openRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false), clickedLink(""),
       secondsSincePictureClick(10.0f), likePopSeconds(0.0f)
 {
     likeButton.setIcon(Icons::HEART);
@@ -112,6 +112,7 @@ void PostCard::setShowCommentLink(bool show) { showCommentLink = show; }
 
 bool PostCard::wasOpenRequested() const { return openRequested; }
 bool PostCard::wasAuthorClicked() const { return authorClicked; }
+bool PostCard::wasBodyClicked() const { return bodyClicked; }
 bool PostCard::wasLikeChanged() const { return likeChanged; }
 std::string PostCard::getClickedLink() const { return clickedLink; }
 
@@ -295,6 +296,7 @@ void PostCard::update()
     Widget::update();
     openRequested = false;
     authorClicked = false;
+    bodyClicked = false;
     likeChanged = false;
     clickedLink = "";
 
@@ -404,6 +406,16 @@ void PostCard::update()
                 }
                 clickedLink = link;
             }
+        }
+    }
+
+    // The main body of a notice card is clickable as a whole.
+    if (kind == NOTICE && CheckCollisionPointRec(mouse, bodyArea))
+    {
+        requestCursor(MOUSE_CURSOR_POINTING_HAND);
+        if (clickNow)
+        {
+            bodyClicked = true;
         }
     }
 

@@ -57,7 +57,9 @@ private:
     Button editButton;
     Button exportButton;
     Button followButton;
+    Button messageButton;     // other people: open the chat (M2)
     Button requestsRow;
+    Button groupsRow;         // own profile: study groups (X6)
     Button badgeChips[BADGE_COUNT];
 
     // "..." menu for other people (feature R4)

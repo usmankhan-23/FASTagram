@@ -37,6 +37,11 @@ void ScrollView::scrollToTop()
     offset = 0.0f;
 }
 
+void ScrollView::scrollToBottom()
+{
+    offset = getMaxOffset();
+}
+
 int ScrollView::getHoverCursor() const
 {
     return MOUSE_CURSOR_DEFAULT;

@@ -75,6 +75,7 @@ public:
     // --- What happened this frame ---
     bool wasOpenRequested() const;      // comment icon or "View all comments"
     bool wasAuthorClicked() const;
+    bool wasBodyClicked() const;        // e.g. the pinned notice opens the campus board
     bool wasLikeChanged() const;
     std::string getClickedLink() const; // "#tag" or "@name", or "" if none
 
@@ -141,6 +142,7 @@ private:
     // Results of this frame
     bool openRequested;
     bool authorClicked;
+    bool bodyClicked;
     bool likeChanged;
     std::string clickedLink;
 

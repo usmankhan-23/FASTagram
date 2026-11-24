@@ -138,6 +138,17 @@ std::vector<int> SampleContent::openAccounts = { 0 };
 int SampleContent::requestFrom[2] = { 7, 1 };   // Zainab Malik and Hamza Khan
 int SampleContent::requestStates[2] = { REQUEST_PENDING, REQUEST_PENDING };
 
+bool SampleContent::chatsCreated = false;
+std::vector<int> SampleContent::chatPartners;
+std::vector<int> SampleContent::chatUnread;
+std::vector<int> SampleContent::messageChat;
+std::vector<std::string> SampleContent::messageText;
+std::vector<bool> SampleContent::messageMine;
+std::vector<bool> SampleContent::messagePhoto;
+std::vector<std::string> SampleContent::messageTime;
+std::vector<int> SampleContent::messageStatus;
+std::vector<int> SampleContent::societyMembers = { 1, 2, 7 };   // Hamza, Sara, Zainab
+
 static bool isValidPerson(int index)
 {
     return index >= 0 && index < SampleContent::PERSON_COUNT;
@@ -342,6 +353,164 @@ int SampleContent::getStreakDays(int index)
         return 0;
     }
     return streaks[index];
+}
+
+// ---------------------------------------------------------------------------
+// Chats
+// ---------------------------------------------------------------------------
+
+// The sample chats are created the first time any chat function is used.
+void SampleContent::createSampleChats()
+{
+    // The flag is set first, so the calls below do not start this again.
+    if (chatsCreated)
+    {
+        return;
+    }
+    chatsCreated = true;
+
+    int hamza = findOrCreateChat(1);
+    addMessage(hamza, "Are you coming to the lab today?", false, false);
+    addMessage(hamza, "Yes, after the 2 pm lecture.", true, false);
+    addMessage(hamza, "Great, see you there!", false, false);
+    chatUnread[hamza] = 1;
+
+    int sara = findOrCreateChat(2);
+    addMessage(sara, "Here is the Procom photo I promised.", false, true);
+    addMessage(sara, "It looks amazing, thanks!", true, false);
+
+    int buddy = findOrCreateChat(5);
+    addMessage(buddy, "Hi! I'm FAST Buddy, your practice partner. Send me anything and I will reply.", false, false);
+    chatUnread[buddy] = 1;
+
+    // The messages above were all read by the other person already.
+    for (std::size_t i = 0; i < messageStatus.size(); i++)
+    {
+        messageStatus[i] = STATUS_SEEN;
+    }
+}
+
+int SampleContent::getChatCount()
+{
+    createSampleChats();
+    return static_cast<int>(chatPartners.size());
+}
+
+int SampleContent::getChatPartner(int chat)
+{
+    return chatPartners[chat];
+}
+
+int SampleContent::findOrCreateChat(int person)
+{
+    createSampleChats();
+    for (std::size_t i = 0; i < chatPartners.size(); i++)
+    {
+        if (chatPartners[i] == person)
+        {
+            return static_cast<int>(i);
+        }
+    }
+    chatPartners.push_back(person);
+    chatUnread.push_back(0);
+    return static_cast<int>(chatPartners.size()) - 1;
+}
+
+std::vector<int> SampleContent::getMessagesOfChat(int chat)
+{
+    createSampleChats();
+    std::vector<int> result;
+    for (std::size_t i = 0; i < messageChat.size(); i++)
+    {
+        if (messageChat[i] == chat)
+        {
+            result.push_back(static_cast<int>(i));
+        }
+    }
+    return result;
+}
+
+std::string SampleContent::getMessageText(int message) { return messageText[message]; }
+bool SampleContent::isMessageMine(int message) { return messageMine[message]; }
+bool SampleContent::isMessagePhoto(int message) { return messagePhoto[message]; }
+std::string SampleContent::getMessageTime(int message) { return messageTime[message]; }
+int SampleContent::getMessageStatus(int message) { return messageStatus[message]; }
+
+// A message only moves forward: sent -> delivered -> seen (feature M3).
+void SampleContent::setMessageStatus(int message, int status)
+{
+    if (status > messageStatus[message])
+    {
+        messageStatus[message] = status;
+    }
+}
+
+int SampleContent::addMessage(int chat, const std::string& text, bool mine, bool photo)
+{
+    messageChat.push_back(chat);
+    messageText.push_back(text);
+    messageMine.push_back(mine);
+    messagePhoto.push_back(photo);
+    messageTime.push_back("now");
+    messageStatus.push_back(STATUS_SENT);
+    return static_cast<int>(messageChat.size()) - 1;
+}
+
+int SampleContent::getUnreadCount(int chat)
+{
+    createSampleChats();
+    return chatUnread[chat];
+}
+
+void SampleContent::markChatRead(int chat)
+{
+    chatUnread[chat] = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Society membership
+// ---------------------------------------------------------------------------
+
+int SampleContent::getSocietyMemberCount()
+{
+    // 211 members who are not in the sample data, plus the sample members.
+    return 211 + static_cast<int>(societyMembers.size());
+}
+
+std::vector<int> SampleContent::getSocietyMembers()
+{
+    return societyMembers;
+}
+
+bool SampleContent::isSocietyMember(int person)
+{
+    for (std::size_t i = 0; i < societyMembers.size(); i++)
+    {
+        if (societyMembers[i] == person)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void SampleContent::setSocietyMember(int person, bool member)
+{
+    if (member && !isSocietyMember(person))
+    {
+        societyMembers.push_back(person);
+    }
+    if (!member)
+    {
+        for (std::size_t i = 0; i < societyMembers.size(); i++)
+        {
+            if (societyMembers[i] == person)
+            {
+                societyMembers.erase(societyMembers.begin() + i);
+                break;
+            }
+        }
+    }
 }
 
 int SampleContent::getCurrentUser()
