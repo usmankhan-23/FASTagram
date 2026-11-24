@@ -65,9 +65,16 @@ bool PostDetailScreen::isOwner() const
     return card.getAuthorName() == SampleContent::getCurrentUserName();
 }
 
+// Feature P5: an Admin may delete any post (but only the owner may edit it).
+// In Stage 3 this is a virtual permission question on the Account.
+bool PostDetailScreen::canDelete() const
+{
+    return isOwner() || SampleContent::getPersonType(SampleContent::getCurrentUser()) == "Admin";
+}
+
 void PostDetailScreen::addTopBarActions(TopBar& bar) const
 {
-    if (isOwner() && !deleted)
+    if (canDelete() && !deleted)
     {
         bar.setIconAction(0, Icons::DOTS, "Post options");
     }
@@ -304,6 +311,8 @@ void PostDetailScreen::update(Rectangle area)
         Rectangle panel = { area.x + area.width - 188.0f, area.y + 6.0f, 176.0f, 96.0f };
         editMenuButton.setBounds({ panel.x + 8.0f, panel.y + 8.0f, panel.width - 16.0f, 36.0f });
         deleteMenuButton.setBounds({ panel.x + 8.0f, panel.y + 52.0f, panel.width - 16.0f, 36.0f });
+        editMenuButton.setEnabled(isOwner());   // only the owner edits the caption
+        editMenuButton.setTooltip("Only the author can edit the caption");
         editMenuButton.update();
         deleteMenuButton.update();
 

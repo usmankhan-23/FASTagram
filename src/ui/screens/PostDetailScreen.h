@@ -15,7 +15,8 @@
 //     deleting a comment also deletes its replies.
 //   - Comment likes (feature I3): each comment has its own heart and count.
 //   - Edit and delete (feature P5): the owner gets a "..." menu with
-//     "Edit caption" and "Delete post" (after an "Are you sure?" dialog).
+//     "Edit caption" and "Delete post" (after an "Are you sure?" dialog);
+//     an Admin account may delete any post, but only the owner may edit.
 //   - Undo delete (feature I7): after deleting, an "Undo" toast is shown for
 //     five seconds; if it is not used, the screen closes.
 //
@@ -40,6 +41,7 @@ private:
     static const int UNDO_ACTION = 1;
 
     bool isOwner() const;
+    bool canDelete() const;   // the owner, or any Admin account (feature P5)
     void addComment(const std::string& author, const std::string& text, int likes, int parent);
     void removeComment(int index);
     int countReplies(int parentIndex) const;
