@@ -11,22 +11,30 @@
 
 // ProfileScreen (screen 06). One class, used in two ways:
 //   - as the fifth tab: the signed-in user's own profile, with the gear
-//     (Settings), Switch account (A7), Edit profile (A4), Export summary (D5)
-//     and, for a private account, the follow requests (R6);
-//   - as a detail screen for anyone else: Follow / Unfollow (R2), the "..."
-//     menu with Block, Mute and Restrict (R4), and the private-account rule (A5).
+//     (Settings), Switch account (A7), Edit profile (A4), Export summary (D5),
+//     study groups (X6) and, for a private account, the follow requests (R6);
+//   - as a detail screen for anyone else: Follow / Unfollow / Request (R2,
+//     R6), Message (M2) and the "..." menu with Block, Mute and Restrict (R4).
 //
-// Both show: avatar, name, account badge (A3), counts and the photo grid
-// (R1), and the streak with badges (X8). The counts open the people lists (R3).
+// R1: a profile is an account TOGETHER WITH its posts - the screen asks the
+// managers for both (by the account's Id) and never copies the account.
+// The counts are worked out by the managers' const functions.
+// A5/R4: whether the posts can be seen is decided by the one VisibilityRule.
+// X8: the streak and badges come from the BadgeManager (each badge decides
+// for itself whether it is earned).
 class ProfileScreen : public Screen
 {
 public:
-    // ownTab = true for the Profile tab (always shows the signed-in user).
-    ProfileScreen(ScreenManager& screenManager, int person, bool ownTab);
+    // ownTab = true for the Profile tab (the signed-in user's own profile).
+    ProfileScreen(ScreenManager& screenManager, int accountId, bool ownTab);
 
-    // Opens the right screen for a person: the Profile tab for yourself,
-    // otherwise a new ProfileScreen on top. Static so any screen can use it.
-    static void openProfile(ScreenManager& screenManager, int person);
+    // Opens the right screen for an account: the Profile tab for yourself,
+    // the society page for a society (X5), otherwise a new ProfileScreen on
+    // top. Static so any screen can use it.
+    static void openProfile(ScreenManager& screenManager, int accountId);
+
+    // D5: writes export_<username>.txt for an account (used here and in Settings).
+    static void exportSummary(ScreenManager& screenManager, int accountId);
 
     std::string getTitle() const override;
     void addTopBarActions(TopBar& bar) const override;
@@ -36,19 +44,15 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    static const int BADGE_COUNT = 4;
-
-    int getPerson() const;
     bool isOwnProfile() const;
     bool canSeePosts() const;
-    void loadPosts();
-    void updateBadges();
+    void refresh();
     void layout(Rectangle area);
     void toggleFollow();
 
     bool ownTab;
-    int personIndex;          // used when ownTab is false
-    int loadedFor;            // whose posts are loaded (-1 = none yet)
+    int accountId;
+    bool accountMissing;
 
     ScrollView scroll;
     Avatar avatar;
@@ -60,20 +64,16 @@ private:
     Button messageButton;     // other people: open the chat (M2)
     Button requestsRow;
     Button groupsRow;         // own profile: study groups (X6)
-    Button badgeChips[BADGE_COUNT];
+    std::vector<Button> badgeChips;
+    int streakDays;
 
     // "..." menu for other people (feature R4)
     bool menuOpen;
     Button blockButton;
     Button muteButton;
     Button restrictButton;
-    bool blocked;
-    bool muted;
-    bool restricted;
-    bool requested;           // a follow request was sent to a private account
 
     std::vector<PostCard> posts;
-    std::vector<int> postIndexes;
     std::vector<Button> tiles;
 
     // Positions worked out in layout()

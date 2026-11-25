@@ -3,7 +3,6 @@
 #include <string>
 #include <vector>
 
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/PostCard.h"
@@ -12,12 +11,14 @@
 
 // ExploreScreen (screen 03) is the second tab.
 //   - Empty search: popular tag chips and a three-column grid of public posts
-//     (feature F2). Clicking a tile opens the post.
+//     (feature F2). Clicking a tile opens the post. The tiles are drawn from
+//     the same PostCard view as the feed, so there is one drawing path.
 //   - Typing in the search box: results update as you type (feature Q1)
 //     in three groups - people, tags and posts (feature Q2).
 //
-// Stage 2 searches the sample content. In Stage 3 the SearchEngine service
-// does the matching, so no screen contains matching rules of its own.
+// All matching is done by the SearchEngine service; this screen only asks
+// and shows. Private and blocked accounts are filtered by the VisibilityRule
+// inside the services (A5, R4).
 class ExploreScreen : public Screen
 {
 public:
@@ -29,25 +30,28 @@ public:
     void draw(Rectangle area) const override;
 
 private:
+    void loadBrowse();      // popular tags + public posts
+    void findMatches();     // asks the SearchEngine
     void layoutBrowse(Rectangle area, float y);
     void layoutResults(Rectangle area, float y);
-    void findMatches();
 
     TextBox searchBox;
     ScrollView scroll;
     std::string lastQuery;
 
     // Browse mode (empty search)
-    Button tagChips[SampleContent::TAG_COUNT];
-    std::vector<PostCard> posts;      // the sample posts, for the tiles
+    std::vector<std::string> popularTags;
+    std::vector<Button> tagChips;
+    std::vector<PostCard> gridCards;
     std::vector<Button> tiles;        // invisible buttons over the tiles
     float tagsTitleY;
     float gridTitleY;
 
     // Results mode (something typed)
-    std::vector<int> matchingPeople;
-    std::vector<int> matchingTags;
-    std::vector<int> matchingPosts;
+    std::vector<int> matchingPeople;  // account Ids
+    std::vector<std::string> matchingTags;
+    std::vector<Button> resultTagChips;
+    std::vector<PostCard> matchingPosts;
     std::vector<Button> personRows;
     std::vector<Button> postRows;
     float peopleTitleY;

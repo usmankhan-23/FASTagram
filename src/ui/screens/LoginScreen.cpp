@@ -1,7 +1,7 @@
 #include "ui/screens/LoginScreen.h"
 
 #include "core/Theme.h"
-#include "ui/screens/SampleContent.h"
+#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SignUpScreen.h"
 #include "ui/widgets/Fonts.h"
@@ -92,8 +92,7 @@ void LoginScreen::tryLogIn()
     usernameBox.setError("");
     passwordBox.setError("");
 
-    // Only checks that both fields were filled in. Whether the account exists
-    // and the password is right is decided by the UserManager in Stage 3.
+    // First the simple check that both fields were filled in.
     bool missing = false;
     if (usernameBox.getText().empty())
     {
@@ -110,36 +109,39 @@ void LoginScreen::tryLogIn()
         return;
     }
 
+    AppServices& app = services();
     std::string username = usernameBox.getText();
+    std::string password = passwordBox.getText();
     passwordBox.setText("");
 
+    int accountId = -1;
+    try
+    {
+        // A2: the UserManager compares the password with the stored hash.
+        accountId = app.users.logIn(username, password);
+    }
+    catch (const ValidationException& problem)
+    {
+        passwordBox.setError(problem.what());
+        return;
+    }
+
+    if (addAccountMode && app.session.isOpen(accountId))
+    {
+        usernameBox.setError("This account is already open.");
+        return;
+    }
+
+    // The Session remembers who is signed in (A2). In "add account" mode the
+    // account joins the open accounts and becomes the current one (A7).
+    app.session.logIn(accountId);
+    app.chats.markDeliveredFor(accountId);   // M3: waiting messages are delivered
+    usernameBox.setText("");
     if (addAccountMode)
     {
-        // Stage 2: only the sample accounts exist, so the username must be
-        // one of them (for example "robotics"). It is added to the list of
-        // open accounts; Stage 3 asks the UserManager and the Session instead.
-        int person = SampleContent::findPersonByUsername(username);
-        if (person == -1)
-        {
-            usernameBox.setError("No sample account has this username (try \"robotics\").");
-            return;
-        }
-        SampleContent::addOpenAccount(person);
-        manager.showToast("Account added: " + SampleContent::getPersonName(person));
-        manager.goBack();
+        manager.showToast("Account added: " + app.users.getDisplayName(accountId));
     }
-    else
-    {
-        // TEMPORARY: a sample username (e.g. "robotics") signs in as that
-        // account; any other name uses the default sample student.
-        int person = SampleContent::findPersonByUsername(username);
-        if (person == -1)
-        {
-            person = 0;
-        }
-        SampleContent::setCurrentUser(person);
-        manager.enterMainWindow();
-    }
+    manager.enterMainWindow();   // fresh tabs for the signed-in account
 }
 
 void LoginScreen::update(Rectangle area)

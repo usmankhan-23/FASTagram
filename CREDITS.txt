@@ -8,3 +8,17 @@ resources/fonts/Inter-Regular.ttf | Inter typeface, The Inter Project Authors (h
 resources/fonts/Inter-SemiBold.ttf | Inter typeface, The Inter Project Authors (https://github.com/rsms/inter), official release v4.1 | SIL Open Font License 1.1 (see resources/fonts/Inter-LICENSE.txt) | Bold interface text.
 Interface icons | Drawn in code by the FASTagram team (src/ui/widgets/Icons.cpp) | Our own work | No image files.
 resources/wabbit_alpha.png | Shipped with the Raylib QuickStart template (Jeffery Myers) | Template marked CC0 1.0; original artist and licence of this image not confirmed | Template sample image, not used by FASTagram. Kept for now; to be removed or properly credited before submission.
+resources/images/art/cafe.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/campus_gate.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/code_night.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/cricket.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/library.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/robotics.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/study_notes.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/art/sunset_ground.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).
+resources/images/avatars/avatar_1.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample profile picture (128 x 128).
+resources/images/avatars/avatar_2.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample profile picture (128 x 128).
+resources/images/avatars/avatar_3.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample profile picture (128 x 128).
+resources/images/avatars/avatar_4.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample profile picture (128 x 128).
+resources/images/avatars/avatar_5.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample profile picture (128 x 128).
+resources/images/avatars/avatar_6.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample profile picture (128 x 128).

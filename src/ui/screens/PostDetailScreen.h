@@ -3,36 +3,45 @@
 #include <string>
 #include <vector>
 
+#include "services/DeletePostAction.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
+#include "ui/widgets/LinkText.h"
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/ScrollView.h"
 #include "ui/widgets/TextBox.h"
 
 // PostDetailScreen (screen 05) - one post with its comments.
-//   - Comments and replies (feature I2): add a comment, reply to one,
-//     show/hide replies, delete your own. A comment holds its replies, so
-//     deleting a comment also deletes its replies.
+//   - Comments and replies (feature I2): add a comment, reply to any
+//     comment, show/hide replies, delete your own (or any on your post).
+//     A Comment holds its replies, so deleting a comment deletes its replies.
 //   - Comment likes (feature I3): each comment has its own heart and count.
-//   - Edit and delete (feature P5): the owner gets a "..." menu with
-//     "Edit caption" and "Delete post" (after an "Are you sure?" dialog);
-//     an Admin account may delete any post, but only the owner may edit.
-//   - Undo delete (feature I7): after deleting, an "Undo" toast is shown for
-//     five seconds; if it is not used, the screen closes.
+//   - #tags and @names in comments are links (P6), drawn with LinkText.
+//   - Edit and delete (feature P5): the "..." menu shows "Edit caption" if
+//     the POST says this account may edit it, and "Delete post" if the
+//     account may delete it (Admins may delete any post).
+//   - Undo delete (feature I7): deleting creates a DeletePostAction; an
+//     "Undo" toast is shown for five seconds. Undo -> the action puts the
+//     post back; otherwise the action is finished and the screen closes.
 //
-// Stage 2 keeps the comments in simple lists inside this screen. In Stage 3
-// they become Comment objects owned by the post, and deleting becomes an
-// action object that knows how to undo itself.
+// The screen shows COPIES of the data (rows rebuilt by refresh()) and refers
+// to the post and its comments only by Id.
+//
+// OWNERSHIP: "pendingDelete" (created by the PostManager with "new") is
+// owned by this screen while the undo time runs; the destructor deletes it,
+// which makes the delete final if Undo was not used.
 class PostDetailScreen : public Screen
 {
 public:
-    PostDetailScreen(ScreenManager& screenManager, int samplePostIndex);
+    PostDetailScreen(ScreenManager& screenManager, int postId);
+    ~PostDetailScreen() override;
 
     std::string getTitle() const override;
     void addTopBarActions(TopBar& bar) const override;
     void onTopBarAction(int slot) override;
     void onConfirmResult(int requestId, bool confirmed) override;
     void onToastAction(int actionId) override;
+    void onShow() override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
@@ -40,43 +49,45 @@ private:
     static const int DELETE_REQUEST = 1;
     static const int UNDO_ACTION = 1;
 
-    bool isOwner() const;
-    bool canDelete() const;   // the owner, or any Admin account (feature P5)
-    void addComment(const std::string& author, const std::string& text, int likes, int parent);
-    void removeComment(int index);
-    int countReplies(int parentIndex) const;
-    float layoutComments(float x, float y, float width);
+    bool canEdit() const;
+    bool canDelete() const;
+    void refresh();                                  // rebuilds the card and the comment rows
+    void addRows(const Comment& comment, int depth); // one comment + (if open) its replies
+    bool isOpen(int commentId) const;
+    void toggleOpen(int commentId);
+    float layoutAll(Rectangle area);
     void sendComment();
-    void drawComment(int index) const;
+    void drawRow(int row) const;
 
-    int postIndex;
+    int postId;
+    bool postMissing;
     PostCard card;
     ScrollView scroll;
 
-    // Comments, stored as parallel lists: entry i of every list belongs to
-    // comment i. parent = -1 for a normal comment, otherwise the index of
-    // the comment it replies to.
-    std::vector<std::string> commentAuthors;
-    std::vector<std::string> commentTexts;
-    std::vector<int> commentLikes;
-    std::vector<bool> commentLiked;
-    std::vector<int> commentParents;
-    std::vector<bool> repliesOpen;
+    // One row per comment shown (parallel lists: entry i belongs to row i).
+    std::vector<int> rowCommentIds;
+    std::vector<int> rowDepth;            // 0 = comment, 1 = reply, 2 = reply to a reply...
+    std::vector<int> rowAuthorIds;
+    std::vector<std::string> rowTimes;
+    std::vector<int> rowLikes;
+    std::vector<int> rowReplyCount;
+    std::vector<bool> rowCanDelete;
+    std::vector<LinkText> rowTexts;
     std::vector<Button> likeButtons;
     std::vector<Button> replyButtons;
     std::vector<Button> deleteButtons;
     std::vector<Button> toggleButtons;
-
-    // Layout results
-    std::vector<int> visibleComments;   // in the order they are shown
-    std::vector<float> commentY;        // top of each comment (by index)
+    std::vector<float> rowY;
+    std::vector<int> openCommentIds;      // comments whose replies are shown
+    int commentTotal;
     float commentsTitleY;
 
     // Writing a comment
     TextBox commentBox;
     Button sendButton;
     Button cancelReplyButton;
-    int replyingTo;                     // -1 = writing a normal comment
+    int replyingTo;                       // comment Id, -1 = a normal comment
+    std::string replyingToName;
 
     // Owner menu and editing (feature P5)
     bool menuOpen;
@@ -89,6 +100,6 @@ private:
     float editPanelY;
 
     // Deleted, waiting for a possible Undo (feature I7)
-    bool deleted;
+    DeletePostAction* pendingDelete;
     float undoSecondsLeft;
 };

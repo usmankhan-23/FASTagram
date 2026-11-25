@@ -13,8 +13,8 @@
 // - An error message can be shown in red underneath (for form checks).
 //
 // The TextBox only collects text. It does NOT decide whether the text is
-// valid: that is the job of the model classes in later stages (for example
-// the Account class checks usernames). A screen passes their answer back
+// valid: that is the job of the model classes (for example the Account
+// class checks usernames). A screen passes their answer back
 // with setError().
 class TextBox : public Widget
 {

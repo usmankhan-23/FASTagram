@@ -5,10 +5,12 @@
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 
-// FollowRequestsScreen - follow requests to a private account (feature R6).
-// Each request moves from Pending to Accepted or Declined, and only in that
-// order: once answered, its buttons disappear and its new state is shown.
-// Accepting changes the follower counts straight away.
+// FollowRequestsScreen - follow requests to the signed-in private account
+// (feature R6). A request moves from Pending to Accepted or Declined, and
+// only in that order (the Relation object refuses anything else): once
+// answered, its buttons disappear and its new state is shown. Accepting
+// changes the follower counts, the requester's feed and the requester's
+// notifications together (handbook section 7).
 class FollowRequestsScreen : public Screen
 {
 public:
@@ -19,6 +21,10 @@ public:
     void draw(Rectangle area) const override;
 
 private:
+    // The requests shown since the screen opened (answered ones stay listed
+    // with their result). Entry i of each list belongs to request i.
+    std::vector<int> requesterIds;
+    std::vector<int> states;            // 0 pending, 1 accepted, 2 declined
     std::vector<Button> acceptButtons;
     std::vector<Button> declineButtons;
     std::vector<float> rowY;

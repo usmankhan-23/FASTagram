@@ -1,10 +1,11 @@
 #include "ui/screens/HomeScreen.h"
 
 #include "core/Theme.h"
+#include "services/FollowingOnlyOrder.h"
+#include "services/MostLikedOrder.h"
+#include "services/NewestFirstOrder.h"
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/ChatListScreen.h"
-#include "ui/screens/PostDetailScreen.h"
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
@@ -14,30 +15,29 @@ static const float CARD_GAP = 8.0f;
 
 HomeScreen::HomeScreen(ScreenManager& screenManager)
     : Screen(screenManager),
-      sortMode(NEWEST),
-      pinnedNotice(-1),
-      sortRowY(0.0f),
+      selectedOrder(0),
+      hasPinnedNotice(false),
       sortTitleY(0.0f)
 {
-    const char* sortNames[3] = { "Newest", "Most liked", "Following" };
-    for (int i = 0; i < 3; i++)
+    // F4: the orders are small functor objects; the feed holds whichever
+    // one is chosen and gives it to the PostManager.
+    orders[0] = new NewestFirstOrder();
+    orders[1] = new MostLikedOrder();
+    orders[2] = new FollowingOnlyOrder();
+    for (int i = 0; i < ORDER_COUNT; i++)
     {
-        sortButtons[i] = Button(sortNames[i], Button::CHIP);
+        sortButtons[i] = Button(orders[i]->getName(), Button::CHIP);
     }
-    sortButtons[NEWEST].setSelected(true);
+    sortButtons[0].setSelected(true);
+    refresh();
+}
 
-    // Load every sample post into its own card.
-    for (int i = 0; i < SampleContent::POST_COUNT; i++)
+HomeScreen::~HomeScreen()
+{
+    for (int i = 0; i < ORDER_COUNT; i++)
     {
-        PostCard card;
-        SampleContent::loadPost(i, card);
-        cards.push_back(card);
-        if (card.getKind() == PostCard::NOTICE)
-        {
-            pinnedNotice = i;
-        }
+        delete orders[i];   // deleted through FeedOrder* - its destructor is virtual
     }
-    rebuildOrder();
 }
 
 std::string HomeScreen::getTitle() const
@@ -67,84 +67,43 @@ void HomeScreen::onTopBarAction(int slot)
 // feed and shows it from the top.
 void HomeScreen::onShow()
 {
-    // Names may have changed (Edit profile, feature A4): refresh only the
-    // author names, so likes and poll votes made here are kept.
-    for (std::size_t i = 0; i < cards.size(); i++)
-    {
-        PostCard fresh;
-        SampleContent::loadPost(static_cast<int>(i), fresh);
-        cards[i].setAuthor(fresh.getAuthorName(), fresh.getAccountType());
-    }
-    rebuildOrder();
+    refresh();
     scroll.scrollToTop();
 }
 
-// Decides whether post "first" should be shown before post "second" in the
-// current sort mode.
-bool HomeScreen::comesBefore(int first, int second) const
+void HomeScreen::refresh()
 {
-    if (sortMode == MOST_LIKED)
-    {
-        return cards[first].getLikeCount() > cards[second].getLikeCount();
-    }
-    // Newest (and Following): fewer minutes ago = newer = earlier in the feed.
-    return cards[first].getAgeMinutes() < cards[second].getAgeMinutes();
-}
+    AppServices& app = services();
+    cards.clear();
 
-void HomeScreen::rebuildOrder()
-{
-    order.clear();
-    for (int i = 0; i < static_cast<int>(cards.size()); i++)
+    // X2: the newest notice is pinned above the feed.
+    Post* notice = app.posts.getPinnedNotice(app.me());
+    hasPinnedNotice = notice != nullptr;
+    if (notice != nullptr)
     {
-        if (i == pinnedNotice)
-        {
-            continue;   // the notice is pinned separately at the top
-        }
-        // "Following" only keeps posts by people the user follows (and their own).
-        if (sortMode == FOLLOWING)
-        {
-            std::string author = cards[i].getAuthorName();
-            if (!SampleContent::isFollowed(author) && author != SampleContent::getCurrentUserName())
-            {
-                continue;
-            }
-        }
-        order.push_back(i);
+        PostCard card;
+        fillCard(card, *notice);
+        cards.push_back(card);
     }
 
-    // Insertion sort: take each post and move it left until the post before
-    // it should really come first. Simple to follow, and fine for a feed.
-    for (std::size_t i = 1; i < order.size(); i++)
+    // F1 + F4: the feed in the chosen order (visibility is checked inside).
+    std::vector<Post*> feed = app.posts.getHomeFeed(app.me(), *orders[selectedOrder]);
+    for (std::size_t i = 0; i < feed.size(); i++)
     {
-        int current = order[i];
-        std::size_t position = i;
-        while (position > 0 && comesBefore(current, order[position - 1]))
-        {
-            order[position] = order[position - 1];
-            position--;
-        }
-        order[position] = current;
-    }
-
-    // The pinned notice always goes first (feature X2).
-    if (pinnedNotice != -1)
-    {
-        order.insert(order.begin(), pinnedNotice);
+        PostCard card;
+        fillCard(card, *feed[i]);
+        cards.push_back(card);
     }
 }
 
-void HomeScreen::update(Rectangle area)
+void HomeScreen::layoutAll(Rectangle area)
 {
-    scroll.setBounds(area);
-    scroll.update();
-
-    // Layout: sort buttons, then every card below the previous one.
+    // Sort chips, then every card below the previous one.
     float y = scroll.getContentTop() + Theme::SPACE_M;
     sortTitleY = y;
     y += 22.0f;
-    sortRowY = y;
     float chipX = area.x + Theme::SPACE_L;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < ORDER_COUNT; i++)
     {
         float chipWidth = Fonts::measureWidth(sortButtons[i].getText(), Theme::FONT_CAPTION + 1) + 32.0f;
         sortButtons[i].setBounds({ chipX, y, chipWidth, static_cast<float>(Theme::BUTTON_HEIGHT_SMALL) });
@@ -152,56 +111,65 @@ void HomeScreen::update(Rectangle area)
     }
     y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_M;
 
-    for (std::size_t i = 0; i < order.size(); i++)
+    for (std::size_t i = 0; i < cards.size(); i++)
     {
-        float height = cards[order[i]].layoutCard(area.x, y, area.width);
+        float height = cards[i].layoutCard(area.x, y, area.width);
         y += height + CARD_GAP;
     }
     scroll.setContentHeight(y - scroll.getContentTop());
+}
+
+void HomeScreen::update(Rectangle area)
+{
+    scroll.setBounds(area);
+    scroll.update();
+    layoutAll(area);
 
     // Input (only inside the visible part of the scroll view).
     scroll.beginInput();
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < ORDER_COUNT; i++)
     {
         sortButtons[i].update();
     }
-    for (std::size_t i = 0; i < order.size(); i++)
+    for (std::size_t i = 0; i < cards.size(); i++)
     {
-        cards[order[i]].update();
+        cards[i].update();
     }
     scroll.endInput();
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < ORDER_COUNT; i++)
     {
-        if (sortButtons[i].wasClicked() && sortMode != i)
+        if (sortButtons[i].wasClicked() && selectedOrder != i)
         {
-            sortMode = i;
-            for (int j = 0; j < 3; j++)
+            selectedOrder = i;
+            for (int j = 0; j < ORDER_COUNT; j++)
             {
                 sortButtons[j].setSelected(j == i);
             }
-            rebuildOrder();
+            refresh();
             scroll.scrollToTop();
+            layoutAll(area);
+            return;
         }
     }
 
-    for (std::size_t i = 0; i < order.size(); i++)
+    bool changed = false;
+    for (std::size_t i = 0; i < cards.size(); i++)
     {
-        PostCard& card = cards[order[i]];
-        if (card.wasOpenRequested())
-        {
-            manager.push(new PostDetailScreen(manager, order[i]));
-        }
-        if (card.wasAuthorClicked())
-        {
-            openAuthor(card.getAuthorName());
-        }
         // The pinned notice opens the campus board (handbook section 2).
-        if (card.wasBodyClicked())
+        if (cards[i].wasBodyClicked())
         {
             manager.push(new CampusScreen(manager));
         }
-        openLink(card.getClickedLink());
+        if (handleCard(cards[i]))
+        {
+            changed = true;
+        }
+    }
+    if (changed)
+    {
+        refresh();
+        layoutAll(area);
     }
 }
 
@@ -210,27 +178,34 @@ void HomeScreen::draw(Rectangle area) const
     scroll.beginDraw();
 
     drawSectionTitle("SORT FEED", area.x + Theme::SPACE_L, sortTitleY);
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < ORDER_COUNT; i++)
     {
         sortButtons[i].draw();
     }
 
     // ONE loop draws every kind of post (feature F1).
-    for (std::size_t i = 0; i < order.size(); i++)
+    for (std::size_t i = 0; i < cards.size(); i++)
     {
-        const PostCard& card = cards[order[i]];
-        Rectangle cardArea = card.getBounds();
+        Rectangle cardArea = cards[i].getBounds();
         // Only draw cards that are at least partly visible.
         if (cardArea.y + cardArea.height >= area.y && cardArea.y <= area.y + area.height)
         {
-            card.draw();
+            cards[i].draw();
         }
     }
 
-    if (order.empty())
+    bool feedEmpty = cards.empty() || (hasPinnedNotice && cards.size() == 1);
+    if (feedEmpty)
     {
-        drawEmptyState(area, Icons::USERS, "Nothing here yet",
-                       "Follow more people to fill your feed.");
+        Rectangle emptyArea = area;
+        if (!cards.empty())
+        {
+            Rectangle notice = cards[0].getBounds();
+            emptyArea.y = notice.y + notice.height;
+            emptyArea.height = area.y + area.height - emptyArea.y;
+        }
+        drawEmptyState(emptyArea, Icons::USERS, "Nothing here yet",
+                       "Follow people or share your first post to fill your feed.");
     }
 
     scroll.endDraw();

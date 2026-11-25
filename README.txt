@@ -26,10 +26,17 @@ A layer may include only the layers below it, never the layers above it.
                 window and run the main loop.
   src/ui        Widgets (src/ui/widgets) and screens (src/ui/screens),
                 run by the ScreenManager.
-  src/services  Managers such as FileManager.
-  src/models    The data classes (accounts, posts, messages, ...).
-  src/core      Small shared pieces: Serializable, Time, BinaryIO,
-                FileException, Theme, ThemeColour.
+  src/services  The managers (UserManager, PostManager, ChatManager,
+                GroupManager, NotificationManager, SearchEngine,
+                ImageStore, FileManager, TextStore, ...), the factories
+                and the one VisibilityRule.
+  src/models    The data classes: the Account, Post, Message,
+                Notification and Badge families, Comment, Relation,
+                Chat, Group, ...
+  src/core      Small shared pieces: Serializable, Time, RollNumber,
+                Session, Theme, AppConfig, Picture and the filters,
+                the event/listener classes, exceptions and helpers.
+                Core does not use raylib.
 
 Dependency direction: App -> UI -> Services -> Models -> Core.
 
@@ -39,26 +46,78 @@ the class name.
 
 Data files
 ----------
+All data lives in the data/ folder beside resources/ (created on the
+first run; it is not part of the Git repository).
+
+  Text:   config.txt (read first: theme, window size, next free Ids),
+          users_index.txt, tags.txt (rebuilt if damaged), activity.log
+          (one line per action), export_<username>.txt (profile export)
+  Binary: users.dat, follows.dat, posts.dat, comments.dat, messages.dat,
+          notifications.dat, groups.dat
+
 Binary .dat files start with a header: the text FTG1, a version number
-and a record count. Saving writes a temporary file first and then swaps
-it in, so a crash during saving cannot destroy the previous data.
+and a record count. Each record is a one-byte type tag, the record size
+and the object's own data; a factory turns the tag back into the right
+class when loading. Records refer to each other by Id, never by pointer.
+Saving writes a temporary file first and then swaps it in, so a crash
+during saving cannot destroy the previous data. Changed files are saved
+at the end of the frame and everything is saved again on exit. A missing
+or damaged file shows a clear message at startup instead of crashing,
+and the damaged file is not overwritten.
+
+Pictures published by users are copied into resources/images/posts
+(also not part of the Git repository).
+
+
+Sample data and accounts
+------------------------
+On the first run (no users.dat yet) FASTagram creates sample data through
+the normal managers: accounts of every kind, follows, posts, comments,
+chats, a society and a study group. Every sample account uses the
+password  fast1234 . Usernames: ali, sara, hamza (private), zainab
+(students), drnadia (faculty), acm (society), admin, buddy (the practice
+partner bot). Delete the files in data/ to start again from the samples.
+
+Student roll numbers use the campus format iNN-NNNN (for example
+i26-1234); uppercase input is accepted and stored in lowercase.
+
+
+Passwords (security limitation)
+-------------------------------
+Passwords are never stored. Each account stores a random salt and a hash
+made with a simple self-written FNV-1a hash repeated 1000 times
+(src/core/PasswordHasher). This is for a LOCAL EDUCATIONAL DEMO ONLY: it
+is NOT secure. FNV-1a is not a cryptographic hash and the data files are
+not encrypted, so anyone with the files could guess passwords quickly.
+A real application must use a proper password-hashing library (bonus
+item B6, not chosen). Do not use a real password in FASTagram.
 
 
 Drawing design
 --------------
-FASTagram uses VIEW CLASSES (the stronger design of handbook section 4).
-Model classes never include anything from src/ui and contain no drawing
-code. Instead, a view class in src/ui/widgets draws a model: PostCard
-draws a post (and a small tile of it for the Explore and Profile grids),
-and the screens draw comments, messages and notifications from their data.
+FASTagram uses the DRAWING CONTEXT design of handbook section 4: each
+model has ONE virtual paint method that receives a drawing context and
+only reads its own data. Model classes never include anything from src/ui
+and never use raylib.
+
+  - Every Post kind has  paint(PostPainter&). PostPainter is an abstract
+    interface in src/core; the UI's PostCard implements it with raylib.
+    So a feed holds Post* pointers and draws every kind in one loop
+    without asking which kind it is.
+  - Every Message kind has  paint(MessagePainter&). The UI's
+    BubblePainter implements it (first to measure a bubble, then to
+    draw it).
+  - Notifications give their own text and icon name, and act on their
+    own click through the NotificationNavigator interface.
 
 Screens: every page derives from the abstract Screen class. The
 ScreenManager keeps the five tab screens alive and owns a stack of detail
 screens (opened with "new", deleted when going back with the back arrow
 or Esc).
 
-Stage 2 note: until the model and service classes exist (Stage 3), the
-screens show sample data from the temporary SampleContent class.
+The screens reach the Session and the managers through one AppServices
+object (a bundle of references owned by the Application), which the
+ScreenManager passes to every screen.
 
 
 Keyboard shortcuts
@@ -67,6 +126,8 @@ Esc       go back / cancel a dialog
 Ctrl+N    new post
 F11       full screen on/off
 F1        layout overlay (outlines every control)
+
+The keys and the matching Settings switches run the same action objects.
 
 
 External libraries
@@ -77,3 +138,11 @@ The interface font is Inter (SIL Open Font License 1.1), stored in
 resources/fonts together with its licence. If the font files are missing,
 the program falls back to raylib's built-in font. All assets and their
 licences are listed in CREDITS.txt.
+
+
+Sample artwork
+--------------
+The pictures in resources/images/art and resources/images/avatars are our
+own, drawn by a small separate program, tools/ArtGenerator.cpp (shapes
+and gradients only). tools/make_art.bat builds and runs it (build the
+solution once first). It is not part of the FASTagram program itself.

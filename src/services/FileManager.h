@@ -5,17 +5,20 @@
 #include <ostream>
 #include <string>
 
+#include "core/Serializable.h"
+
 // FileManager owns everything about WHERE data files live and HOW they are
-// safely saved. Other managers (UserManager, PostManager, ...) will ask it
-// for file paths and use it to write/check file headers and to save safely.
-// No screen should ever touch the data files directly.
+// safely saved. The other managers (UserManager, PostManager, ...) ask it
+// for file paths and use it to write/check file headers and records and to
+// save safely. No screen ever touches the data files directly.
 //
-// Stage 1 contains only the foundation:
+// Its jobs:
 //   1. Preparing the data folder.
 //   2. Writing and checking the header at the start of every .dat file.
-//   3. Safe saving: write a temporary file first, then swap it in.
+//   3. Writing and reading records (type tag + size + the object's bytes).
+//   4. Safe saving: write a temporary file first, then swap it in.
 //
-// How a manager will save a file (Stage 3 onwards):
+// How a manager saves a file:
 //   std::ofstream out(fileManager.getTempFilePath("posts.dat"), std::ios::binary);
 //   fileManager.writeHeader(out, numberOfPosts);
 //   ... write every record ...
@@ -46,9 +49,39 @@ public:
     // Writes the header: the magic text "FTG1", FILE_VERSION and the record count.
     void writeHeader(std::ostream& out, std::int32_t recordCount) const;
 
+    // The same, with a version chosen by the caller. Used by a file whose
+    // record layout has changed (follows.dat is at version 2).
+    void writeHeader(std::ostream& out, std::int32_t recordCount, std::int32_t version) const;
+
     // Reads and checks the header. Returns the record count.
     // Throws FileException if the magic text, version or count is wrong.
+    // Only FILE_VERSION is accepted.
     std::int32_t readHeader(std::istream& in) const;
+
+    // The same, but accepts every version from 1 up to "newestVersion" and
+    // tells the caller which one the file has (in "version"), so it can read
+    // an older layout and convert it.
+    std::int32_t readHeader(std::istream& in, std::int32_t newestVersion, std::int32_t& version) const;
+
+    // True if a file with this name exists in the data folder.
+    bool fileExists(const std::string& fileName) const;
+
+    // --- Records (handbook section 5) ---
+    // Every record in a .dat file is:
+    //   one-byte TYPE TAG | record SIZE in bytes | the object's own data
+    // The MANAGER chooses the tag and calls writeRecord; the OBJECT writes
+    // the rest itself through Serializable::write(). The size lets the
+    // reader check that the object read exactly its own bytes.
+    void writeRecord(std::ostream& out, std::uint8_t typeTag, const Serializable& record) const;
+
+    // Reads one record's tag and bytes. The caller lets a FACTORY create
+    // the right object for the tag, then calls readRecordInto().
+    std::string readRecordBytes(std::istream& in, std::uint8_t& typeTag) const;
+
+    // Lets "record" read itself from the bytes and checks that it used
+    // all of them (no more, no less). Throws FileException otherwise.
+    void readRecordInto(const std::string& bytes, Serializable& record,
+                        const std::string& fileName) const;
 
     // Puts a fully written temporary file in place of the real file.
     // The old data is kept as a backup until the swap has succeeded

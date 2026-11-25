@@ -9,9 +9,11 @@
 #include "ui/widgets/TextBox.h"
 
 // PeopleListScreen - a searchable list of people with Follow buttons
-// (feature R3). The SAME class is used for "Followers" and "Following"
-// (and later for a society's members): one class, several instances, no
-// duplicated code. Clicking a person opens their profile.
+// (feature R3). The SAME class is used for "Followers", "Following" and a
+// society's "Members": one class, several instances, no duplicated code.
+// It receives account IDS (never copies of accounts). The search uses the
+// SearchEngine's matching rule (Q1), and blocked accounts are left out (R4).
+// Clicking a person opens their profile.
 class PeopleListScreen : public Screen
 {
 public:
@@ -23,7 +25,7 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    bool matchesSearch(int person) const;
+    bool matchesSearch(int accountId) const;
 
     std::string title;
     std::vector<int> people;

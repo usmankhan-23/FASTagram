@@ -1,221 +1,375 @@
 #include "ui/screens/StudyGroupScreen.h"
 
 #include "core/Theme.h"
-#include "ui/screens/SampleContent.h"
+#include "core/ValidationException.h"
+#include "services/PostDraft.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
-static const char* GROUP_NAMES[2] = { "Linear Algebra Study Group", "OOP Project Team" };
 static const float MEMBER_ROW = 50.0f;
-static const float POST_TEXT_WIDTH_MARGIN = 32.0f;
+static const float POST_TEXT_MARGIN = 32.0f;
 
-StudyGroupScreen::StudyGroupScreen(ScreenManager& screenManager, int firstGroup)
+StudyGroupScreen::StudyGroupScreen(ScreenManager& screenManager, int firstGroupId)
     : Screen(screenManager),
-      group(firstGroup),
+      groupId(firstGroupId),
+      newGroupButton("+ New group", Button::CHIP),
+      creating(false),
+      newGroupBox("Group name"),
+      createButton("Create", Button::PRIMARY),
+      addMemberBox("Add a member by username"),
+      addMemberButton("Add", Button::SECONDARY),
+      leaveButton("Leave group", Button::TEXT),
       postBox("Share something with the group"),
       postButton("Post", Button::PRIMARY),
       headerY(0.0f), membersTitleY(0.0f), feedTitleY(0.0f)
 {
-    for (int i = 0; i < GROUP_COUNT; i++)
-    {
-        groupChips[i] = Button(GROUP_NAMES[i], Button::CHIP);
-    }
+    newGroupBox.setMaxLength(Group::MAX_NAME_LENGTH);
+    addMemberBox.setMaxLength(Account::MAX_USERNAME_LENGTH + 1);
     postBox.setMaxLength(200);
-
-    // Sample members and roles (people are SampleContent indexes).
-    addMember(0, 2, "Owner");
-    addMember(0, 1, "Moderator");
-    addMember(0, 0, "Member");
-    addMember(0, 7, "Member");
-    addMember(1, 0, "Owner");
-    addMember(1, 1, "Moderator");
-    addMember(1, 3, "Member");
-
-    addPost(0, 2, "Thursday 4 pm in Room C-101. Bring chapter 3 exercises.", "2 h ago");
-    addPost(0, 1, "I uploaded my notes on eigenvalues to the drive.", "Yesterday");
-    addPost(0, 7, "Can someone explain question 5 from the last quiz?", "2 days ago");
-    addPost(1, 0, "Class diagram is ready - please review before Friday.", "3 h ago");
-    addPost(1, 3, "Remember: one class per header and source file.", "Yesterday");
-}
-
-void StudyGroupScreen::addMember(int groupIndex, int person, const std::string& role)
-{
-    memberGroups.push_back(groupIndex);
-    memberPeople.push_back(person);
-    memberRoles.push_back(role);
-}
-
-void StudyGroupScreen::addPost(int groupIndex, int author, const std::string& text, const std::string& time)
-{
-    postGroups.push_back(groupIndex);
-    postAuthors.push_back(author);
-    postTexts.push_back(text);
-    postTimes.push_back(time);
-    removeButtons.push_back(Button("Remove", Button::TEXT));
-    postY.push_back(0.0f);
+    refresh();
 }
 
 std::string StudyGroupScreen::getTitle() const
 {
-    return "Study group";
+    return "Study groups";
 }
 
-// The signed-in user's role in the current group, or "" if not a member.
-std::string StudyGroupScreen::getMyRole() const
+void StudyGroupScreen::onShow()
 {
-    for (std::size_t i = 0; i < memberPeople.size(); i++)
+    refresh();
+}
+
+void StudyGroupScreen::refresh()
+{
+    AppServices& app = services();
+
+    // My groups (chips).
+    std::vector<Group*> mine = app.groups.getStudyGroupsOf(app.me());
+    myGroupIds.clear();
+    groupChips.clear();
+    bool currentStillMine = false;
+    for (std::size_t i = 0; i < mine.size(); i++)
     {
-        if (memberGroups[i] == group && memberPeople[i] == SampleContent::getCurrentUser())
+        myGroupIds.push_back(mine[i]->getId());
+        groupChips.push_back(Button(mine[i]->getName(), Button::CHIP));
+        if (mine[i]->getId() == groupId)
         {
-            return memberRoles[i];
+            currentStillMine = true;
         }
     }
-    return "";
-}
-
-// Permissions travel with the role (feature X6). In Stage 3 each role is
-// asked polymorphically, so the feed never checks who the user is.
-bool StudyGroupScreen::canRemove(int post) const
-{
-    std::string role = getMyRole();
-    if (role == "Owner" || role == "Moderator")
+    if (!currentStillMine)
     {
-        return true;
-    }
-    return role == "Member" && postAuthors[post] == SampleContent::getCurrentUser();
-}
-
-int StudyGroupScreen::countMembers() const
-{
-    int count = 0;
-    for (std::size_t i = 0; i < memberGroups.size(); i++)
-    {
-        if (memberGroups[i] == group)
+        groupId = -1;
+        if (!myGroupIds.empty())
         {
-            count++;
+            groupId = myGroupIds[0];
         }
     }
-    return count;
+
+    // Members of the current group.
+    memberIds.clear();
+    roleButtons.clear();
+    removeMemberButtons.clear();
+    postIds.clear();
+    removePostButtons.clear();
+    postY.clear();
+    Group* group = app.groups.findGroup(groupId);
+    if (group == nullptr)
+    {
+        return;
+    }
+    GroupRole myRole = group->getRoleOf(app.me());
+    for (std::size_t i = 0; i < group->getMemberIds().size(); i++)
+    {
+        int member = group->getMemberIds()[i];
+        memberIds.push_back(member);
+        GroupRole role = group->getRoleOf(member);
+
+        Button roleButton(role.getName(), Button::CHIP);
+        bool canChange = myRole.canChangeRoles() && member != group->getOwnerId();
+        roleButton.setEnabled(canChange);
+        if (canChange)
+        {
+            roleButton.setTooltip("Click to switch between Member and Moderator");
+        }
+        roleButtons.push_back(roleButton);
+
+        Button removeButton("Remove", Button::TEXT);
+        removeButton.setVisible(myRole.canRemoveMembers() && member != app.me() && member != group->getOwnerId());
+        removeMemberButtons.push_back(removeButton);
+    }
+
+    // The group feed (the PostManager asks the VisibilityRule: members only).
+    std::vector<Post*> posts = app.posts.getGroupPosts(groupId, app.me());
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        postIds.push_back(posts[i]->getId());
+        Button removeButton("Remove", Button::TEXT);
+        // Your own post, or any post if your role allows it.
+        removeButton.setVisible(posts[i]->getAuthorId() == app.me() || myRole.canDeleteAnyPost());
+        removePostButtons.push_back(removeButton);
+        postY.push_back(0.0f);
+    }
 }
 
-void StudyGroupScreen::update(Rectangle area)
+void StudyGroupScreen::layoutAll(Rectangle area)
 {
-    scroll.setBounds(area);
-    scroll.update();
-
+    AppServices& app = services();
     float x = area.x + Theme::SPACE_L;
     float width = area.width - Theme::SPACE_L * 2.0f;
     float y = scroll.getContentTop() + Theme::SPACE_M;
 
-    // "My groups" chips (wrapping when narrow).
+    // "My groups" chips and "+ New group" (wrapping when narrow).
     float chipX = x;
-    for (int i = 0; i < GROUP_COUNT; i++)
+    for (std::size_t i = 0; i <= groupChips.size(); i++)
     {
-        float chipWidth = Fonts::measureWidth(groupChips[i].getText(), Theme::FONT_CAPTION + 1) + 26.0f;
-        if (chipX + chipWidth > x + width)
+        Button* chip = &newGroupButton;
+        if (i < groupChips.size())
+        {
+            chip = &groupChips[i];
+            chip->setSelected(myGroupIds[i] == groupId);
+        }
+        float chipWidth = Fonts::measureWidth(chip->getText(), Theme::FONT_CAPTION + 1) + 26.0f;
+        if (chipX + chipWidth > x + width && chipX > x)
         {
             chipX = x;
             y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_S;
         }
-        groupChips[i].setSelected(i == group);
-        groupChips[i].setBounds({ chipX, y, chipWidth, static_cast<float>(Theme::BUTTON_HEIGHT_SMALL) });
+        chip->setBounds({ chipX, y, chipWidth, static_cast<float>(Theme::BUTTON_HEIGHT_SMALL) });
         chipX += chipWidth + Theme::SPACE_S;
     }
-    y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_L;
+    y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_M;
+
+    if (creating)
+    {
+        newGroupBox.setBounds({ x, y, width - 96.0f, 44.0f });
+        createButton.setBounds({ x + width - 88.0f, y + 2.0f, 88.0f, 40.0f });
+        y += 44.0f + Theme::SPACE_L;
+    }
 
     headerY = y;
+    Group* group = app.groups.findGroup(groupId);
+    if (group == nullptr)
+    {
+        scroll.setContentHeight(y + 200.0f - scroll.getContentTop());
+        return;
+    }
+    GroupRole myRole = group->getRoleOf(app.me());
+    leaveButton.setBounds({ x + width - 110.0f, y, 110.0f, 28.0f });
     y += 30.0f + 20.0f + 30.0f + Theme::SPACE_M;   // name, member count, role chip
 
     membersTitleY = y;
-    y += 24.0f + countMembers() * MEMBER_ROW + Theme::SPACE_L;
+    y += 24.0f;
+    for (std::size_t i = 0; i < memberIds.size(); i++)
+    {
+        float roleWidth = Fonts::measureWidth(roleButtons[i].getText(), Theme::FONT_CAPTION + 1) + 24.0f;
+        roleButtons[i].setBounds({ x + width - roleWidth, y + 10.0f, roleWidth, 28.0f });
+        removeMemberButtons[i].setBounds({ x + width - roleWidth - 80.0f, y + 10.0f, 74.0f, 28.0f });
+        y += MEMBER_ROW;
+    }
+    if (myRole.canRemoveMembers())
+    {
+        addMemberBox.setBounds({ x, y + 4.0f, width - 84.0f, 40.0f });
+        addMemberButton.setBounds({ x + width - 76.0f, y + 4.0f, 76.0f, 40.0f });
+        y += 48.0f;
+    }
+    y += Theme::SPACE_L;
 
     feedTitleY = y;
     y += 24.0f;
-    bool member = !getMyRole().empty();
-    if (member)
+    if (myRole.canPost())
     {
         postBox.setBounds({ x, y, width - 84.0f, 44.0f });
         postButton.setBounds({ x + width - 76.0f, y + 2.0f, 76.0f, 40.0f });
         y += 44.0f + Theme::SPACE_M;
     }
-
-    shownPosts.clear();
-    if (member)
+    for (std::size_t i = 0; i < postIds.size(); i++)
     {
-        for (std::size_t i = 0; i < postTexts.size(); i++)
+        Post* post = app.posts.findPost(postIds[i]);
+        if (post == nullptr)
         {
-            if (postGroups[i] != group)
-            {
-                continue;
-            }
-            shownPosts.push_back(static_cast<int>(i));
-            postY[i] = y;
-            std::vector<std::string> lines = Fonts::wrapText(postTexts[i], width - POST_TEXT_WIDTH_MARGIN, Theme::FONT_BODY);
-            float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
-            removeButtons[i].setVisible(canRemove(static_cast<int>(i)));
-            removeButtons[i].setBounds({ x + width - 86.0f, y + 8.0f, 78.0f, 28.0f });
-            y += height + Theme::SPACE_S;
+            continue;
         }
-    }
-    else
-    {
-        y += 120.0f;
+        postY[i] = y;
+        std::vector<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
+        float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
+        removePostButtons[i].setBounds({ x + width - 86.0f, y + 8.0f, 78.0f, 28.0f });
+        y += height + Theme::SPACE_S;
     }
     scroll.setContentHeight(y - scroll.getContentTop() + Theme::SPACE_L);
+}
+
+void StudyGroupScreen::update(Rectangle area)
+{
+    AppServices& app = services();
+    scroll.setBounds(area);
+    scroll.update();
+    layoutAll(area);
+
+    Group* group = app.groups.findGroup(groupId);
+    GroupRole myRole;
+    if (group != nullptr)
+    {
+        myRole = group->getRoleOf(app.me());
+    }
 
     scroll.beginInput();
-    for (int i = 0; i < GROUP_COUNT; i++)
+    for (std::size_t i = 0; i < groupChips.size(); i++)
     {
         groupChips[i].update();
     }
-    if (member)
+    newGroupButton.update();
+    if (creating)
     {
-        postBox.update();
-        postButton.update();
+        newGroupBox.update();
+        createButton.update();
     }
-    for (std::size_t k = 0; k < shownPosts.size(); k++)
+    if (group != nullptr)
     {
-        removeButtons[shownPosts[k]].update();
+        leaveButton.update();
+        for (std::size_t i = 0; i < memberIds.size(); i++)
+        {
+            roleButtons[i].update();
+            removeMemberButtons[i].update();
+        }
+        if (myRole.canRemoveMembers())
+        {
+            addMemberBox.update();
+            addMemberButton.update();
+        }
+        if (myRole.canPost())
+        {
+            postBox.update();
+            postButton.update();
+        }
+        for (std::size_t i = 0; i < postIds.size(); i++)
+        {
+            removePostButtons[i].update();
+        }
     }
     scroll.endInput();
 
-    for (int i = 0; i < GROUP_COUNT; i++)
+    bool changed = false;
+    for (std::size_t i = 0; i < groupChips.size(); i++)
     {
         if (groupChips[i].wasClicked())
         {
-            group = i;
+            groupId = myGroupIds[i];
             scroll.scrollToTop();
+            changed = true;
         }
     }
-    if (member && (postButton.wasClicked() || postBox.wasSubmitted()) && !postBox.getText().empty())
+    if (newGroupButton.wasClicked())
     {
-        addPost(group, SampleContent::getCurrentUser(), postBox.getText(), "now");
-        postBox.setText("");
-        manager.showToast("Posted to " + std::string(GROUP_NAMES[group]));
+        creating = !creating;
+        newGroupBox.setFocused(creating);
+    }
+    if (creating && (createButton.wasClicked() || newGroupBox.wasSubmitted()))
+    {
+        try
+        {
+            Group* created = app.groups.createStudyGroup(newGroupBox.getText(), "", app.me());
+            groupId = created->getId();
+            creating = false;
+            newGroupBox.setText("");
+            manager.showToast("Group created. You are its owner.");
+            changed = true;
+        }
+        catch (const ValidationException& problem)
+        {
+            newGroupBox.setError(problem.what());
+        }
     }
 
-    // Removing changes the lists, so find the post first and remove it afterwards.
-    int toRemove = -1;
-    for (std::size_t k = 0; k < shownPosts.size(); k++)
+    if (group != nullptr)
     {
-        int post = shownPosts[k];
-        if (removeButtons[post].isVisible() && removeButtons[post].wasClicked())
+        if (leaveButton.wasClicked())
         {
-            toRemove = post;
+            app.groups.removeStudyMember(groupId, app.me(), app.me());
+            manager.showToast("You left " + group->getName());
+            groupId = -1;
+            changed = true;
+        }
+        for (std::size_t i = 0; i < memberIds.size() && !changed; i++)
+        {
+            // X6: the owner's role allows changing roles (the Group checks again).
+            if (roleButtons[i].wasClicked())
+            {
+                GroupRole current = group->getRoleOf(memberIds[i]);
+                GroupRole next(GroupRole::MODERATOR);
+                if (current.getKind() == GroupRole::MODERATOR)
+                {
+                    next = GroupRole(GroupRole::MEMBER);
+                }
+                app.groups.changeStudyRole(groupId, app.me(), memberIds[i], next);
+                changed = true;
+            }
+            if (removeMemberButtons[i].isVisible() && removeMemberButtons[i].wasClicked())
+            {
+                app.groups.removeStudyMember(groupId, app.me(), memberIds[i]);
+                changed = true;
+            }
+        }
+        if (myRole.canRemoveMembers() && (addMemberButton.wasClicked() || addMemberBox.wasSubmitted()))
+        {
+            Account* person = app.users.findByUsername(addMemberBox.getText());
+            if (person == nullptr || !app.visibility.canSeeAccount(app.me(), person->getId()))
+            {
+                addMemberBox.setError("No account has this username.");
+            }
+            else if (!app.groups.addStudyMember(groupId, app.me(), person->getId()))
+            {
+                addMemberBox.setError("This person is already a member.");
+            }
+            else
+            {
+                addMemberBox.setText("");
+                manager.showToast(person->getDisplayName() + " was added to the group.");
+                changed = true;
+            }
+        }
+        if (myRole.canPost() && (postButton.wasClicked() || postBox.wasSubmitted()) && !postBox.getText().empty())
+        {
+            PostDraft draft;
+            draft.kind = PostDraft::TEXT;
+            draft.caption = postBox.getText();
+            draft.groupId = groupId;
+            try
+            {
+                app.posts.createPost(app.me(), draft);   // the factory makes a TextPost
+                postBox.setText("");
+                manager.showToast("Posted to " + group->getName());
+                changed = true;
+            }
+            catch (const ValidationException& problem)
+            {
+                postBox.setError(problem.what());
+            }
+        }
+        for (std::size_t i = 0; i < postIds.size() && !changed; i++)
+        {
+            if (removePostButtons[i].isVisible() && removePostButtons[i].wasClicked())
+            {
+                // Removed at once (no undo here): the action is finished
+                // straight away by deleting it.
+                DeletePostAction* action = app.posts.deletePost(postIds[i], app.me());
+                if (action != nullptr)
+                {
+                    action->finish();
+                    delete action;
+                    manager.showToast("Post removed from the group");
+                }
+                changed = true;
+            }
         }
     }
-    if (toRemove != -1)
+
+    if (changed)
     {
-        postGroups.erase(postGroups.begin() + toRemove);
-        postAuthors.erase(postAuthors.begin() + toRemove);
-        postTexts.erase(postTexts.begin() + toRemove);
-        postTimes.erase(postTimes.begin() + toRemove);
-        removeButtons.erase(removeButtons.begin() + toRemove);
-        postY.erase(postY.begin() + toRemove);
-        shownPosts.clear();   // positions are worked out again next frame
-        manager.showToast("Post removed from the group");
+        refresh();
+        layoutAll(area);
     }
 }
 
@@ -226,25 +380,38 @@ void StudyGroupScreen::draw(Rectangle area) const
     Color textMuted = Widget::toRaylib(theme.getTextMuted());
     float x = area.x + Theme::SPACE_L;
     float width = area.width - Theme::SPACE_L * 2.0f;
+    AppServices& app = services();
 
     scroll.beginDraw();
 
-    for (int i = 0; i < GROUP_COUNT; i++)
+    for (std::size_t i = 0; i < groupChips.size(); i++)
     {
         groupChips[i].draw();
     }
+    newGroupButton.draw();
+    if (creating)
+    {
+        newGroupBox.draw();
+        createButton.draw();
+    }
+
+    Group* group = app.groups.findGroup(groupId);
+    if (group == nullptr)
+    {
+        Fonts::drawText("You are not in a study group yet.", x, headerY + 10.0f, Theme::FONT_BODY, textMain, true);
+        Fonts::drawText("Press \"+ New group\" to start one.", x, headerY + 36.0f, Theme::FONT_BODY, textMuted);
+        scroll.endDraw();
+        scroll.draw();
+        return;
+    }
 
     // Group name, member count and your role.
-    Fonts::drawText(Fonts::fitText(GROUP_NAMES[group], width, Theme::FONT_TITLE, true), x, headerY,
+    Fonts::drawText(Fonts::fitText(group->getName(), width - 120.0f, Theme::FONT_TITLE, true), x, headerY,
                     Theme::FONT_TITLE, textMain, true);
-    Fonts::drawText("Private group  -  " + std::to_string(countMembers()) + " members", x, headerY + 28.0f,
+    leaveButton.draw();
+    Fonts::drawText("Private group  -  " + std::to_string(group->countMembers()) + " members", x, headerY + 28.0f,
                     Theme::FONT_CAPTION + 1, textMuted);
-    std::string role = getMyRole();
-    std::string roleText = "You are not a member";
-    if (!role.empty())
-    {
-        roleText = "Your role: " + role;
-    }
+    std::string roleText = "Your role: " + group->getRoleOf(app.me()).getName();
     Rectangle roleChip = { x, headerY + 52.0f, Fonts::measureWidth(roleText, Theme::FONT_CAPTION, true) + 20.0f, 24.0f };
     Widget::drawRoundedRect(roleChip, 12.0f, Widget::toRaylib(theme.getPrimarySoft()));
     Fonts::drawTextCentred(roleText, roleChip, Theme::FONT_CAPTION, Widget::toRaylib(theme.getPrimary()), true);
@@ -252,56 +419,62 @@ void StudyGroupScreen::draw(Rectangle area) const
     // Members with their roles.
     drawSectionTitle("MEMBERS", x, membersTitleY);
     float rowY = membersTitleY + 24.0f;
-    for (std::size_t i = 0; i < memberPeople.size(); i++)
+    for (std::size_t i = 0; i < memberIds.size(); i++)
     {
-        if (memberGroups[i] != group)
+        Account* person = app.users.findAccount(memberIds[i]);
+        std::string name = app.users.getDisplayName(memberIds[i]);
+        Avatar avatar(name);
+        if (person != nullptr)
         {
-            continue;
+            avatar.setImage(person->getAvatarName());
         }
-        Avatar person(SampleContent::getPersonName(memberPeople[i]));
-        person.setBounds({ x, rowY + 5.0f, 38.0f, 38.0f });
-        person.draw();
-        Fonts::drawText(SampleContent::getPersonName(memberPeople[i]), x + 50.0f, rowY + 14.0f,
+        avatar.setBounds({ x, rowY + 5.0f, 38.0f, 38.0f });
+        avatar.draw();
+        Fonts::drawText(Fonts::fitText(name, width - 220.0f, Theme::FONT_BODY, true), x + 50.0f, rowY + 14.0f,
                         Theme::FONT_BODY, textMain, true);
-        float roleWidth = Fonts::measureWidth(memberRoles[i], Theme::FONT_CAPTION, true) + 18.0f;
-        Rectangle chip = { x + width - roleWidth, rowY + 13.0f, roleWidth, 22.0f };
-        Widget::drawRoundedOutline(chip, 11.0f, 1.0f, Widget::toRaylib(theme.getBorder()));
-        Fonts::drawTextCentred(memberRoles[i], chip, Theme::FONT_CAPTION, textMuted, true);
+        roleButtons[i].draw();
+        removeMemberButtons[i].draw();
         rowY += MEMBER_ROW;
     }
-
-    // Group feed (only for members).
-    drawSectionTitle("GROUP FEED", x, feedTitleY);
-    if (role.empty())
+    if (group->getRoleOf(app.me()).canRemoveMembers())
     {
-        Fonts::drawText("Only members can see and write posts in this group.", x, feedTitleY + 30.0f,
-                        Theme::FONT_BODY, textMuted);
+        addMemberBox.draw();
+        addMemberButton.draw();
     }
-    else
+
+    // Group feed (members only).
+    drawSectionTitle("GROUP FEED", x, feedTitleY);
+    if (group->getRoleOf(app.me()).canPost())
     {
         postBox.draw();
         postButton.draw();
-        for (std::size_t k = 0; k < shownPosts.size(); k++)
+    }
+    for (std::size_t i = 0; i < postIds.size(); i++)
+    {
+        Post* post = app.posts.findPost(postIds[i]);
+        if (post == nullptr)
         {
-            int post = shownPosts[k];
-            float y = postY[post];
-            std::vector<std::string> lines = Fonts::wrapText(postTexts[post], width - POST_TEXT_WIDTH_MARGIN, Theme::FONT_BODY);
-            float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
-            Widget::drawRoundedRect({ x, y, width, height }, static_cast<float>(Theme::RADIUS_CARD),
-                                    Widget::toRaylib(theme.getSurface()));
-            Fonts::drawText(SampleContent::getPersonName(postAuthors[post]), x + 16.0f, y + 14.0f,
-                            Theme::FONT_CAPTION + 1, textMain, true);
-            Fonts::drawText(postTimes[post], x + 16.0f + Fonts::measureWidth(SampleContent::getPersonName(postAuthors[post]),
-                            Theme::FONT_CAPTION + 1, true) + 8.0f, y + 14.0f, Theme::FONT_CAPTION, textMuted);
-            for (std::size_t line = 0; line < lines.size(); line++)
-            {
-                Fonts::drawText(lines[line], x + 16.0f, y + 36.0f + line * 21.0f, Theme::FONT_BODY, textMain);
-            }
-            if (removeButtons[post].isVisible())
-            {
-                removeButtons[post].draw();
-            }
+            continue;
         }
+        float y = postY[i];
+        std::vector<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
+        float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
+        Widget::drawRoundedRect({ x, y, width, height }, static_cast<float>(Theme::RADIUS_CARD),
+                                Widget::toRaylib(theme.getSurface()));
+        std::string author = app.users.getDisplayName(post->getAuthorId());
+        Fonts::drawText(author, x + 16.0f, y + 14.0f, Theme::FONT_CAPTION + 1, textMain, true);
+        Fonts::drawText(post->getCreatedAt().labelSince(Time::now()),
+                        x + 16.0f + Fonts::measureWidth(author, Theme::FONT_CAPTION + 1, true) + 8.0f, y + 14.0f,
+                        Theme::FONT_CAPTION, textMuted);
+        for (std::size_t line = 0; line < lines.size(); line++)
+        {
+            Fonts::drawText(lines[line], x + 16.0f, y + 36.0f + line * 21.0f, Theme::FONT_BODY, textMain);
+        }
+        removePostButtons[i].draw();
+    }
+    if (postIds.empty())
+    {
+        Fonts::drawText("No posts in this group yet.", x, feedTitleY + 80.0f, Theme::FONT_BODY, textMuted);
     }
 
     scroll.endDraw();

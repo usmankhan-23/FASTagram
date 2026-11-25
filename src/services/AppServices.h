@@ -1,0 +1,51 @@
+#pragma once
+
+#include "core/EventHub.h"
+#include "core/Session.h"
+#include "services/BadgeManager.h"
+#include "services/ChatManager.h"
+#include "services/GroupManager.h"
+#include "services/ImageStore.h"
+#include "services/NotificationManager.h"
+#include "services/PostManager.h"
+#include "services/SearchEngine.h"
+#include "services/TextStore.h"
+#include "services/UserManager.h"
+#include "services/VisibilityRule.h"
+
+// AppServices is a small "bundle of references" to the one Session and the
+// managers. The Application owns all of them; it builds one AppServices
+// and gives it to the ScreenManager, which passes it on to every screen.
+//
+// Why references? The screens USE the managers but do not own them, and a
+// reference can never be null - every screen is guaranteed to have them.
+// Passing one bundle instead of ten separate parameters keeps every screen
+// constructor short. This is not a global: only code that is handed the
+// bundle can reach the managers.
+//
+// The members are public on purpose: this class holds no data of its own
+// and has no rules to protect.
+class AppServices
+{
+public:
+    AppServices(Session& session, EventHub& events, UserManager& users, PostManager& posts,
+                GroupManager& groups, ChatManager& chats, NotificationManager& notifications,
+                SearchEngine& search, ImageStore& images, TextStore& text,
+                const VisibilityRule& visibility, const BadgeManager& badges);
+
+    Session& session;
+    EventHub& events;
+    UserManager& users;
+    PostManager& posts;
+    GroupManager& groups;
+    ChatManager& chats;
+    NotificationManager& notifications;
+    SearchEngine& search;
+    ImageStore& images;
+    TextStore& text;
+    const VisibilityRule& visibility;
+    const BadgeManager& badges;
+
+    // The signed-in account's Id (a shortcut for session.getCurrentAccountId()).
+    int me() const;
+};

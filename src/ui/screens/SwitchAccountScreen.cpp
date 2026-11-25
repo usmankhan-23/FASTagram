@@ -2,7 +2,6 @@
 
 #include "core/Theme.h"
 #include "ui/screens/LoginScreen.h"
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -32,8 +31,10 @@ void SwitchAccountScreen::onShow()
 
 void SwitchAccountScreen::update(Rectangle area)
 {
-    // One row button per open account.
-    while (static_cast<int>(rows.size()) < SampleContent::getOpenAccountCount())
+    // One row button per open account (the Session keeps the list, A7).
+    AppServices& app = services();
+    const std::vector<int>& open = app.session.getOpenAccountIds();
+    while (rows.size() < open.size())
     {
         rows.push_back(Button("", Button::TEXT));
     }
@@ -60,16 +61,23 @@ void SwitchAccountScreen::update(Rectangle area)
 
     for (std::size_t i = 0; i < rows.size(); i++)
     {
-        int account = SampleContent::getOpenAccount(static_cast<int>(i));
+        int account = open[i];
         if (rows[i].wasClicked())
         {
-            if (account != SampleContent::getCurrentUser())
+            if (account != app.me())
             {
-                // Feature A7: switching is ONE call; the account itself is untouched.
-                SampleContent::setCurrentUser(account);
-                manager.showToast("Switched to " + SampleContent::getPersonName(account));
+                // Feature A7: switching is ONE call on the Session; the
+                // account itself is untouched. The tabs are rebuilt for it.
+                app.session.switchTo(account);
+                app.chats.markDeliveredFor(account);
+                manager.showToast("Switched to " + app.users.getDisplayName(account));
+                manager.enterMainWindow();
             }
-            manager.goBack();
+            else
+            {
+                manager.goBack();
+            }
+            return;
         }
     }
     if (addAccountButton.wasClicked())
@@ -81,25 +89,31 @@ void SwitchAccountScreen::update(Rectangle area)
 void SwitchAccountScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
+    AppServices& app = services();
+    const std::vector<int>& open = app.session.getOpenAccountIds();
     drawSectionTitle("OPEN ACCOUNTS", area.x + Theme::SPACE_L, listTitleY);
 
-    for (std::size_t i = 0; i < rows.size(); i++)
+    for (std::size_t i = 0; i < rows.size() && i < open.size(); i++)
     {
-        int account = SampleContent::getOpenAccount(static_cast<int>(i));
+        Account* account = app.users.findAccount(open[i]);
+        if (account == nullptr)
+        {
+            continue;
+        }
         rows[i].draw();
         Rectangle row = rows[i].getBounds();
 
-        Avatar avatar(SampleContent::getPersonName(account));
+        Avatar avatar(account->getDisplayName());
+        avatar.setImage(account->getAvatarName());
         avatar.setBounds({ row.x + 8.0f, row.y + 12.0f, 40.0f, 40.0f });
         avatar.draw();
-        Fonts::drawText(SampleContent::getPersonName(account), row.x + 60.0f, row.y + 14.0f, Theme::FONT_BODY,
+        Fonts::drawText(account->getDisplayName(), row.x + 60.0f, row.y + 14.0f, Theme::FONT_BODY,
                         Widget::toRaylib(theme.getTextMain()), true);
-        Fonts::drawText("@" + SampleContent::getPersonUsername(account) + "  -  " +
-                        SampleContent::getPersonType(account),
+        Fonts::drawText("@" + account->getUsername() + "  -  " + account->getTypeName(),
                         row.x + 60.0f, row.y + 35.0f, Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
 
         // A tick marks the account that is signed in now.
-        if (account == SampleContent::getCurrentUser())
+        if (open[i] == app.me())
         {
             Icons::draw(Icons::CHECK, { row.x + row.width - 24.0f, row.y + ROW_HEIGHT / 2.0f }, 20.0f,
                         Widget::toRaylib(theme.getPrimary()));

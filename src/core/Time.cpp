@@ -25,6 +25,134 @@ std::int64_t Time::getSeconds() const
     return seconds;
 }
 
+Time Time::minus(std::int64_t secondsEarlier) const
+{
+    return Time(seconds - secondsEarlier);
+}
+
+std::string Time::labelSince(const Time& now) const
+{
+    std::int64_t secondsAgo = now - *this;   // uses our own operator-
+    if (secondsAgo < 0)
+    {
+        secondsAgo = 0;   // a clock set slightly wrong should not show "-5 min"
+    }
+
+    if (secondsAgo < SECONDS_PER_MINUTE)
+    {
+        return "Just now";
+    }
+    if (secondsAgo < SECONDS_PER_HOUR)
+    {
+        return std::to_string(secondsAgo / SECONDS_PER_MINUTE) + " min ago";
+    }
+    if (secondsAgo < SECONDS_PER_DAY)
+    {
+        return std::to_string(secondsAgo / SECONDS_PER_HOUR) + " h ago";
+    }
+
+    int daysAgo = now.getDayNumber() - getDayNumber();
+    if (daysAgo <= 1)
+    {
+        return "Yesterday";
+    }
+    if (daysAgo < 7)
+    {
+        return std::to_string(daysAgo) + " days ago";
+    }
+    return toDateText();
+}
+
+void Time::toLocalParts(int& year, int& month, int& day, int& hour, int& minute) const
+{
+    std::time_t value = static_cast<std::time_t>(seconds);
+    std::tm parts = {};
+    // localtime_s is the safe Windows version of std::localtime: it fills
+    // our own "parts" variable instead of a shared hidden one.
+    localtime_s(&parts, &value);
+    year = parts.tm_year + 1900;
+    month = parts.tm_mon + 1;
+    day = parts.tm_mday;
+    hour = parts.tm_hour;
+    minute = parts.tm_min;
+}
+
+int Time::getDayNumber() const
+{
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    int hour = 0;
+    int minute = 0;
+    toLocalParts(year, month, day, hour, minute);
+
+    // Count the days from 1 January 1970 to this local date.
+    // Step 1: whole years. Step 2: whole months of this year. Step 3: days.
+    int days = 0;
+    for (int y = 1970; y < year; y++)
+    {
+        bool leapYear = (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
+        if (leapYear)
+        {
+            days += 366;
+        }
+        else
+        {
+            days += 365;
+        }
+    }
+
+    int daysInMonth[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    bool thisYearLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+    if (thisYearLeap)
+    {
+        daysInMonth[1] = 29;
+    }
+    for (int m = 1; m < month; m++)
+    {
+        days += daysInMonth[m - 1];
+    }
+
+    days += day - 1;
+    return days;
+}
+
+std::string Time::toDateText() const
+{
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    int hour = 0;
+    int minute = 0;
+    toLocalParts(year, month, day, hour, minute);
+
+    const char* monthNames[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    return std::to_string(day) + " " + monthNames[month - 1] + " " + std::to_string(year);
+}
+
+std::string Time::toDateTimeText() const
+{
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    int hour = 0;
+    int minute = 0;
+    toLocalParts(year, month, day, hour, minute);
+
+    std::string hourText = std::to_string(hour);
+    std::string minuteText = std::to_string(minute);
+    if (hour < 10)
+    {
+        hourText = "0" + hourText;
+    }
+    if (minute < 10)
+    {
+        minuteText = "0" + minuteText;
+    }
+    return toDateText() + " " + hourText + ":" + minuteText;
+}
+
 // ---------------------------------------------------------------------------
 // Non-member friend operators.
 // They are not inside the class, but "friend" (declared in Time.h)
@@ -42,7 +170,6 @@ bool operator!=(const Time& left, const Time& right)
 }
 
 // An earlier time is "less than" a later time.
-// Feeds will use this to put the newest posts first.
 bool operator<(const Time& left, const Time& right)
 {
     return left.seconds < right.seconds;

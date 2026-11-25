@@ -1,0 +1,18 @@
+#pragma once
+
+// NotificationNavigator is what a notification may DO when it is clicked
+// (feature N1: "each member acts on its own click").
+//
+// A notification only knows Ids, so it cannot open screens itself (models
+// never include ui headers). Instead its virtual onClick() calls one of these
+// functions; the Notifications screen implements them by opening the right
+// screen. ABSTRACT INTERFACE: only pure virtual functions.
+class NotificationNavigator
+{
+public:
+    virtual ~NotificationNavigator() = default;
+
+    virtual void openPost(int postId) = 0;
+    virtual void openProfile(int accountId) = 0;
+    virtual void openFollowRequests() = 0;
+};

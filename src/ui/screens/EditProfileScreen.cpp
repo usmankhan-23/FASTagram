@@ -1,8 +1,10 @@
 #include "ui/screens/EditProfileScreen.h"
 
 #include "core/Theme.h"
-#include "ui/screens/SampleContent.h"
+#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
+
+static const int AVATAR_COUNT = 6;
 
 EditProfileScreen::EditProfileScreen(ScreenManager& screenManager)
     : Screen(screenManager),
@@ -11,15 +13,35 @@ EditProfileScreen::EditProfileScreen(ScreenManager& screenManager)
       bioBox("A few words about you"),
       saveButton("Save", Button::PRIMARY),
       cancelButton("Cancel", Button::SECONDARY),
+      avatarChoice(0),
       nameTitleY(0.0f),
       bioTitleY(0.0f)
 {
-    int me = SampleContent::getCurrentUser();
-    nameBox.setMaxLength(40);
-    nameBox.setText(SampleContent::getPersonName(me));
-    bioBox.setMaxLength(150);
+    AppServices& app = services();
+    Account* me = app.users.findAccount(app.me());
+
+    // The choices: initials, then the generated avatars.
+    avatarChoices.push_back("");
+    for (int i = 1; i <= AVATAR_COUNT; i++)
+    {
+        avatarChoices.push_back("avatars/avatar_" + std::to_string(i) + ".png");
+    }
+
+    nameBox.setMaxLength(Account::MAX_DISPLAY_NAME_LENGTH);
+    bioBox.setMaxLength(Account::MAX_BIO_LENGTH);
     bioBox.setShowCounter(true);
-    bioBox.setText(SampleContent::getPersonBio(me));
+    if (me != nullptr)
+    {
+        nameBox.setText(me->getDisplayName());
+        bioBox.setText(me->getBio());
+        for (std::size_t i = 0; i < avatarChoices.size(); i++)
+        {
+            if (avatarChoices[i] == me->getAvatarName())
+            {
+                avatarChoice = static_cast<int>(i);
+            }
+        }
+    }
 }
 
 std::string EditProfileScreen::getTitle() const
@@ -33,8 +55,9 @@ void EditProfileScreen::update(Rectangle area)
     float width = area.width - Theme::SPACE_L * 2.0f;
     float y = area.y + Theme::SPACE_XL;
 
-    // The preview shows the name being typed, so the initials update live.
+    // The preview shows the name being typed and the chosen picture.
     avatarPreview.setName(nameBox.getText());
+    avatarPreview.setImage(avatarChoices[avatarChoice]);
     avatarPreview.setBounds({ area.x + (area.width - 88.0f) / 2.0f, y, 88.0f, 88.0f });
     y += 88.0f + Theme::SPACE_S;
     changeAvatarButton.setBounds({ area.x + (area.width - 160.0f) / 2.0f, y, 160.0f, 34.0f });
@@ -61,7 +84,7 @@ void EditProfileScreen::update(Rectangle area)
 
     if (changeAvatarButton.wasClicked())
     {
-        manager.showToast("Profile pictures are connected to the ImageStore in Stage 3.");
+        avatarChoice = (avatarChoice + 1) % static_cast<int>(avatarChoices.size());
     }
     if (cancelButton.wasClicked())
     {
@@ -69,16 +92,24 @@ void EditProfileScreen::update(Rectangle area)
     }
     if (saveButton.wasClicked() || nameBox.wasSubmitted())
     {
-        if (nameBox.getText().empty())
+        AppServices& app = services();
+        Account* me = app.users.findAccount(app.me());
+        if (me == nullptr)
         {
-            nameBox.setError("Your display name cannot be empty.");
             return;
         }
-        int me = SampleContent::getCurrentUser();
-        SampleContent::setPersonName(me, nameBox.getText());
-        SampleContent::setPersonBio(me, bioBox.getText());
-        manager.showToast("Profile updated");
-        manager.goBack();
+        try
+        {
+            // The account's validated setters check every value (A4).
+            app.users.updateProfile(app.me(), nameBox.getText(), me->getUsername(), bioBox.getText());
+            app.users.setAvatar(app.me(), avatarChoices[avatarChoice]);
+            manager.showToast("Profile updated");
+            manager.goBack();
+        }
+        catch (const ValidationException& problem)
+        {
+            nameBox.setError(problem.what());
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 #include "services/FileManager.h"
 
 #include <filesystem>
+#include <sstream>
 #include <system_error>
 #include <vector>
 
@@ -59,11 +60,81 @@ bool FileManager::pathExists(const std::string& path) const
     return exists;
 }
 
+bool FileManager::fileExists(const std::string& fileName) const
+{
+    return pathExists(getFilePath(fileName));
+}
+
+// ---------------------------------------------------------------------------
+// Records: tag + size + the object's own bytes
+// ---------------------------------------------------------------------------
+
+void FileManager::writeRecord(std::ostream& out, std::uint8_t typeTag,
+                              const Serializable& record) const
+{
+    // The object writes itself into memory first (an ostringstream is a
+    // "file" that lives in a string), so we know its size before writing.
+    std::ostringstream recordBytes(std::ios::binary);
+    record.write(recordBytes);
+    std::string bytes = recordBytes.str();
+
+    BinaryIO::writeUInt8(out, typeTag);
+    BinaryIO::writeInt32(out, static_cast<std::int32_t>(bytes.size()));
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    if (!out)
+    {
+        throw FileException("Could not write a record to the data file.");
+    }
+}
+
+std::string FileManager::readRecordBytes(std::istream& in, std::uint8_t& typeTag) const
+{
+    typeTag = BinaryIO::readUInt8(in);
+    std::int32_t size = BinaryIO::readInt32(in);
+
+    // A damaged size could ask for gigabytes; no real record is that big.
+    const std::int32_t MAX_RECORD_SIZE = 10000000;
+    if (size < 0 || size > MAX_RECORD_SIZE)
+    {
+        throw FileException("A record in the data file has an impossible size.");
+    }
+
+    std::string bytes(static_cast<std::size_t>(size), '\0');
+    if (size > 0)
+    {
+        in.read(&bytes[0], size);
+        if (in.gcount() != size)
+        {
+            throw FileException("The data file ends in the middle of a record (it is too short).");
+        }
+    }
+    return bytes;
+}
+
+void FileManager::readRecordInto(const std::string& bytes, Serializable& record,
+                                 const std::string& fileName) const
+{
+    std::istringstream recordIn(bytes, std::ios::binary);
+    record.read(recordIn);
+
+    // After reading, nothing may be left over: peek() returns EOF only if
+    // the object used every byte of its record.
+    if (recordIn.peek() != std::char_traits<char>::eof())
+    {
+        throw FileException(fileName + ": a record is longer than its kind expects (damaged file).");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // File header: "FTG1" + version + record count
 // ---------------------------------------------------------------------------
 
 void FileManager::writeHeader(std::ostream& out, std::int32_t recordCount) const
+{
+    writeHeader(out, recordCount, FILE_VERSION);
+}
+
+void FileManager::writeHeader(std::ostream& out, std::int32_t recordCount, std::int32_t version) const
 {
     // A negative count would make the file unreadable (readHeader rejects it),
     // so refuse it before writing anything.
@@ -78,11 +149,18 @@ void FileManager::writeHeader(std::ostream& out, std::int32_t recordCount) const
         BinaryIO::writeUInt8(out, static_cast<std::uint8_t>(MAGIC_TEXT[i]));
     }
 
-    BinaryIO::writeInt32(out, FILE_VERSION);
+    BinaryIO::writeInt32(out, version);
     BinaryIO::writeInt32(out, recordCount);
 }
 
 std::int32_t FileManager::readHeader(std::istream& in) const
+{
+    // Most files only know one version, so only FILE_VERSION is accepted.
+    std::int32_t version = 0;
+    return readHeader(in, FILE_VERSION, version);
+}
+
+std::int32_t FileManager::readHeader(std::istream& in, std::int32_t newestVersion, std::int32_t& version) const
 {
     // 1. Every one of the four magic characters must match.
     for (int i = 0; i < 4; i++)
@@ -94,9 +172,9 @@ std::int32_t FileManager::readHeader(std::istream& in) const
         }
     }
 
-    // 2. The version must be one this program understands.
-    std::int32_t version = BinaryIO::readInt32(in);
-    if (version != FILE_VERSION)
+    // 2. The version must be one this program understands (1 to newestVersion).
+    version = BinaryIO::readInt32(in);
+    if (version < 1 || version > newestVersion)
     {
         throw FileException("The data file has an unsupported version number.");
     }

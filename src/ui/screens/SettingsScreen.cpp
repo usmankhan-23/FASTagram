@@ -1,7 +1,7 @@
 #include "ui/screens/SettingsScreen.h"
 
 #include "core/Theme.h"
-#include "ui/screens/SampleContent.h"
+#include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SwitchAccountScreen.h"
 #include "ui/widgets/Fonts.h"
@@ -25,7 +25,8 @@ SettingsScreen::SettingsScreen(ScreenManager& screenManager)
     darkThemeToggle.setOn(Theme::isDarkMode());
     fullScreenToggle.setOn(IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE));
     overlayToggle.setOn(Widget::isLayoutOverlayOn());
-    privateToggle.setOn(SampleContent::isPrivate(SampleContent::getCurrentUser()));
+    Account* me = services().users.findAccount(services().me());
+    privateToggle.setOn(me != nullptr && me->isPrivate());
 }
 
 std::string SettingsScreen::getTitle() const
@@ -39,15 +40,36 @@ void SettingsScreen::onConfirmResult(int requestId, bool confirmed)
     {
         return;
     }
+    AppServices& app = services();
+    int me = app.me();
     if (requestId == LOG_OUT_REQUEST)
     {
-        manager.logOut();
+        app.events.publish(InteractionEvent(InteractionEvent::LOGGED_OUT, me, -1, -1, ""));
+        app.session.logOut();
+        leaveCurrentAccount();
     }
     else if (requestId == DELETE_REQUEST)
     {
-        // Feature A6: in Stage 3 the UserManager removes the account and
-        // everything it owns (posts, comments, follows, chats, memberships).
+        // Feature A6: the UserManager removes the account; its listeners
+        // remove what depends on it (posts, comments, follows, chats,
+        // memberships, notifications), and other people's counts change.
+        app.users.deleteAccount(me);
+        app.session.forget(me);
         manager.showToast("Account deleted.");
+        leaveCurrentAccount();
+    }
+}
+
+void SettingsScreen::leaveCurrentAccount()
+{
+    // A7: if another account is still open, it becomes current;
+    // otherwise the Login screen comes back.
+    if (services().session.isSignedIn())
+    {
+        manager.enterMainWindow();
+    }
+    else
+    {
         manager.logOut();
     }
 }
@@ -119,22 +141,31 @@ void SettingsScreen::update(Rectangle area)
 
     // Feature T1: one static Theme for the whole program. Switching it here
     // changes every screen and widget in the very next frame.
+    // (The Application saves the choice in config.txt.)
     if (darkThemeToggle.wasChanged())
     {
         Theme::setDarkMode(darkThemeToggle.isOn());
+        std::string themeName = "light";
+        if (darkThemeToggle.isOn())
+        {
+            themeName = "dark";
+        }
+        services().events.publish(InteractionEvent(InteractionEvent::THEME_CHANGED, services().me(), -1, -1,
+                                                   themeName));
     }
+    // T3: the switches run the same action objects as F11 and F1.
     if (fullScreenToggle.wasChanged())
     {
-        ToggleBorderlessWindowed();
+        manager.runAction(ScreenManager::FULL_SCREEN_ACTION);
     }
     if (overlayToggle.wasChanged())
     {
-        Widget::setLayoutOverlay(overlayToggle.isOn());
+        manager.runAction(ScreenManager::LAYOUT_OVERLAY_ACTION);
     }
     // Feature A5: only approved followers see a private account's posts.
     if (privateToggle.wasChanged())
     {
-        SampleContent::setPrivate(SampleContent::getCurrentUser(), privateToggle.isOn());
+        services().users.setPrivate(services().me(), privateToggle.isOn());
         if (privateToggle.isOn())
         {
             manager.showToast("Your account is now private.");
@@ -150,8 +181,7 @@ void SettingsScreen::update(Rectangle area)
     }
     if (exportRow.wasClicked())
     {
-        manager.showToast("Summary for @" + SampleContent::getPersonUsername(SampleContent::getCurrentUser()) +
-                          " is ready - saving it to a file comes in Stage 3.");
+        ProfileScreen::exportSummary(manager, services().me());
     }
     if (logOutRow.wasClicked())
     {
@@ -210,8 +240,11 @@ void SettingsScreen::draw(Rectangle area) const
     drawToggleRow(darkRow, "Dark theme", "", darkThemeToggle);
 
     drawSectionTitle("WINDOW", contentX, windowTitleY);
-    drawToggleRow(fullScreenRow, "Full screen", "Shortcut: F11", fullScreenToggle);
-    drawToggleRow(overlayRow, "Layout overlay", "Shortcut: F1 - outlines every control", overlayToggle);
+    const ScreenAction& fullScreen = manager.getAction(ScreenManager::FULL_SCREEN_ACTION);
+    const ScreenAction& overlay = manager.getAction(ScreenManager::LAYOUT_OVERLAY_ACTION);
+    drawToggleRow(fullScreenRow, fullScreen.getName(), "Shortcut: " + fullScreen.getShortcut(), fullScreenToggle);
+    drawToggleRow(overlayRow, overlay.getName(), "Shortcut: " + overlay.getShortcut() + " - outlines every control",
+                  overlayToggle);
     std::vector<std::string> infoLines = Fonts::wrapText(
         "The window can be resized (smallest 360 x 640). Esc goes back, Ctrl+N starts a new post.",
         contentWidth - 8.0f, Theme::FONT_CAPTION);

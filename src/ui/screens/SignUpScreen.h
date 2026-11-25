@@ -14,10 +14,10 @@
 // - Roll number, only for Student accounts, in the campus format set by the
 //   instructor, e.g. i26-1234 (feature X1).
 //
-// TEMPORARY (Stage 2): the form only checks that the required fields are
-// filled in. The real rules (password length, username already taken,
-// roll-number format and duplicates) belong to the Account and RollNumber
-// classes in Stage 3, so that no screen can create an invalid account.
+// The rules (password length, username already taken, roll-number format
+// and duplicates) belong to the Account and RollNumber classes and the
+// UserManager, so no screen can create an invalid account. The form only
+// shows each ValidationException message under the box it belongs to.
 class SignUpScreen : public Screen
 {
 public:

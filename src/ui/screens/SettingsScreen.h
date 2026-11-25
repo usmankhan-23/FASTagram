@@ -7,7 +7,8 @@
 
 // SettingsScreen (screen 11) - opened from the gear on the Profile tab.
 //   Appearance: light/dark theme switch (feature T1).
-//   Window:     full screen (F11) and the layout overlay (F1) (T2, T3).
+//   Window:     full screen (F11) and the layout overlay (F1) (T2, T3). The
+//               switches run the SAME action objects as the keys (T3).
 //   Account:    private account (A5), switch account (A7), export summary
 //               (D5), log out (A2) and delete account (A6, after an
 //               "Are you sure?" dialog).
@@ -24,6 +25,9 @@ public:
 private:
     static const int LOG_OUT_REQUEST = 1;
     static const int DELETE_REQUEST = 2;
+
+    // After logging out or deleting: show another open account, or the Login screen.
+    void leaveCurrentAccount();
 
     void drawToggleRow(Rectangle row, const std::string& label, const std::string& hint,
                        const Toggle& toggle) const;

@@ -4,6 +4,7 @@
 
 #include "core/Theme.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/TextureCache.h"
 
 Avatar::Avatar()
     : Avatar("")
@@ -25,6 +26,11 @@ void Avatar::setName(const std::string& personName)
 std::string Avatar::getName() const
 {
     return name;
+}
+
+void Avatar::setImage(const std::string& imageName)
+{
+    image = imageName;
 }
 
 void Avatar::setClickable(bool isClickable)
@@ -78,6 +84,12 @@ void Avatar::draw() const
     if (clickable && hovered)
     {
         DrawCircleV(centre, radius + 2.0f, toRaylib(theme.getPrimary()));
+    }
+
+    // The profile picture, if there is one and it can be loaded.
+    if (TextureCache::drawCircle(image, centre, radius))
+    {
+        return;
     }
 
     DrawCircleV(centre, radius, toRaylib(theme.getPrimarySoft()));

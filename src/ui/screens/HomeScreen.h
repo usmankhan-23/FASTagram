@@ -2,24 +2,30 @@
 
 #include <vector>
 
+#include "services/FeedOrder.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/ScrollView.h"
 
 // HomeScreen (screen 02) is the first tab: the feed (feature F1).
-//   - The pinned notice is always at the top (feature X2).
-//   - Below it, posts of every kind are drawn by ONE loop through PostCard
-//     objects; the loop never checks which kind a post is.
-//   - Three sort buttons choose the order (feature F4): Newest, Most liked,
-//     or Following only.
+//   - The newest campus notice is pinned at the top (feature X2).
+//   - Below it, the posts of followed accounts and your own, of every
+//     kind, are drawn by ONE loop through PostCard objects; the loop never
+//     checks which kind a post is.
+//   - Three chips choose the order (feature F4). Each order is a FUNCTOR
+//     object (FeedOrder); the feed just hands the chosen one to the
+//     PostManager, so a new order never changes this screen.
 //
-// Stage 2 shows the sample posts. In Stage 3 the posts come from the
-// PostManager, and the sort order becomes a small functor object.
+// OWNERSHIP: the three FeedOrder objects are created with "new" in the
+// constructor and deleted in the destructor. The screen keeps COPIES of
+// the post data in its cards (never Post pointers), so a post deleted
+// elsewhere can never leave a dangling pointer here.
 class HomeScreen : public Screen
 {
 public:
     explicit HomeScreen(ScreenManager& screenManager);
+    ~HomeScreen() override;
 
     std::string getTitle() const override;
     bool showsLogo() const override;
@@ -30,20 +36,18 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    enum SortMode { NEWEST = 0, MOST_LIKED = 1, FOLLOWING = 2 };
+    static const int ORDER_COUNT = 3;
 
-    void rebuildOrder();
-    bool comesBefore(int first, int second) const;
+    void refresh();                  // reloads the feed from the PostManager
+    void layoutAll(Rectangle area);  // positions the chips and cards
 
     ScrollView scroll;
-    Button sortButtons[3];
-    int sortMode;
+    Button sortButtons[ORDER_COUNT];
+    FeedOrder* orders[ORDER_COUNT];   // owned
+    int selectedOrder;
 
-    // All sample posts, and the order (indexes into "cards") to show them in.
-    std::vector<PostCard> cards;
-    std::vector<int> order;
-    int pinnedNotice;      // index of the pinned notice in "cards" (-1 if none)
+    std::vector<PostCard> cards;   // the pinned notice (if any) is cards[0]
+    bool hasPinnedNotice;
 
-    float sortRowY;
     float sortTitleY;
 };

@@ -1,61 +1,21 @@
 #include "ui/screens/TagScreen.h"
 
-#include <cctype>
-
+#include "core/TextParser.h"
 #include "core/Theme.h"
-#include "ui/screens/PostDetailScreen.h"
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
-// Returns a lower-case copy, so "#Procom" and "#procom" count as the same tag.
-static std::string toLowerCase(const std::string& text)
-{
-    std::string result = text;
-    for (std::size_t i = 0; i < result.size(); i++)
-    {
-        result[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(result[i])));
-    }
-    return result;
-}
-
-bool TagScreen::containsTag(const std::string& text, const std::string& hashtag)
-{
-    std::string lowerText = toLowerCase(text);
-    std::string lowerTag = toLowerCase(hashtag);
-
-    std::size_t position = lowerText.find(lowerTag);
-    while (position != std::string::npos)
-    {
-        // It must be a whole word: "#lab" must not match "#labs".
-        std::size_t after = position + lowerTag.size();
-        bool endsWord = (after == lowerText.size()) ||
-                        !(std::isalnum(static_cast<unsigned char>(lowerText[after])) || lowerText[after] == '_');
-        if (endsWord)
-        {
-            return true;
-        }
-        position = lowerText.find(lowerTag, position + 1);
-    }
-    return false;
-}
-
 TagScreen::TagScreen(ScreenManager& screenManager, const std::string& hashtag)
     : Screen(screenManager),
-      tag(hashtag),
+      tag(TextParser::toLowercase(hashtag)),
       headerY(0.0f)
 {
-    for (int i = 0; i < SampleContent::POST_COUNT; i++)
+    if (tag.empty() || tag[0] != '#')
     {
-        PostCard card;
-        SampleContent::loadPost(i, card);
-        if (containsTag(card.getCaption(), tag))
-        {
-            cards.push_back(card);
-            postIndexes.push_back(i);
-        }
+        tag = "#" + tag;
     }
+    refresh();
 }
 
 std::string TagScreen::getTitle() const
@@ -63,11 +23,26 @@ std::string TagScreen::getTitle() const
     return tag;
 }
 
-void TagScreen::update(Rectangle area)
+void TagScreen::onShow()
 {
-    scroll.setBounds(area);
-    scroll.update();
+    refresh();
+}
 
+void TagScreen::refresh()
+{
+    AppServices& app = services();
+    std::vector<Post*> posts = app.posts.getPostsWithTag(tag, app.me());
+    cards.clear();
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        PostCard card;
+        fillCard(card, *posts[i]);
+        cards.push_back(card);
+    }
+}
+
+void TagScreen::layoutAll(Rectangle area)
+{
     float y = scroll.getContentTop() + Theme::SPACE_L;
     headerY = y;
     y += Theme::FONT_HEADING + 8.0f + Theme::FONT_BODY + Theme::SPACE_L;
@@ -76,6 +51,13 @@ void TagScreen::update(Rectangle area)
         y += cards[i].layoutCard(area.x, y, area.width) + 8.0f;
     }
     scroll.setContentHeight(y - scroll.getContentTop());
+}
+
+void TagScreen::update(Rectangle area)
+{
+    scroll.setBounds(area);
+    scroll.update();
+    layoutAll(area);
 
     scroll.beginInput();
     for (std::size_t i = 0; i < cards.size(); i++)
@@ -84,22 +66,19 @@ void TagScreen::update(Rectangle area)
     }
     scroll.endInput();
 
+    bool changed = false;
     for (std::size_t i = 0; i < cards.size(); i++)
     {
-        if (cards[i].wasOpenRequested())
-        {
-            manager.push(new PostDetailScreen(manager, postIndexes[i]));
-        }
-        if (cards[i].wasAuthorClicked())
-        {
-            openAuthor(cards[i].getAuthorName());
-        }
         // A link to this same tag page would only open it again, so it is ignored.
-        std::string link = cards[i].getClickedLink();
-        if (toLowerCase(link) != toLowerCase(tag))
+        if (handleCard(cards[i], tag))
         {
-            openLink(link);
+            changed = true;
         }
+    }
+    if (changed)
+    {
+        refresh();
+        layoutAll(area);
     }
 }
 

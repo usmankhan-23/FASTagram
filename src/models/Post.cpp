@@ -1,0 +1,272 @@
+#include "models/Post.h"
+
+#include "core/BinaryIO.h"
+#include "core/FileException.h"
+#include "core/ValidationException.h"
+
+int Post::nextId = 1;
+
+Post::Post(int author, int group, const std::string& text)
+    : id(0),
+      authorId(author),
+      groupId(group),
+      createdAt(Time::now())
+{
+    setCaption(text);   // validated
+    // The Id is NOT taken here: the derived class still has its own checks.
+    // Each derived constructor calls takeNextId() as its last step, so only
+    // a post that passed every check uses up an Id.
+}
+
+void Post::takeNextId()
+{
+    id = nextId;
+    nextId++;
+}
+
+Post::Post()
+    : id(0),
+      authorId(0),
+      groupId(NO_GROUP),
+      createdAt(Time::now())
+{
+}
+
+Post::~Post()
+{
+    // COMPOSITION: the post owns its comments.
+    for (std::size_t i = 0; i < comments.size(); i++)
+    {
+        delete comments[i];
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Defaults for the optional virtual functions
+// ---------------------------------------------------------------------------
+
+bool Post::isPinned() const
+{
+    return false;
+}
+
+std::vector<std::string> Post::getImageNames() const
+{
+    return std::vector<std::string>();   // no pictures
+}
+
+std::string Post::getSearchText() const
+{
+    return caption;
+}
+
+std::string Post::getShortText() const
+{
+    std::string text = getKindName() + " post";
+    if (!caption.empty())
+    {
+        text += ": " + caption;
+    }
+    return text;
+}
+
+// ---------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------
+
+int Post::getId() const
+{
+    return id;
+}
+
+int Post::getAuthorId() const
+{
+    return authorId;
+}
+
+int Post::getGroupId() const
+{
+    return groupId;
+}
+
+std::string Post::getCaption() const
+{
+    return caption;
+}
+
+Time Post::getCreatedAt() const
+{
+    return createdAt;
+}
+
+void Post::setCreatedAt(const Time& time)
+{
+    createdAt = time;
+}
+
+void Post::checkTextLength(const std::string& text, int maxLength, const std::string& what)
+{
+    if (static_cast<int>(text.size()) > maxLength)
+    {
+        throw ValidationException(what + " is at most " + std::to_string(maxLength) + " characters.");
+    }
+}
+
+void Post::setCaption(const std::string& newCaption)
+{
+    checkTextLength(newCaption, MAX_CAPTION_LENGTH, "The caption");
+    caption = newCaption;
+}
+
+bool Post::canBeEditedBy(const Account& account) const
+{
+    return account.getId() == authorId;
+}
+
+bool Post::canBeDeletedBy(const Account& account) const
+{
+    return account.getId() == authorId || account.canDeleteAnyPost();
+}
+
+// ---------------------------------------------------------------------------
+// Comments
+// ---------------------------------------------------------------------------
+
+void Post::addComment(Comment* comment)
+{
+    comments.push_back(comment);
+}
+
+const std::vector<Comment*>& Post::getComments() const
+{
+    return comments;
+}
+
+Comment* Post::findComment(int commentId)
+{
+    for (std::size_t i = 0; i < comments.size(); i++)
+    {
+        Comment* found = comments[i]->findInTree(commentId);
+        if (found != nullptr)
+        {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+bool Post::deleteComment(int commentId)
+{
+    for (std::size_t i = 0; i < comments.size(); i++)
+    {
+        if (comments[i]->getId() == commentId)
+        {
+            delete comments[i];
+            comments.erase(comments.begin() + i);
+            return true;
+        }
+        if (comments[i]->deleteReply(commentId))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+int Post::countComments() const
+{
+    int count = 0;
+    for (std::size_t i = 0; i < comments.size(); i++)
+    {
+        count += 1 + comments[i]->countAllReplies();
+    }
+    return count;
+}
+
+void Post::removeEverythingBy(int accountId)
+{
+    removeLike(accountId);
+    for (std::size_t i = 0; i < comments.size();)
+    {
+        if (comments[i]->getAuthorId() == accountId)
+        {
+            delete comments[i];
+            comments.erase(comments.begin() + i);
+        }
+        else
+        {
+            comments[i]->removeEverythingBy(accountId);
+            i++;
+        }
+    }
+}
+
+bool Post::vote(int accountId, int option)
+{
+    (void)accountId;
+    (void)option;
+    return false;   // only polls can be voted on
+}
+
+bool Post::claim(int accountId)
+{
+    (void)accountId;
+    return false;   // only lost-and-found items can be claimed
+}
+
+bool Post::operator<(const Post& other) const
+{
+    if (createdAt != other.createdAt)
+    {
+        return createdAt < other.createdAt;   // Time's own operator<
+    }
+    return id < other.id;
+}
+
+// ---------------------------------------------------------------------------
+// Serializable. Base layout: Id, author Id, group Id, time, caption, likes.
+// Comments are saved in comments.dat, not here.
+// ---------------------------------------------------------------------------
+
+void Post::write(std::ostream& out) const
+{
+    BinaryIO::writeInt32(out, id);
+    BinaryIO::writeInt32(out, authorId);
+    BinaryIO::writeInt32(out, groupId);
+    BinaryIO::writeInt64(out, createdAt.getSeconds());
+    BinaryIO::writeString(out, caption);
+    writeLikes(out);
+}
+
+void Post::read(std::istream& in)
+{
+    id = BinaryIO::readInt32(in);
+    authorId = BinaryIO::readInt32(in);
+    groupId = BinaryIO::readInt32(in);
+    createdAt = Time(BinaryIO::readInt64(in));
+    std::string loadedCaption = BinaryIO::readString(in);
+    readLikes(in);
+
+    if (id <= 0 || authorId <= 0 || static_cast<int>(loadedCaption.size()) > MAX_CAPTION_LENGTH)
+    {
+        throw FileException("posts.dat: a post record is damaged.");
+    }
+    caption = loadedCaption;
+    if (id >= nextId)
+    {
+        nextId = id + 1;
+    }
+}
+
+int Post::getNextId()
+{
+    return nextId;
+}
+
+void Post::setNextId(int newNextId)
+{
+    if (newNextId > nextId)
+    {
+        nextId = newNextId;
+    }
+}

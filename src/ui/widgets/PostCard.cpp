@@ -5,6 +5,7 @@
 #include "core/Theme.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
+#include "ui/widgets/TextureCache.h"
 
 static const float HEADER_HEIGHT = 56.0f;
 static const float ACTIONS_HEIGHT = 44.0f;
@@ -12,10 +13,10 @@ static const float DOUBLE_CLICK_SECONDS = 0.35f;
 
 PostCard::PostCard()
     : Widget(),
-      kind(PHOTO), authorName(""), accountType(""), timeLabel(""), ageMinutes(0),
-      caption(""), title(""), place(""), status("Open"), lostOrFound("Lost"),
-      likeCount(0), liked(false), commentCount(0),
-      pictureCount(1), pictureSeed(0), currentPicture(0),
+      postId(-1), authorId(-1), viewerId(-1),
+      kind(TEXT), authorName(""), accountType(""), timeLabel(""),
+      caption(""), title(""), place(""), lostItem(true), claimed(false),
+      likeCount(0), liked(false), commentCount(0), currentPicture(0),
       myVote(-1), showCommentLink(true),
       likeButton("", Button::ICON),
       commentButton("", Button::ICON),
@@ -24,7 +25,8 @@ PostCard::PostCard()
       avatarArea({ 0, 0, 0, 0 }), authorNameArea({ 0, 0, 0, 0 }), pictureArea({ 0, 0, 0, 0 }),
       bodyArea({ 0, 0, 0, 0 }), commentLinkArea({ 0, 0, 0, 0 }), actionsY(0.0f),
       captionFontSize(Theme::FONT_BODY),
-      openRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false), clickedLink(""),
+      openRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false),
+      voteRequested(-1), clickedLink(""),
       secondsSincePictureClick(10.0f), likePopSeconds(0.0f)
 {
     likeButton.setIcon(Icons::HEART);
@@ -42,70 +44,98 @@ PostCard::PostCard()
 }
 
 // ---------------------------------------------------------------------------
-// Content setters and getters
+// Filling the card from a post
 // ---------------------------------------------------------------------------
 
-void PostCard::setKind(Kind newKind) { kind = newKind; }
-PostCard::Kind PostCard::getKind() const { return kind; }
-
-void PostCard::setAuthor(const std::string& name, const std::string& type)
+void PostCard::showPost(const Post& post, const std::string& name, const std::string& type,
+                        const std::string& avatarImage, int comments, int viewer)
 {
+    // Keep the carousel page when the SAME post is shown again (refresh).
+    if (post.getId() != postId)
+    {
+        currentPicture = 0;
+    }
+
+    postId = post.getId();
+    authorId = post.getAuthorId();
+    viewerId = viewer;
     authorName = name;
     accountType = type;
     avatar.setName(name);
-}
+    avatar.setImage(avatarImage);
+    timeLabel = post.getCreatedAt().labelSince(Time::now());   // P7
+    caption = post.getCaption();
+    likeCount = post.getLikeCount();
+    liked = post.isLikedBy(viewer);
+    commentCount = comments;
 
-std::string PostCard::getAuthorName() const { return authorName; }
-std::string PostCard::getAccountType() const { return accountType; }
-void PostCard::setTimeLabel(const std::string& label) { timeLabel = label; }
-void PostCard::setAgeMinutes(int minutes) { ageMinutes = minutes; }
-int PostCard::getAgeMinutes() const { return ageMinutes; }
-void PostCard::setCaption(const std::string& text) { caption = text; }
-std::string PostCard::getCaption() const { return caption; }
-void PostCard::setTitle(const std::string& text) { title = text; }
-std::string PostCard::getTitle() const { return title; }
-void PostCard::setPlace(const std::string& text) { place = text; }
-void PostCard::setStatus(const std::string& text) { status = text; }
-void PostCard::setLostOrFound(const std::string& text) { lostOrFound = text; }
+    // Forget the previous body, then let the post describe its own body.
+    kind = TEXT;
+    title = "";
+    place = "";
+    pictures.clear();
+    pollOptions.clear();
+    pollVotes.clear();
+    myVote = -1;
+    post.paint(*this);   // POLYMORPHISM: the post's own paint() calls the functions below
 
-void PostCard::setLikes(int count, bool likedByMe)
-{
-    likeCount = count;
-    liked = likedByMe;
-}
-
-int PostCard::getLikeCount() const { return likeCount; }
-bool PostCard::isLiked() const { return liked; }
-void PostCard::setCommentCount(int count) { commentCount = count; }
-int PostCard::getCommentCount() const { return commentCount; }
-
-void PostCard::setPictures(int count, int firstPictureSeed)
-{
-    // A carousel holds at most five pictures (feature P3).
-    if (count < 1)
+    if (currentPicture >= static_cast<int>(pictures.size()))
     {
-        count = 1;
+        currentPicture = 0;
     }
-    if (count > MAX_PICTURES)
-    {
-        count = MAX_PICTURES;
-    }
-    pictureCount = count;
-    pictureSeed = firstPictureSeed;
-    currentPicture = 0;
 }
 
-int PostCard::getPictureCount() const { return pictureCount; }
-int PostCard::getPictureSeed() const { return pictureSeed; }
+int PostCard::getPostId() const { return postId; }
+int PostCard::getAuthorId() const { return authorId; }
+bool PostCard::isOpenItem() const { return kind == LOST_FOUND && !claimed; }
+int PostCard::getViewerId() const { return viewerId; }
 
-void PostCard::addPollOption(const std::string& text, int votes)
+void PostCard::showPicture(const std::string& imageName)
 {
-    // A poll has two to four options (feature P4).
+    kind = PHOTO;
+    pictures.clear();
+    pictures.push_back(imageName);
+}
+
+void PostCard::showPictures(const std::vector<std::string>& imageNames)
+{
+    kind = CAROUSEL;
+    pictures = imageNames;
+}
+
+void PostCard::showLargeText()
+{
+    kind = TEXT;
+}
+
+void PostCard::showPollOption(const std::string& text, int votes, bool isMyVote)
+{
+    kind = POLL;
     if (static_cast<int>(pollOptions.size()) < MAX_POLL_OPTIONS)
     {
+        if (isMyVote)
+        {
+            myVote = static_cast<int>(pollOptions.size());
+        }
         pollOptions.push_back(text);
         pollVotes.push_back(votes);
     }
+}
+
+void PostCard::showNotice(const std::string& noticeTitle)
+{
+    kind = NOTICE;
+    title = noticeTitle;
+}
+
+void PostCard::showLostFound(const std::string& itemName, const std::string& where,
+                             bool lost, bool isClaimed)
+{
+    kind = LOST_FOUND;
+    title = itemName;
+    place = where;
+    lostItem = lost;
+    claimed = isClaimed;
 }
 
 void PostCard::setShowCommentLink(bool show) { showCommentLink = show; }
@@ -114,6 +144,7 @@ bool PostCard::wasOpenRequested() const { return openRequested; }
 bool PostCard::wasAuthorClicked() const { return authorClicked; }
 bool PostCard::wasBodyClicked() const { return bodyClicked; }
 bool PostCard::wasLikeChanged() const { return likeChanged; }
+int PostCard::getVoteRequested() const { return voteRequested; }
 std::string PostCard::getClickedLink() const { return clickedLink; }
 
 int PostCard::getHoverCursor() const
@@ -121,8 +152,9 @@ int PostCard::getHoverCursor() const
     return MOUSE_CURSOR_DEFAULT;
 }
 
-// One method changes the like state AND the count together, so the two can
-// never disagree (feature I1 - in Stage 3 this moves into the Post class).
+// Shows the new like state at once; the screen then asks the PostManager
+// to change the post itself (feature I1), and the next showPost() reads the
+// real count back from the post.
 void PostCard::toggleLike()
 {
     liked = !liked;
@@ -242,9 +274,12 @@ float PostCard::layoutCard(float x, float y, float width)
     }
     else if (kind == NOTICE)
     {
+        // The body text uses the caption layout, so its #tags and @names
+        // are links too (P6).
         std::vector<std::string> titleLines = Fonts::wrapText(title, width - 56.0f, 17, true);
-        std::vector<std::string> bodyLines = Fonts::wrapText(caption, width - 56.0f, Theme::FONT_BODY);
-        float height = 16.0f + 24.0f + 8.0f + titleLines.size() * 24.0f + bodyLines.size() * 21.0f + 16.0f;
+        float textY = cursorY + 16.0f + 24.0f + 8.0f + titleLines.size() * 24.0f;
+        float bodyHeight = layoutCaption(x + 28.0f, textY, width - 56.0f, Theme::FONT_BODY);
+        float height = 16.0f + 24.0f + 8.0f + titleLines.size() * 24.0f + bodyHeight + 16.0f;
         bodyArea = { x + 12.0f, cursorY, width - 24.0f, height };
         cursorY += height + 8.0f;
     }
@@ -298,6 +333,7 @@ void PostCard::update()
     authorClicked = false;
     bodyClicked = false;
     likeChanged = false;
+    voteRequested = -1;
     clickedLink = "";
 
     float frameTime = GetFrameTime();
@@ -327,6 +363,7 @@ void PostCard::update()
     }
 
     // Carousel arrows: the post pages through its own pictures (feature P3).
+    int pictureCount = static_cast<int>(pictures.size());
     if (kind == CAROUSEL && pictureCount > 1)
     {
         previousButton.setEnabled(currentPicture > 0);
@@ -353,8 +390,11 @@ void PostCard::update()
             pollButtons[i].update();
             if (pollButtons[i].wasClicked() && myVote == -1)
             {
+                // Shown at once; the screen submits the vote to the poll,
+                // which checks it (one vote per user, P4).
                 myVote = static_cast<int>(i);
                 pollVotes[i]++;
+                voteRequested = static_cast<int>(i);
             }
         }
     }
@@ -410,7 +450,7 @@ void PostCard::update()
     }
 
     // The main body of a notice card is clickable as a whole.
-    if (kind == NOTICE && CheckCollisionPointRec(mouse, bodyArea))
+    if (kind == NOTICE && clickedLink.empty() && CheckCollisionPointRec(mouse, bodyArea))
     {
         requestCursor(MOUSE_CURSOR_POINTING_HAND);
         if (clickNow)
@@ -489,8 +529,14 @@ void PostCard::drawBody() const
 
     if (kind == PHOTO || kind == CAROUSEL)
     {
-        drawPicture(pictureArea, pictureSeed + currentPicture, FILTER_NONE, 0.0f);
+        std::string picture = "";
+        if (!pictures.empty())
+        {
+            picture = pictures[currentPicture];
+        }
+        TextureCache::drawPicture(picture, pictureArea);
 
+        int pictureCount = static_cast<int>(pictures.size());
         if (kind == CAROUSEL && pictureCount > 1)
         {
             // "2/5" in the corner, arrows, and one dot per picture.
@@ -610,12 +656,7 @@ void PostCard::drawBody() const
             Fonts::drawText(titleLines[i], x, y, 17, toRaylib(theme.getTextMain()), true);
             y += 24.0f;
         }
-        std::vector<std::string> bodyLines = Fonts::wrapText(caption, bodyArea.width - 32.0f, Theme::FONT_BODY);
-        for (std::size_t i = 0; i < bodyLines.size(); i++)
-        {
-            Fonts::drawText(bodyLines[i], x, y, Theme::FONT_BODY, toRaylib(theme.getTextMuted()));
-            y += 21.0f;
-        }
+        drawCaption();   // body text with clickable #tags and @names
     }
     else if (kind == LOST_FOUND)
     {
@@ -626,13 +667,10 @@ void PostCard::drawBody() const
         float y = bodyArea.y + 16.0f;
 
         Color kindColour = toRaylib(theme.getDanger());
-        if (lostOrFound == "Found")
+        std::string kindText = "LOST";
+        if (!lostItem)
         {
             kindColour = toRaylib(theme.getSuccess());
-        }
-        std::string kindText = "LOST";
-        if (lostOrFound == "Found")
-        {
             kindText = "FOUND";
         }
         float kindWidth = Fonts::measureWidth(kindText, Theme::FONT_CAPTION, true) + 16.0f;
@@ -640,9 +678,11 @@ void PostCard::drawBody() const
         drawRoundedRect(kindChip, 12.0f, kindColour);
         Fonts::drawTextCentred(kindText, kindChip, Theme::FONT_CAPTION, toRaylib(theme.getSurface()), true);
 
+        std::string status = "Open";
         Color statusColour = toRaylib(theme.getWarning());
-        if (status == "Claimed")
+        if (claimed)
         {
+            status = "Claimed";
             statusColour = toRaylib(theme.getSuccess());
         }
         float statusWidth = Fonts::measureWidth(status, Theme::FONT_CAPTION, true) + 16.0f;
@@ -691,105 +731,8 @@ void PostCard::draw() const
 }
 
 // ---------------------------------------------------------------------------
-// Picture placeholder
+// Grid tile
 // ---------------------------------------------------------------------------
-
-// Applies a filter to one colour (preview only; the real pixel filters are
-// functor classes in Stage 3, feature C4).
-static Color applyFilter(Color colour, PostCard::Filter filter, float strength)
-{
-    float r = colour.r;
-    float g = colour.g;
-    float b = colour.b;
-
-    if (filter == PostCard::FILTER_GRAYSCALE)
-    {
-        float grey = 0.3f * r + 0.59f * g + 0.11f * b;   // how bright the colour looks
-        r = r + (grey - r) * strength;
-        g = g + (grey - g) * strength;
-        b = b + (grey - b) * strength;
-    }
-    else if (filter == PostCard::FILTER_BRIGHTNESS)
-    {
-        r = r + (255.0f - r) * 0.5f * strength;
-        g = g + (255.0f - g) * 0.5f * strength;
-        b = b + (255.0f - b) * 0.5f * strength;
-    }
-    else if (filter == PostCard::FILTER_CONTRAST)
-    {
-        float factor = 1.0f + strength;
-        r = 128.0f + (r - 128.0f) * factor;
-        g = 128.0f + (g - 128.0f) * factor;
-        b = 128.0f + (b - 128.0f) * factor;
-    }
-
-    // Keep every value between 0 and 255.
-    if (r < 0.0f) { r = 0.0f; }
-    if (g < 0.0f) { g = 0.0f; }
-    if (b < 0.0f) { b = 0.0f; }
-    if (r > 255.0f) { r = 255.0f; }
-    if (g > 255.0f) { g = 255.0f; }
-    if (b > 255.0f) { b = 255.0f; }
-
-    Color result = { static_cast<unsigned char>(r), static_cast<unsigned char>(g),
-                     static_cast<unsigned char>(b), colour.a };
-    return result;
-}
-
-void PostCard::drawPicture(Rectangle area, int seed, Filter filter, float strength)
-{
-    // Five small "scenes": sky top, sky bottom, sun, two hills.
-    // The seed chooses one, so the same post always shows the same picture.
-    Color palettes[5][5] = {
-        { { 242, 177, 121, 255 }, { 247, 220, 180, 255 }, { 255, 240, 200, 255 }, { 44, 95, 70, 255 },   { 30, 70, 52, 255 } },
-        { { 150, 196, 230, 255 }, { 220, 236, 245, 255 }, { 255, 255, 240, 255 }, { 70, 130, 90, 255 },  { 40, 95, 65, 255 } },
-        { { 35, 45, 80, 255 },    { 80, 90, 130, 255 },   { 230, 230, 210, 255 }, { 25, 40, 45, 255 },   { 15, 28, 32, 255 } },
-        { { 196, 224, 190, 255 }, { 238, 244, 226, 255 }, { 255, 250, 220, 255 }, { 88, 140, 90, 255 },  { 60, 110, 70, 255 } },
-        { { 236, 214, 170, 255 }, { 246, 236, 210, 255 }, { 255, 245, 215, 255 }, { 150, 110, 70, 255 }, { 110, 80, 50, 255 } }
-    };
-    int index = seed % 5;
-    if (index < 0)
-    {
-        index = -index;
-    }
-
-    Color skyTop = applyFilter(palettes[index][0], filter, strength);
-    Color skyBottom = applyFilter(palettes[index][1], filter, strength);
-    Color sun = applyFilter(palettes[index][2], filter, strength);
-    Color hillBack = applyFilter(palettes[index][3], filter, strength);
-    Color hillFront = applyFilter(palettes[index][4], filter, strength);
-
-    float x = area.x;
-    float y = area.y;
-    float w = area.width;
-    float h = area.height;
-
-    DrawRectangleGradientV(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w),
-                           static_cast<int>(h), skyTop, skyBottom);
-    DrawCircleV({ x + w * 0.72f, y + h * 0.30f }, w * 0.09f, sun);
-
-    // Triangles are given as top, bottom-left, bottom-right (raylib wants
-    // counter-clockwise order).
-    DrawTriangle({ x + w * 0.30f, y + h * 0.52f }, { x, y + h }, { x + w * 0.72f, y + h }, hillBack);
-    DrawTriangle({ x + w * 0.80f, y + h * 0.60f }, { x + w * 0.36f, y + h }, { x + w, y + h }, hillFront);
-
-    // A simple campus building with windows.
-    Color building = hillFront;
-    DrawRectangleRec({ x + w * 0.12f, y + h * 0.64f, w * 0.18f, h * 0.36f }, building);
-    for (int row = 0; row < 3; row++)
-    {
-        for (int col = 0; col < 2; col++)
-        {
-            DrawRectangleRec({ x + w * (0.145f + col * 0.07f), y + h * (0.69f + row * 0.09f), w * 0.04f, h * 0.045f }, sun);
-        }
-    }
-
-    // Blur preview: a soft haze over the picture.
-    if (filter == FILTER_BLUR)
-    {
-        DrawRectangleRec(area, Color{ 255, 255, 255, static_cast<unsigned char>(110 * strength) });
-    }
-}
 
 void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
 {
@@ -798,7 +741,12 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
 
     if (post.kind == PHOTO || post.kind == CAROUSEL)
     {
-        drawPicture(tile, post.pictureSeed, FILTER_NONE, 0.0f);
+        std::string picture = "";
+        if (!post.pictures.empty())
+        {
+            picture = post.pictures[0];
+        }
+        TextureCache::drawPicture(picture, tile);
         if (post.kind == CAROUSEL)
         {
             // Two small squares in the corner mean "several pictures".

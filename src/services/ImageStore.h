@@ -1,0 +1,68 @@
+#pragma once
+
+#include <map>
+#include <string>
+#include <vector>
+
+#include "core/Picture.h"
+#include "services/ImageUser.h"
+
+// ImageStore is the ONE owner of every picture in the program (feature C2).
+//
+// Pictures are known by NAME, relative to resources/images, for example
+//   "art/campus_library.png"   sample artwork (part of the project)
+//   "posts/photo_1764000000_3.png"  a picture published by a user
+// Posts and messages only store these names; they never hold pixels.
+//
+// OWNERSHIP: pictures loaded into memory are kept in "loaded" as Picture*
+// created with "new"; the store hands them out by const reference and
+// deletes them in its destructor. So there is exactly one buffer per
+// picture - no duplicates. Copying the store is not allowed.
+//
+// The store uses raylib only to read and write image FILES (PNG/JPG).
+class ImageStore
+{
+public:
+    static const int MAX_SIDE = 1080;          // handbook: longest side at most 1080 px
+    static const int SAVED_MAX_SIDE = 720;     // published pictures (keeps files small)
+
+    ImageStore();
+    ~ImageStore();
+
+    ImageStore(const ImageStore&) = delete;
+    ImageStore& operator=(const ImageStore&) = delete;
+
+    // The PostManager and ChatManager register themselves (not owned).
+    void addImageUser(const ImageUser* user);
+
+    // Path to open the file with, e.g. "images/art/x.png" (the program runs
+    // inside the resources folder).
+    std::string getFilePath(const std::string& imageName) const;
+    bool exists(const std::string& imageName) const;
+
+    // C2 "choose from the app image folder": every picture in images/art
+    // and images/posts, as names.
+    std::vector<std::string> listAppImages() const;
+
+    // Loads a picture by name (once; later calls return the same buffer).
+    // Returns an empty picture if the file is missing or not a picture.
+    const Picture& getPicture(const std::string& imageName);
+
+    // C2: reads a picture from ANY path (e.g. a file dragged onto the
+    // window). Returns an empty picture if it cannot be read. Pictures larger
+    // than MAX_SIDE are shrunk.
+    Picture readPictureFile(const std::string& path) const;
+
+    // Saves a finished picture into images/posts and returns its new name.
+    // Throws FileException if it cannot be written.
+    std::string savePostPicture(const Picture& picture);
+
+    // Deletes a user picture's file if no ImageUser uses it any more.
+    // Sample artwork (anything not in "posts/") is never deleted.
+    void deleteIfUnused(const std::string& imageName);
+
+private:
+    std::map<std::string, Picture*> loaded;
+    std::vector<const ImageUser*> users;
+    int savedCount;
+};

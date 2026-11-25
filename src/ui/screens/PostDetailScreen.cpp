@@ -1,7 +1,7 @@
 #include "ui/screens/PostDetailScreen.h"
 
 #include "core/Theme.h"
-#include "ui/screens/SampleContent.h"
+#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -10,14 +10,17 @@
 
 static const float COMPOSER_HEIGHT = 64.0f;
 static const float REPLY_LABEL_HEIGHT = 28.0f;
-static const float REPLY_INDENT = 40.0f;
+static const float REPLY_INDENT = 32.0f;
+static const int MAX_VISIBLE_DEPTH = 3;          // deeper replies are not indented further
 static const float EDIT_PANEL_HEIGHT = 146.0f;
 static const int COMMENT_FONT = 14;
 static const float UNDO_SECONDS = 5.0f;
 
-PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int samplePostIndex)
+PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId)
     : Screen(screenManager),
-      postIndex(samplePostIndex),
+      postId(shownPostId),
+      postMissing(false),
+      commentTotal(0),
       commentsTitleY(0.0f),
       commentBox("Add a comment..."),
       sendButton("", Button::ICON),
@@ -31,26 +34,23 @@ PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int samplePostI
       saveEditButton("Save", Button::PRIMARY),
       cancelEditButton("Cancel", Button::SECONDARY),
       editPanelY(0.0f),
-      deleted(false),
+      pendingDelete(nullptr),
       undoSecondsLeft(0.0f)
 {
-    SampleContent::loadPost(postIndex, card);
     card.setShowCommentLink(false);
-
     sendButton.setIcon(Icons::SEND);
     sendButton.setTooltip("Send");
     cancelReplyButton.setIcon(Icons::CLOSE);
     cancelReplyButton.setTooltip("Cancel reply");
-    commentBox.setMaxLength(200);
-    captionEditBox.setMaxLength(200);
+    commentBox.setMaxLength(Comment::MAX_LENGTH);
+    captionEditBox.setMaxLength(Post::MAX_CAPTION_LENGTH);
+    refresh();
+}
 
-    // Sample comments: two of them have replies.
-    addComment("Hamza Khan", "This looks amazing!", 3, -1);
-    addComment("Sara Ahmed", "Agreed, great work.", 1, 0);
-    addComment("Ayesha Rehman", "Thank you both!", 2, 0);
-    addComment("Dr. Imran Ali", "Well done, keep it up. #fastlife", 5, -1);
-    addComment("Ayesha Rehman", "I'll share more next week.", 0, -1);
-    card.setCommentCount(static_cast<int>(commentTexts.size()));
+PostDetailScreen::~PostDetailScreen()
+{
+    // Closing the screen while Undo is still possible makes the delete final.
+    delete pendingDelete;
 }
 
 std::string PostDetailScreen::getTitle() const
@@ -58,23 +58,37 @@ std::string PostDetailScreen::getTitle() const
     return "Post";
 }
 
-// Only the author may edit or delete the post (feature P5). In Stage 3 this
-// is a virtual permission question on the Account (an Admin may delete any post).
-bool PostDetailScreen::isOwner() const
+// P5: the POST and the ACCOUNT answer the permission questions; the screen
+// only shows the buttons they allow.
+bool PostDetailScreen::canEdit() const
 {
-    return card.getAuthorName() == SampleContent::getCurrentUserName();
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    Account* me = app.users.findAccount(app.me());
+    return post != nullptr && me != nullptr && post->canBeEditedBy(*me);
 }
 
-// Feature P5: an Admin may delete any post (but only the owner may edit it).
-// In Stage 3 this is a virtual permission question on the Account.
 bool PostDetailScreen::canDelete() const
 {
-    return isOwner() || SampleContent::getPersonType(SampleContent::getCurrentUser()) == "Admin";
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    Account* me = app.users.findAccount(app.me());
+    if (post == nullptr || me == nullptr)
+    {
+        return false;
+    }
+    if (post->canBeDeletedBy(*me))
+    {
+        return true;
+    }
+    // X6: in a study group the role may allow it.
+    Group* group = app.groups.findGroup(post->getGroupId());
+    return group != nullptr && group->getRoleOf(me->getId()).canDeleteAnyPost();
 }
 
 void PostDetailScreen::addTopBarActions(TopBar& bar) const
 {
-    if (canDelete() && !deleted)
+    if (pendingDelete == nullptr && !postMissing && (canEdit() || canDelete()))
     {
         bar.setIconAction(0, Icons::DOTS, "Post options");
     }
@@ -91,161 +105,206 @@ void PostDetailScreen::onTopBarAction(int slot)
 // The answer to "Delete post?" (asked through the shared dialog).
 void PostDetailScreen::onConfirmResult(int requestId, bool confirmed)
 {
-    if (requestId == DELETE_REQUEST && confirmed)
+    if (requestId == DELETE_REQUEST && confirmed && pendingDelete == nullptr)
     {
-        deleted = true;
+        // I7: the PostManager takes the post out and gives back an action
+        // that knows how to undo itself.
+        pendingDelete = services().posts.deletePost(postId, services().me());
+        if (pendingDelete == nullptr)
+        {
+            manager.showToast("You cannot delete this post.");
+            return;
+        }
         undoSecondsLeft = UNDO_SECONDS;
-        manager.showToast("Post deleted", "Undo", this, UNDO_ACTION, UNDO_SECONDS);
+        manager.showToast(pendingDelete->getDescription(), "Undo", this, UNDO_ACTION, UNDO_SECONDS);
     }
 }
 
 // "Undo" on the toast brings the post back (feature I7).
 void PostDetailScreen::onToastAction(int actionId)
 {
-    if (actionId == UNDO_ACTION && deleted)
+    if (actionId == UNDO_ACTION && pendingDelete != nullptr)
     {
-        deleted = false;
+        pendingDelete->undo();
+        delete pendingDelete;
+        pendingDelete = nullptr;
+        refresh();
         manager.showToast("Post restored");
     }
 }
 
+void PostDetailScreen::onShow()
+{
+    refresh();
+}
+
 // ---------------------------------------------------------------------------
-// Comment list
+// Building the rows from the post's comments
 // ---------------------------------------------------------------------------
 
-void PostDetailScreen::addComment(const std::string& author, const std::string& text, int likes, int parent)
+bool PostDetailScreen::isOpen(int commentId) const
 {
-    commentAuthors.push_back(author);
-    commentTexts.push_back(text);
-    commentLikes.push_back(likes);
-    commentLiked.push_back(false);
-    commentParents.push_back(parent);
-    repliesOpen.push_back(false);
-    commentY.push_back(0.0f);
+    for (std::size_t i = 0; i < openCommentIds.size(); i++)
+    {
+        if (openCommentIds[i] == commentId)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void PostDetailScreen::toggleOpen(int commentId)
+{
+    for (std::size_t i = 0; i < openCommentIds.size(); i++)
+    {
+        if (openCommentIds[i] == commentId)
+        {
+            openCommentIds.erase(openCommentIds.begin() + i);
+            return;
+        }
+    }
+    openCommentIds.push_back(commentId);
+}
+
+void PostDetailScreen::refresh()
+{
+    AppServices& app = services();
+    rowCommentIds.clear();
+    rowDepth.clear();
+    rowAuthorIds.clear();
+    rowTimes.clear();
+    rowLikes.clear();
+    rowReplyCount.clear();
+    rowCanDelete.clear();
+    rowTexts.clear();
+    likeButtons.clear();
+    replyButtons.clear();
+    deleteButtons.clear();
+    toggleButtons.clear();
+    rowY.clear();
+    commentTotal = 0;
+
+    Post* post = app.posts.findPost(postId);
+    postMissing = post == nullptr || !app.visibility.canSeePost(app.me(), *post);
+    if (postMissing)
+    {
+        return;
+    }
+    fillCard(card, *post);
+
+    // Top-level comments this viewer may see (R4); each adds its replies.
+    std::vector<Comment*> comments = app.posts.getVisibleComments(*post, app.me());
+    for (std::size_t i = 0; i < comments.size(); i++)
+    {
+        addRows(*comments[i], 0);
+    }
+}
+
+void PostDetailScreen::addRows(const Comment& comment, int depth)
+{
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    Account* me = app.users.findAccount(app.me());
+
+    // The replies this viewer may see.
+    std::vector<const Comment*> replies;
+    for (std::size_t i = 0; i < comment.getReplies().size(); i++)
+    {
+        if (app.visibility.canSeeComment(app.me(), *post, *comment.getReplies()[i]))
+        {
+            replies.push_back(comment.getReplies()[i]);
+        }
+    }
+
+    commentTotal++;
+    rowCommentIds.push_back(comment.getId());
+    rowDepth.push_back(depth);
+    rowAuthorIds.push_back(comment.getAuthorId());
+    rowTimes.push_back(comment.getCreatedAt().labelSince(Time::now()));
+    rowLikes.push_back(comment.getLikeCount());
+    rowReplyCount.push_back(static_cast<int>(replies.size()));
+    // Your own comment, any comment on your post, or an Admin.
+    bool mayDelete = me != nullptr && (comment.getAuthorId() == me->getId() ||
+                                       post->getAuthorId() == me->getId() || me->canDeleteAnyPost());
+    rowCanDelete.push_back(mayDelete);
+    rowTexts.push_back(LinkText(comment.getText(), COMMENT_FONT));
 
     Button likeButton("", Button::ICON);
     likeButton.setIcon(Icons::HEART);
     likeButton.setTooltip("Like comment");
+    likeButton.setSelected(comment.isLikedBy(app.me()));
     likeButtons.push_back(likeButton);
     replyButtons.push_back(Button("Reply", Button::TEXT));
     deleteButtons.push_back(Button("Delete", Button::TEXT));
     toggleButtons.push_back(Button("", Button::TEXT));
-}
+    rowY.push_back(0.0f);
 
-// Removes one comment. A comment owns its replies, so they are removed first.
-void PostDetailScreen::removeComment(int index)
-{
-    // Remove replies from the back to the front, so the indexes of the
-    // replies not yet removed do not change.
-    for (int i = static_cast<int>(commentTexts.size()) - 1; i >= 0; i--)
+    // A comment holds its replies, so the same code works at every level.
+    if (isOpen(comment.getId()))
     {
-        if (commentParents[i] == index)
+        for (std::size_t i = 0; i < replies.size(); i++)
         {
-            removeComment(i);
-            if (i < index)
-            {
-                index--;   // our own position moved one place forward
-            }
+            addRows(*replies[i], depth + 1);
         }
     }
-
-    commentAuthors.erase(commentAuthors.begin() + index);
-    commentTexts.erase(commentTexts.begin() + index);
-    commentLikes.erase(commentLikes.begin() + index);
-    commentLiked.erase(commentLiked.begin() + index);
-    commentParents.erase(commentParents.begin() + index);
-    repliesOpen.erase(repliesOpen.begin() + index);
-    commentY.erase(commentY.begin() + index);
-    likeButtons.erase(likeButtons.begin() + index);
-    replyButtons.erase(replyButtons.begin() + index);
-    deleteButtons.erase(deleteButtons.begin() + index);
-    toggleButtons.erase(toggleButtons.begin() + index);
-
-    // Replies after the removed comment point one place further forward now.
-    for (std::size_t i = 0; i < commentParents.size(); i++)
+    else
     {
-        if (commentParents[i] > index)
-        {
-            commentParents[i]--;
-        }
-    }
-    if (replyingTo == index)
-    {
-        replyingTo = -1;
-    }
-    else if (replyingTo > index)
-    {
-        replyingTo--;
+        // Hidden replies still count in the total.
+        commentTotal += comment.countAllReplies();
     }
 }
 
-int PostDetailScreen::countReplies(int parentIndex) const
+// ---------------------------------------------------------------------------
+// Layout
+// ---------------------------------------------------------------------------
+
+float PostDetailScreen::layoutAll(Rectangle area)
 {
-    int count = 0;
-    for (std::size_t i = 0; i < commentParents.size(); i++)
+    float x = area.x;
+    float width = area.width;
+    float y = scroll.getContentTop();
+
+    if (editing)
     {
-        if (commentParents[i] == parentIndex)
-        {
-            count++;
-        }
+        editPanelY = y;
+        captionEditBox.setBounds({ x + Theme::SPACE_L, y + 38.0f, width - Theme::SPACE_L * 2.0f, 44.0f });
+        float buttonWidth = (width - Theme::SPACE_L * 2.0f - Theme::SPACE_M) / 2.0f;
+        cancelEditButton.setBounds({ x + Theme::SPACE_L, y + 94.0f, buttonWidth, 38.0f });
+        saveEditButton.setBounds({ x + Theme::SPACE_L + buttonWidth + Theme::SPACE_M, y + 94.0f, buttonWidth, 38.0f });
+        y += EDIT_PANEL_HEIGHT;
     }
-    return count;
-}
+    y += card.layoutCard(x, y, width) + 8.0f;
+    commentsTitleY = y + 8.0f;
+    y += 34.0f;
 
-float PostDetailScreen::layoutComments(float x, float y, float width)
-{
-    visibleComments.clear();
-
-    for (std::size_t top = 0; top < commentTexts.size(); top++)
+    for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
-        if (commentParents[top] != -1)
+        int depth = rowDepth[i];
+        if (depth > MAX_VISIBLE_DEPTH)
         {
-            continue;   // replies are placed under their comment below
+            depth = MAX_VISIBLE_DEPTH;
         }
+        float indent = depth * REPLY_INDENT;
+        float textX = x + 56.0f + indent;
+        float textWidth = width - 56.0f - indent - 56.0f;
 
-        // The comment, followed by its replies if they are shown.
-        std::vector<int> toPlace;
-        toPlace.push_back(static_cast<int>(top));
-        if (repliesOpen[top])
-        {
-            for (std::size_t r = 0; r < commentTexts.size(); r++)
-            {
-                if (commentParents[r] == static_cast<int>(top))
-                {
-                    toPlace.push_back(static_cast<int>(r));
-                }
-            }
-        }
-
-        for (std::size_t k = 0; k < toPlace.size(); k++)
-        {
-            int i = toPlace[k];
-            float indent = 0.0f;
-            if (commentParents[i] != -1)
-            {
-                indent = REPLY_INDENT;
-            }
-            float textX = x + 56.0f + indent;
-            float textWidth = width - 56.0f - indent - 56.0f;
-            std::vector<std::string> lines = Fonts::wrapText(commentTexts[i], textWidth, COMMENT_FONT);
-
-            commentY[i] = y;
-            float actionsY = y + 6.0f + 18.0f + lines.size() * 19.0f + 2.0f;
-            likeButtons[i].setBounds({ x + width - 48.0f, y + 6.0f, 30.0f, 30.0f });
-            replyButtons[i].setBounds({ textX - 8.0f, actionsY, 58.0f, 26.0f });
-            deleteButtons[i].setBounds({ textX + 54.0f, actionsY, 64.0f, 26.0f });
-            deleteButtons[i].setVisible(commentAuthors[i] == SampleContent::getCurrentUserName());
-            visibleComments.push_back(i);
-            y = actionsY + 26.0f + 8.0f;
-        }
+        rowY[i] = y;
+        float textHeight = rowTexts[i].layout(textX, y + 24.0f, textWidth);
+        float actionsY = y + 24.0f + textHeight + 2.0f;
+        likeButtons[i].setBounds({ x + width - 48.0f, y + 6.0f, 30.0f, 30.0f });
+        replyButtons[i].setBounds({ textX - 8.0f, actionsY, 58.0f, 26.0f });
+        deleteButtons[i].setBounds({ textX + 54.0f, actionsY, 64.0f, 26.0f });
+        deleteButtons[i].setVisible(rowCanDelete[i]);
+        y = actionsY + 26.0f + 4.0f;
 
         // "View 2 replies" / "Hide replies" under a comment that has replies.
-        int replies = countReplies(static_cast<int>(top));
-        toggleButtons[top].setVisible(replies > 0);
+        int replies = rowReplyCount[i];
+        toggleButtons[i].setVisible(replies > 0);
         if (replies > 0)
         {
             std::string text = "Hide replies";
-            if (!repliesOpen[top])
+            if (!isOpen(rowCommentIds[i]))
             {
                 text = "View " + std::to_string(replies) + " replies";
                 if (replies == 1)
@@ -253,12 +312,14 @@ float PostDetailScreen::layoutComments(float x, float y, float width)
                     text = "View 1 reply";
                 }
             }
-            toggleButtons[top].setText(text);
+            toggleButtons[i].setText(text);
             float buttonWidth = Fonts::measureWidth(text, Theme::FONT_BODY, true) + 16.0f;
-            toggleButtons[top].setBounds({ x + 56.0f - 8.0f, y - 4.0f, buttonWidth, 26.0f });
+            toggleButtons[i].setBounds({ textX - 8.0f, y - 2.0f, buttonWidth, 26.0f });
             y += 28.0f;
         }
+        y += 4.0f;
     }
+    scroll.setContentHeight(y + Theme::SPACE_L - scroll.getContentTop());
     return y;
 }
 
@@ -269,23 +330,21 @@ void PostDetailScreen::sendComment()
     {
         return;
     }
-
-    // A reply always belongs to a normal comment (replies are one level deep).
-    int parent = -1;
-    if (replyingTo != -1)
+    try
     {
-        parent = replyingTo;
-        if (commentParents[replyingTo] != -1)
+        services().posts.addComment(postId, services().me(), text, replyingTo);
+        if (replyingTo != -1 && !isOpen(replyingTo))
         {
-            parent = commentParents[replyingTo];
+            openCommentIds.push_back(replyingTo);   // show the new reply
         }
-        repliesOpen[parent] = true;
+        commentBox.setText("");
+        replyingTo = -1;
+        refresh();
     }
-
-    addComment(SampleContent::getCurrentUserName(), text, 0, parent);
-    card.setCommentCount(static_cast<int>(commentTexts.size()));
-    commentBox.setText("");
-    replyingTo = -1;
+    catch (const ValidationException& problem)
+    {
+        commentBox.setError(problem.what());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -294,14 +353,22 @@ void PostDetailScreen::sendComment()
 
 void PostDetailScreen::update(Rectangle area)
 {
-    // Deleted: only wait for Undo, then close the screen.
-    if (deleted)
+    // Deleted: only wait for Undo, then make it final and close the screen.
+    if (pendingDelete != nullptr)
     {
         undoSecondsLeft -= GetFrameTime();
         if (undoSecondsLeft <= 0.0f)
         {
+            pendingDelete->finish();
+            delete pendingDelete;
+            pendingDelete = nullptr;
+            postMissing = true;
             manager.goBack();
         }
+        return;
+    }
+    if (postMissing)
+    {
         return;
     }
 
@@ -311,8 +378,9 @@ void PostDetailScreen::update(Rectangle area)
         Rectangle panel = { area.x + area.width - 188.0f, area.y + 6.0f, 176.0f, 96.0f };
         editMenuButton.setBounds({ panel.x + 8.0f, panel.y + 8.0f, panel.width - 16.0f, 36.0f });
         deleteMenuButton.setBounds({ panel.x + 8.0f, panel.y + 52.0f, panel.width - 16.0f, 36.0f });
-        editMenuButton.setEnabled(isOwner());   // only the owner edits the caption
+        editMenuButton.setEnabled(canEdit());       // only the owner edits the caption
         editMenuButton.setTooltip("Only the author can edit the caption");
+        deleteMenuButton.setEnabled(canDelete());
         editMenuButton.update();
         deleteMenuButton.update();
 
@@ -320,7 +388,11 @@ void PostDetailScreen::update(Rectangle area)
         {
             menuOpen = false;
             editing = true;
-            captionEditBox.setText(card.getCaption());
+            Post* post = services().posts.findPost(postId);
+            if (post != nullptr)
+            {
+                captionEditBox.setText(post->getCaption());
+            }
             captionEditBox.setFocused(true);
             scroll.scrollToTop();
         }
@@ -349,35 +421,19 @@ void PostDetailScreen::update(Rectangle area)
     Rectangle listArea = { area.x, area.y, area.width, area.height - composerHeight };
     scroll.setBounds(listArea);
     scroll.update();
-
-    // Layout of the scrolling part: edit panel, the post, the comments.
-    float x = area.x;
-    float y = scroll.getContentTop();
-    if (editing)
-    {
-        editPanelY = y;
-        captionEditBox.setBounds({ x + Theme::SPACE_L, y + 38.0f, area.width - Theme::SPACE_L * 2.0f, 44.0f });
-        float buttonWidth = (area.width - Theme::SPACE_L * 2.0f - Theme::SPACE_M) / 2.0f;
-        cancelEditButton.setBounds({ x + Theme::SPACE_L, y + 94.0f, buttonWidth, 38.0f });
-        saveEditButton.setBounds({ x + Theme::SPACE_L + buttonWidth + Theme::SPACE_M, y + 94.0f, buttonWidth, 38.0f });
-        y += EDIT_PANEL_HEIGHT;
-    }
-    y += card.layoutCard(x, y, area.width) + 8.0f;
-    commentsTitleY = y + 8.0f;
-    y += 34.0f;
-    y = layoutComments(x, y, area.width);
-    scroll.setContentHeight(y + Theme::SPACE_L - scroll.getContentTop());
+    layoutAll(area);
 
     // Composer widgets (fixed at the bottom, outside the scroll view).
+    float x = area.x;
     float composerTop = area.y + area.height - composerHeight;
-    float rowY = composerTop;
+    float rowTop = composerTop;
     if (replyingTo != -1)
     {
         cancelReplyButton.setBounds({ x + area.width - 40.0f, composerTop + 2.0f, 26.0f, 26.0f });
-        rowY += REPLY_LABEL_HEIGHT;
+        rowTop += REPLY_LABEL_HEIGHT;
     }
-    commentBox.setBounds({ x + 12.0f, rowY + 10.0f, area.width - 12.0f - 60.0f, 44.0f });
-    sendButton.setBounds({ x + area.width - 52.0f, rowY + 12.0f, 40.0f, 40.0f });
+    commentBox.setBounds({ x + 12.0f, rowTop + 10.0f, area.width - 12.0f - 60.0f, 44.0f });
+    sendButton.setBounds({ x + area.width - 52.0f, rowTop + 12.0f, 40.0f, 40.0f });
 
     // ----- Input -----
     if (editing)
@@ -389,9 +445,18 @@ void PostDetailScreen::update(Rectangle area)
         scroll.endInput();
         if (saveEditButton.wasClicked() || captionEditBox.wasSubmitted())
         {
-            card.setCaption(captionEditBox.getText());
-            editing = false;
-            manager.showToast("Caption updated");
+            try
+            {
+                services().posts.editCaption(postId, services().me(), captionEditBox.getText());
+                editing = false;
+                manager.showToast("Caption updated");
+                refresh();
+                layoutAll(area);
+            }
+            catch (const ValidationException& problem)
+            {
+                captionEditBox.setError(problem.what());
+            }
         }
         else if (cancelEditButton.wasClicked())
         {
@@ -401,20 +466,13 @@ void PostDetailScreen::update(Rectangle area)
 
     scroll.beginInput();
     card.update();
-    for (std::size_t k = 0; k < visibleComments.size(); k++)
+    for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
-        int i = visibleComments[k];
-        likeButtons[i].setSelected(commentLiked[i]);
+        rowTexts[i].update();
         likeButtons[i].update();
         replyButtons[i].update();
         deleteButtons[i].update();
-    }
-    for (std::size_t i = 0; i < toggleButtons.size(); i++)
-    {
-        if (commentParents[i] == -1)
-        {
-            toggleButtons[i].update();
-        }
+        toggleButtons[i].update();
     }
     scroll.endInput();
 
@@ -426,60 +484,49 @@ void PostDetailScreen::update(Rectangle area)
     }
 
     // ----- React -----
-    openLink(card.getClickedLink());
-    if (card.wasAuthorClicked())
+    bool changed = handleCard(card, "", false);
+    if (card.wasOpenRequested())
     {
-        openAuthor(card.getAuthorName());
+        commentBox.setFocused(true);   // the comment icon here means "write a comment"
     }
 
-    int commentToDelete = -1;
-    for (std::size_t k = 0; k < visibleComments.size(); k++)
+    AppServices& app = services();
+    for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
-        int i = visibleComments[k];
-        // Comment like (feature I3): one place changes the state and the count together.
+        int commentId = rowCommentIds[i];
+        if (!rowTexts[i].getClickedLink().empty())
+        {
+            openLink(rowTexts[i].getClickedLink());
+        }
+        // I3: the comment keeps its own like list and count (Likeable).
         if (likeButtons[i].wasClicked())
         {
-            commentLiked[i] = !commentLiked[i];
-            if (commentLiked[i])
-            {
-                commentLikes[i]++;
-            }
-            else
-            {
-                commentLikes[i]--;
-            }
+            app.posts.toggleCommentLike(postId, commentId, app.me());
+            changed = true;
         }
         if (replyButtons[i].wasClicked())
         {
-            replyingTo = i;
+            replyingTo = commentId;
+            replyingToName = app.users.getDisplayName(rowAuthorIds[i]);
             commentBox.setFocused(true);
+        }
+        if (toggleButtons[i].wasClicked())
+        {
+            toggleOpen(commentId);
+            changed = true;
         }
         if (deleteButtons[i].wasClicked())
         {
-            commentToDelete = i;
+            if (app.posts.deleteComment(postId, commentId, app.me()))
+            {
+                manager.showToast("Comment deleted");
+                if (replyingTo == commentId)
+                {
+                    replyingTo = -1;
+                }
+            }
+            changed = true;
         }
-    }
-    for (std::size_t i = 0; i < toggleButtons.size(); i++)
-    {
-        if (commentParents[i] == -1 && toggleButtons[i].wasClicked())
-        {
-            repliesOpen[i] = !repliesOpen[i];
-        }
-    }
-
-    // Deleting changes the lists, so it is done after the loops above.
-    if (commentToDelete != -1)
-    {
-        removeComment(commentToDelete);
-        card.setCommentCount(static_cast<int>(commentTexts.size()));
-        manager.showToast("Comment deleted");
-
-        // The positions worked out above still include the removed comment.
-        // Work them out again now, so draw() never uses an index that no
-        // longer exists.
-        Rectangle cardArea = card.getBounds();
-        float listEnd = layoutComments(cardArea.x, commentsTitleY + 26.0f, cardArea.width);
-        scroll.setContentHeight(listEnd + Theme::SPACE_L - scroll.getContentTop());
     }
 
     if (replyingTo != -1 && cancelReplyButton.wasClicked())
@@ -489,6 +536,18 @@ void PostDetailScreen::update(Rectangle area)
     if (sendButton.wasClicked() || commentBox.wasSubmitted())
     {
         sendComment();
+        changed = true;
+    }
+
+    // The lists changed: rebuild the rows and place them again now, so
+    // draw() never uses a row that no longer exists.
+    if (changed)
+    {
+        refresh();
+        if (!postMissing)
+        {
+            layoutAll(area);
+        }
     }
 }
 
@@ -496,39 +555,45 @@ void PostDetailScreen::update(Rectangle area)
 // Draw
 // ---------------------------------------------------------------------------
 
-void PostDetailScreen::drawComment(int index) const
+void PostDetailScreen::drawRow(int row) const
 {
     const Theme& theme = Theme::current();
+    AppServices& app = services();
     Rectangle cardArea = card.getBounds();
-    float x = cardArea.x;
-    float width = cardArea.width;
-    float indent = 0.0f;
-    if (commentParents[index] != -1)
+    int depth = rowDepth[row];
+    if (depth > MAX_VISIBLE_DEPTH)
     {
-        indent = REPLY_INDENT;
+        depth = MAX_VISIBLE_DEPTH;
     }
-    float y = commentY[index];
+    float indent = depth * REPLY_INDENT;
+    float x = cardArea.x;
+    float y = rowY[row];
 
-    Avatar avatar(commentAuthors[index]);
+    Account* author = app.users.findAccount(rowAuthorIds[row]);
+    std::string name = app.users.getDisplayName(rowAuthorIds[row]);
+    Avatar avatar(name);
+    if (author != nullptr)
+    {
+        avatar.setImage(author->getAvatarName());
+    }
     avatar.setBounds({ x + 16.0f + indent, y + 6.0f, 32.0f, 32.0f });
     avatar.draw();
 
     float textX = x + 56.0f + indent;
-    Fonts::drawText(commentAuthors[index], textX, y + 6.0f, Theme::FONT_CAPTION + 1,
-                    Widget::toRaylib(theme.getTextMain()), true);
-    std::vector<std::string> lines = Fonts::wrapText(commentTexts[index], width - 56.0f - indent - 56.0f, COMMENT_FONT);
-    for (std::size_t i = 0; i < lines.size(); i++)
-    {
-        Fonts::drawText(lines[i], textX, y + 24.0f + i * 19.0f, COMMENT_FONT, Widget::toRaylib(theme.getTextMain()));
-    }
+    Fonts::drawText(name, textX, y + 6.0f, Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getTextMain()), true);
+    float nameWidth = Fonts::measureWidth(name, Theme::FONT_CAPTION + 1, true);
+    Fonts::drawText(rowTimes[row], textX + nameWidth + 8.0f, y + 7.0f, Theme::FONT_CAPTION,
+                    Widget::toRaylib(theme.getTextMuted()));
+    rowTexts[row].draw();
 
-    replyButtons[index].draw();
-    deleteButtons[index].draw();
+    replyButtons[row].draw();
+    deleteButtons[row].draw();
+    toggleButtons[row].draw();
 
     // Heart with the comment's own like count under it (feature I3).
-    likeButtons[index].draw();
-    Rectangle heart = likeButtons[index].getBounds();
-    std::string count = std::to_string(commentLikes[index]);
+    likeButtons[row].draw();
+    Rectangle heart = likeButtons[row].getBounds();
+    std::string count = std::to_string(rowLikes[row]);
     Fonts::drawText(count, heart.x + (heart.width - Fonts::measureWidth(count, 11)) / 2.0f,
                     heart.y + heart.height, 11, Widget::toRaylib(theme.getTextMuted()));
 }
@@ -537,11 +602,17 @@ void PostDetailScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
 
-    if (deleted)
+    if (pendingDelete != nullptr)
     {
         int seconds = static_cast<int>(undoSecondsLeft + 0.99f);
         drawEmptyState(area, Icons::CLOSE, "Post deleted",
                        "Use Undo within " + std::to_string(seconds) + " seconds to bring it back.");
+        return;
+    }
+    if (postMissing)
+    {
+        drawEmptyState(area, Icons::CLOSE, "Post not available",
+                       "It was deleted, or you can no longer see it.");
         return;
     }
 
@@ -559,19 +630,12 @@ void PostDetailScreen::draw(Rectangle area) const
 
     card.draw();
 
-    drawSectionTitle("COMMENTS (" + std::to_string(commentTexts.size()) + ")", area.x + Theme::SPACE_L, commentsTitleY);
-    for (std::size_t k = 0; k < visibleComments.size(); k++)
+    drawSectionTitle("COMMENTS (" + std::to_string(commentTotal) + ")", area.x + Theme::SPACE_L, commentsTitleY);
+    for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
-        drawComment(visibleComments[k]);
+        drawRow(static_cast<int>(i));
     }
-    for (std::size_t i = 0; i < toggleButtons.size(); i++)
-    {
-        if (commentParents[i] == -1)
-        {
-            toggleButtons[i].draw();
-        }
-    }
-    if (commentTexts.empty())
+    if (rowCommentIds.empty())
     {
         Fonts::drawText("No comments yet. Be the first!", area.x + Theme::SPACE_L, commentsTitleY + 30.0f,
                         Theme::FONT_BODY, Widget::toRaylib(theme.getTextMuted()));
@@ -591,7 +655,7 @@ void PostDetailScreen::draw(Rectangle area) const
     drawDivider(composer.x, composer.y, composer.width);
     if (replyingTo != -1)
     {
-        Fonts::drawText("Replying to " + commentAuthors[replyingTo], composer.x + Theme::SPACE_L, composer.y + 8.0f,
+        Fonts::drawText("Replying to " + replyingToName, composer.x + Theme::SPACE_L, composer.y + 8.0f,
                         Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getPrimary()), true);
         cancelReplyButton.draw();
     }

@@ -10,18 +10,25 @@
 // count (feature M1). Opened with the paper-plane icon on Home. The practice
 // partner bot (feature M6) appears here like any other account.
 //
-// Stage 2 reads the chats from SampleContent. In Stage 3 each chat owns its
-// messages and computes its own summary line; the ChatManager owns the chats.
+// The ChatManager owns the chats. Each Chat owns its messages and computes
+// its own summary line and unread count, so every row is drawn from the
+// chat object instead of being put together by this screen. Chats with
+// blocked people are left out (R4). Start a new chat with "Message" on a
+// profile.
 class ChatListScreen : public Screen
 {
 public:
     explicit ChatListScreen(ScreenManager& screenManager);
 
     std::string getTitle() const override;
+    void onShow() override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
 private:
+    void refresh();
+
     ScrollView scroll;
+    std::vector<int> chatIds;
     std::vector<Button> rows;
 };

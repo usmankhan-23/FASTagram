@@ -3,22 +3,24 @@
 #include <string>
 #include <vector>
 
+#include "core/NotificationNavigator.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/ScrollView.h"
 
 // NotificationScreen (screen 09) is the fourth tab.
-//   - N1: likes, comments, follows, accepted requests, notices and messages,
-//     each kind with its own icon and its own click action (open the post,
-//     the profile or the chat).
-//   - N2: unread dots; "Mark all" marks everything as read and "Clear"
-//     empties the list. The list and the unread count change together.
+//   - N1: the signed-in account's notifications from the NotificationManager.
+//     They form ONE family (Notification + its kinds); each one gives its own
+//     text and icon, and ACTS ON ITS OWN CLICK through onClick(navigator).
+//   - N2: unread rows are highlighted; "Mark all" marks everything as read
+//     and "Clear" empties the list. The manager changes the list and the
+//     unread count together.
 //
-// Stage 2 keeps sample notifications in this screen. In Stage 3 they are a
-// family of Notification classes (each acting on its own click) owned by
-// the NotificationManager, which hears about events from other modules.
-class NotificationScreen : public Screen
+// MULTIPLE INHERITANCE: the screen IS a Screen and IS the
+// NotificationNavigator (an interface) that a clicked notification uses to
+// say "open this post / profile / request list".
+class NotificationScreen : public Screen, public NotificationNavigator
 {
 public:
     explicit NotificationScreen(ScreenManager& screenManager);
@@ -27,24 +29,27 @@ public:
     void addTopBarActions(TopBar& bar) const override;
     void onTopBarAction(int slot) override;
     void onConfirmResult(int requestId, bool confirmed) override;
+    void onShow() override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
+    // NotificationNavigator: what a notification may ask for when clicked.
+    void openPost(int postId) override;
+    void openProfile(int accountId) override;
+    void openFollowRequests() override;
+
 private:
-    enum Kind { LIKE, COMMENT, FOLLOW, REQUEST_ACCEPTED, NOTICE, MESSAGE };
     static const int CLEAR_REQUEST = 1;
 
-    void add(Kind kind, int person, const std::string& text, const std::string& time, int post, bool unread);
-    int countUnread() const;
-    void openNotification(int index);
-    static Icons::Type iconFor(Kind kind);
+    void refresh();
+    static Icons::Type iconFor(const std::string& iconName);
 
-    // One entry per notification (parallel lists).
-    std::vector<Kind> kinds;
-    std::vector<int> people;
+    // One entry per notification shown (copies for drawing; Id to act on).
+    std::vector<int> notificationIds;
+    std::vector<int> actorIds;
     std::vector<std::string> texts;
+    std::vector<std::string> iconNames;
     std::vector<std::string> times;
-    std::vector<int> posts;          // sample post it is about, or -1
     std::vector<bool> unread;
     std::vector<Button> rows;
 

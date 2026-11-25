@@ -1,6 +1,8 @@
 #include "ui/screens/SignUpScreen.h"
 
+#include "core/RollNumber.h"
 #include "core/Theme.h"
+#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
@@ -27,8 +29,8 @@ SignUpScreen::SignUpScreen(ScreenManager& screenManager)
     }
     selectType(0);
 
-    usernameBox.setMaxLength(30);
-    displayNameBox.setMaxLength(40);
+    usernameBox.setMaxLength(Account::MAX_USERNAME_LENGTH);
+    displayNameBox.setMaxLength(Account::MAX_DISPLAY_NAME_LENGTH);
     passwordBox.setMaxLength(64);
     passwordBox.setPasswordMode(true);
     rollNumberBox.setMaxLength(12);
@@ -114,30 +116,74 @@ void SignUpScreen::tryCreateAccount()
     passwordBox.setError("");
     rollNumberBox.setError("");
 
-    // Required fields only (see the TEMPORARY note in the header).
-    bool missing = false;
-    if (usernameBox.getText().empty())
+    // Each rule is asked from the class that owns it, so every mistake can be
+    // shown under its own box at the same time (A1, X1).
+    bool problem = false;
+    try
     {
-        usernameBox.setError("Please choose a username.");
-        missing = true;
+        Account::cleanUsername(usernameBox.getText());
     }
-    if (displayNameBox.getText().empty())
+    catch (const ValidationException& error)
     {
-        displayNameBox.setError("Please enter your name.");
-        missing = true;
+        usernameBox.setError(error.what());
+        problem = true;
     }
-    if (passwordBox.getText().empty())
+    try
     {
-        passwordBox.setError("Please choose a password.");
-        missing = true;
+        Account::checkDisplayName(displayNameBox.getText());
     }
-    if (isStudentSelected() && rollNumberBox.getText().empty())
+    catch (const ValidationException& error)
     {
-        rollNumberBox.setError("Students need a roll number.");
-        missing = true;
+        displayNameBox.setError(error.what());
+        problem = true;
     }
-    if (missing)
+    try
     {
+        Account::checkPasswordRule(passwordBox.getText());
+    }
+    catch (const ValidationException& error)
+    {
+        passwordBox.setError(error.what());
+        problem = true;
+    }
+    if (isStudentSelected())
+    {
+        if (rollNumberBox.getText().empty())
+        {
+            rollNumberBox.setError("Students need a roll number.");
+            problem = true;
+        }
+        else if (!RollNumber::isValid(rollNumberBox.getText()))
+        {
+            rollNumberBox.setError("Use the campus format, for example i26-1234.");
+            problem = true;
+        }
+    }
+    if (problem)
+    {
+        return;
+    }
+
+    // The account kinds offered by the form, in chip order (A3).
+    std::uint8_t tags[TYPE_COUNT] = { Account::TAG_STUDENT, Account::TAG_FACULTY, Account::TAG_SOCIETY };
+    try
+    {
+        // The UserManager creates the account (through the AccountFactory)
+        // and refuses a username or roll number that is already taken.
+        services().users.signUp(tags[selectedType], usernameBox.getText(), displayNameBox.getText(),
+                                passwordBox.getText(), rollNumberBox.getText());
+    }
+    catch (const ValidationException& error)
+    {
+        std::string message = error.what();
+        if (message.find("roll number") != std::string::npos)
+        {
+            rollNumberBox.setError(message);
+        }
+        else
+        {
+            usernameBox.setError(message);
+        }
         return;
     }
 

@@ -2,7 +2,6 @@
 
 #include "core/Theme.h"
 #include "ui/screens/ChatScreen.h"
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -13,6 +12,7 @@ static const float ROW_HEIGHT = 72.0f;
 ChatListScreen::ChatListScreen(ScreenManager& screenManager)
     : Screen(screenManager)
 {
+    refresh();
 }
 
 std::string ChatListScreen::getTitle() const
@@ -20,14 +20,26 @@ std::string ChatListScreen::getTitle() const
     return "Messages";
 }
 
-void ChatListScreen::update(Rectangle area)
+void ChatListScreen::onShow()
 {
-    // A chat may have been started from a profile, so the list can grow.
-    while (static_cast<int>(rows.size()) < SampleContent::getChatCount())
+    refresh();   // a chat may have new messages or have been opened
+}
+
+void ChatListScreen::refresh()
+{
+    AppServices& app = services();
+    std::vector<Chat*> chats = app.chats.getChatsFor(app.me());
+    chatIds.clear();
+    rows.clear();
+    for (std::size_t i = 0; i < chats.size(); i++)
     {
+        chatIds.push_back(chats[i]->getId());
         rows.push_back(Button("", Button::TEXT));
     }
+}
 
+void ChatListScreen::update(Rectangle area)
+{
     scroll.setBounds(area);
     scroll.update();
     float y = scroll.getContentTop() + Theme::SPACE_S;
@@ -49,7 +61,7 @@ void ChatListScreen::update(Rectangle area)
     {
         if (rows[i].wasClicked())
         {
-            manager.push(new ChatScreen(manager, static_cast<int>(i)));
+            manager.push(new ChatScreen(manager, chatIds[i]));
         }
     }
 }
@@ -57,49 +69,52 @@ void ChatListScreen::update(Rectangle area)
 void ChatListScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
-    (void)area;
-    scroll.beginDraw();
+    AppServices& app = services();
 
+    if (chatIds.empty())
+    {
+        drawEmptyState(area, Icons::SEND, "No messages yet",
+                       "Open a profile and press Message to start a chat. The Practice Buddy always answers!");
+        return;
+    }
+
+    scroll.beginDraw();
     for (std::size_t i = 0; i < rows.size(); i++)
     {
-        int chat = static_cast<int>(i);
-        int partner = SampleContent::getChatPartner(chat);
+        Chat* chat = app.chats.findChat(chatIds[i]);
+        if (chat == nullptr)
+        {
+            continue;
+        }
+        Account* partner = app.users.findAccount(chat->getPartnerOf(app.me()));
+        if (partner == nullptr)
+        {
+            continue;
+        }
         Rectangle row = rows[i].getBounds();
         rows[i].draw();
 
-        Avatar avatar(SampleContent::getPersonName(partner));
+        Avatar avatar(partner->getDisplayName());
+        avatar.setImage(partner->getAvatarName());
         avatar.setBounds({ row.x + 8.0f, row.y + 12.0f, 48.0f, 48.0f });
         avatar.draw();
 
-        // Name, plus a "Bot" badge for the practice partner (feature M6).
+        // Name, plus the account-kind badge (the practice partner shows "Bot", M6).
         float textX = row.x + 68.0f;
-        std::string name = SampleContent::getPersonName(partner);
+        std::string name = partner->getDisplayName();
         Fonts::drawText(name, textX, row.y + 15.0f, Theme::FONT_BODY, Widget::toRaylib(theme.getTextMain()), true);
-        if (SampleContent::getPersonType(partner) == "Bot")
+        if (partner->repliesAutomatically())
         {
+            std::string kind = partner->getTypeName();
             Rectangle badge = { textX + Fonts::measureWidth(name, Theme::FONT_BODY, true) + 8.0f, row.y + 16.0f,
-                                Fonts::measureWidth("Bot", 11, true) + 12.0f, 16.0f };
+                                Fonts::measureWidth(kind, 11, true) + 12.0f, 16.0f };
             Widget::drawRoundedRect(badge, 8.0f, Widget::toRaylib(theme.getPrimarySoft()));
-            Fonts::drawTextCentred("Bot", badge, 11, Widget::toRaylib(theme.getPrimary()), true);
+            Fonts::drawTextCentred(kind, badge, 11, Widget::toRaylib(theme.getPrimary()), true);
         }
 
-        // The last message is the summary line ("You: ..." for your own).
-        std::vector<int> messages = SampleContent::getMessagesOfChat(chat);
-        std::string summary = "No messages yet";
-        if (!messages.empty())
-        {
-            int last = messages.back();
-            summary = SampleContent::getMessageText(last);
-            if (SampleContent::isMessagePhoto(last))
-            {
-                summary = "Photo";
-            }
-            if (SampleContent::isMessageMine(last))
-            {
-                summary = "You: " + summary;
-            }
-        }
-        int unread = SampleContent::getUnreadCount(chat);
+        // M1: the chat computes its own summary line and unread count.
+        std::string summary = chat->getSummaryFor(app.me());
+        int unread = chat->countUnreadFor(app.me());
         float summaryWidth = row.width - 68.0f - 44.0f;
         Color summaryColour = Widget::toRaylib(theme.getTextMuted());
         if (unread > 0)

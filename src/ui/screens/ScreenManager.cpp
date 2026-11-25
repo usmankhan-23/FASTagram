@@ -3,7 +3,11 @@
 #include <iostream>
 
 #include "core/Theme.h"
+#include "ui/screens/BackAction.h"
 #include "ui/screens/ExploreScreen.h"
+#include "ui/screens/FullScreenAction.h"
+#include "ui/screens/LayoutOverlayAction.h"
+#include "ui/screens/NewPostAction.h"
 #include "ui/screens/HomeScreen.h"
 #include "ui/screens/LoginScreen.h"
 #include "ui/screens/NewPostScreen.h"
@@ -12,8 +16,9 @@
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
-ScreenManager::ScreenManager()
-    : currentTab(HOME_TAB),
+ScreenManager::ScreenManager(AppServices& appServices)
+    : services(appServices),
+      currentTab(HOME_TAB),
       inMainWindow(false),
       pendingBackCount(0),
       pendingTab(-1),
@@ -24,13 +29,17 @@ ScreenManager::ScreenManager()
       toastActionId(0),
       startupError("")
 {
-    // The five tab screens are created once and live until the end.
-    // "*this" passes this ScreenManager to each screen so it can navigate.
-    tabs[HOME_TAB] = new HomeScreen(*this);
-    tabs[EXPLORE_TAB] = new ExploreScreen(*this);
-    tabs[NEW_POST_TAB] = new NewPostScreen(*this);
-    tabs[NOTIFICATIONS_TAB] = new NotificationScreen(*this);
-    tabs[PROFILE_TAB] = new ProfileScreen(*this, 0, true);   // the signed-in user's own profile
+    // The tab screens are created when somebody signs in (createTabs).
+    for (int i = 0; i < BottomBar::TAB_COUNT; i++)
+    {
+        tabs[i] = nullptr;
+    }
+
+    // T3: the shared action objects (owned by this manager).
+    actions[BACK_ACTION] = new BackAction();
+    actions[NEW_POST_ACTION] = new NewPostAction();
+    actions[FULL_SCREEN_ACTION] = new FullScreenAction();
+    actions[LAYOUT_OVERLAY_ACTION] = new LayoutOverlayAction();
 
     // The program opens on the Login screen (handbook section 2).
     authStack.push_back(new LoginScreen(*this, false));
@@ -47,14 +56,68 @@ ScreenManager::~ScreenManager()
     {
         delete detailStack[i];
     }
-    for (int i = 0; i < BottomBar::TAB_COUNT; i++)
-    {
-        delete tabs[i];
-    }
+    deleteTabs();
     for (std::size_t i = 0; i < authStack.size(); i++)
     {
         delete authStack[i];
     }
+    for (int i = 0; i < ACTION_COUNT; i++)
+    {
+        delete actions[i];
+    }
+}
+
+void ScreenManager::createTabs()
+{
+    // "*this" passes this ScreenManager to each screen so it can navigate
+    // and reach the services.
+    tabs[HOME_TAB] = new HomeScreen(*this);
+    tabs[EXPLORE_TAB] = new ExploreScreen(*this);
+    tabs[NEW_POST_TAB] = new NewPostScreen(*this);
+    tabs[NOTIFICATIONS_TAB] = new NotificationScreen(*this);
+    tabs[PROFILE_TAB] = new ProfileScreen(*this, services.me(), true);   // the signed-in user's own profile
+}
+
+void ScreenManager::deleteTabs()
+{
+    for (int i = 0; i < BottomBar::TAB_COUNT; i++)
+    {
+        if (tabs[i] != nullptr)
+        {
+            deleteScreen(tabs[i]);
+            tabs[i] = nullptr;
+        }
+    }
+}
+
+AppServices& ScreenManager::getServices()
+{
+    return services;
+}
+
+void ScreenManager::runAction(int actionId)
+{
+    if (actionId >= 0 && actionId < ACTION_COUNT)
+    {
+        actions[actionId]->run(*this);
+    }
+}
+
+const ScreenAction& ScreenManager::getAction(int actionId) const
+{
+    return *actions[actionId];
+}
+
+void ScreenManager::closeAllScreens()
+{
+    for (std::size_t i = 0; i < pendingPush.size(); i++)
+    {
+        delete pendingPush[i];
+    }
+    pendingPush.clear();
+    closeScreens(detailStack, 0);
+    deleteTabs();
+    inMainWindow = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,29 +277,22 @@ void ScreenManager::handleShortcuts()
 {
     bool controlDown = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
 
-    // Esc: go back one screen (does nothing on a tab screen).
-    if (IsKeyPressed(KEY_ESCAPE) && canGoBack())
+    // Each key runs the SAME action object the menus use (one action, two triggers).
+    if (IsKeyPressed(KEY_ESCAPE))
     {
-        goBack();
+        runAction(BACK_ACTION);
     }
-
-    // Ctrl+N: new post (only after logging in).
-    if (controlDown && IsKeyPressed(KEY_N) && inMainWindow)
+    if (controlDown && IsKeyPressed(KEY_N))
     {
-        switchTab(NEW_POST_TAB);
+        runAction(NEW_POST_ACTION);
     }
-
-    // F11: full screen on/off. "Borderless windowed" fills the monitor
-    // without changing the screen resolution, which is safer than true full screen.
     if (IsKeyPressed(KEY_F11))
     {
-        ToggleBorderlessWindowed();
+        runAction(FULL_SCREEN_ACTION);
     }
-
-    // F1: show/hide the outlines of every widget.
     if (IsKeyPressed(KEY_F1))
     {
-        Widget::setLayoutOverlay(!Widget::isLayoutOverlayOn());
+        runAction(LAYOUT_OVERLAY_ACTION);
     }
 }
 
@@ -298,14 +354,20 @@ void ScreenManager::applyPendingChanges()
     if (pendingMode == 1)
     {
         closeScreens(authStack, 1);      // e.g. close the Sign-up form
+        closeScreens(detailStack, 0);
+        deleteTabs();                    // tabs of a previous account (A7)
+        createTabs();                    // fresh tabs for the signed-in account
         inMainWindow = true;
         currentTab = HOME_TAB;           // logging in opens the Home tab
+        before = nullptr;                // the new Home tab must refresh itself
     }
     else if (pendingMode == 2)
     {
         closeScreens(detailStack, 0);
+        deleteTabs();
         inMainWindow = false;
         currentTab = HOME_TAB;
+        before = nullptr;
     }
     pendingMode = 0;
 
@@ -467,16 +529,17 @@ void ScreenManager::draw(Rectangle column) const
 void ScreenManager::drawStartupError(Rectangle column) const
 {
     const Theme& theme = Theme::current();
-    Rectangle box = { column.x + 24.0f, column.y + column.height * 0.3f, column.width - 48.0f, 150.0f };
+    std::vector<std::string> lines = Fonts::wrapText(startupError, column.width - 80.0f, Theme::FONT_BODY);
+    float boxHeight = 70.0f + lines.size() * (Theme::FONT_BODY + 6.0f);
+    Rectangle box = { column.x + 24.0f, column.y + column.height * 0.25f, column.width - 48.0f, boxHeight };
 
     Widget::drawRoundedRect(box, 12.0f, Widget::toRaylib(theme.getSurface()));
     Widget::drawRoundedOutline(box, 12.0f, 1.5f, Widget::toRaylib(theme.getDanger()));
     Fonts::drawText("FASTagram could not start", box.x + 16.0f, box.y + 16.0f, Theme::FONT_TITLE,
                     Widget::toRaylib(theme.getDanger()), true);
 
-    std::vector<std::string> lines = Fonts::wrapText(startupError, box.width - 32.0f, Theme::FONT_BODY);
     float y = box.y + 52.0f;
-    for (std::size_t i = 0; i < lines.size() && i < 4; i++)
+    for (std::size_t i = 0; i < lines.size(); i++)
     {
         Fonts::drawText(lines[i], box.x + 16.0f, y, Theme::FONT_BODY, Widget::toRaylib(theme.getTextMain()));
         y += Theme::FONT_BODY + 6.0f;

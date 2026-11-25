@@ -1,7 +1,9 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
+#include "core/PictureEditor.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/PostCard.h"
@@ -10,35 +12,51 @@
 #include "ui/widgets/TextBox.h"
 
 // NewPostScreen (screen 04) is the third tab: create and publish a post.
-//   - Choose the kind (feature C1): Photo, Text, Carousel, Poll, Notice or
-//     Lost & Found. Notice is only for Faculty, Society and Admin (X2).
-//   - Pick a picture (C2): "Choose picture", or drag a PNG/JPG file onto the
-//     window. A square crop preview is shown and Cancel removes it (C3).
-//   - Filters (C4): Grayscale, Brightness, Contrast, Blur with a strength slider.
-//   - Carousel: up to five pictures (P3). Poll: two to four options (P4).
-//   - Text post with a character limit and counter (P2).
+//   - C1: choose the kind (Photo, Text, Carousel, Poll, Notice, Lost & Found).
+//     The screen only fills a PostDraft; the PostFactory decides which Post
+//     class to create, and the post classes check every rule. Notice is only
+//     offered if the ACCOUNT says canPostNotice() (X2).
+//   - C2: pick a picture from the app image folder, or drag a PNG/JPG file
+//     onto the window. The ImageStore reads it; on Share the finished picture
+//     is saved (copied) into resources/images/posts.
+//   - C3: a square crop (with zoom) is shown before posting. The
+//     PictureEditor works on a DEEP COPY, so the original is never changed
+//     and Cancel costs nothing.
+//   - C4: Grayscale, Brightness, Contrast and Blur, each with its own
+//     strength; they can be STACKED. Every filter is a functor object.
 //   - Share publishes and returns to Home with the feed refreshed.
 //
-// Stage 2: the preview and filters are drawn on sample pictures and Share
-// does not store anything yet. In Stage 3 a PostFactory creates the right
-// Post class, the ImageStore copies the picture into the app, and the
-// filters become functor classes that change real pixels.
+// OWNERSHIP: the preview texture and the carousel thumbnail textures
+// (graphics memory) belong to this screen; they are unloaded when replaced
+// or removed and in the destructor.
+//
+// DRAFT PICTURES: a picture dropped into a carousel is kept IN MEMORY (a
+// Picture) until Share. Only Share saves it into resources/images/posts, so
+// removing it or leaving the draft never leaves an unused file behind.
 class NewPostScreen : public Screen
 {
 public:
     explicit NewPostScreen(ScreenManager& screenManager);
+    ~NewPostScreen() override;
 
     std::string getTitle() const override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
 private:
-    static const int KIND_COUNT = 6;
-    static const int FILTER_COUNT = 5;
+    static const int KIND_COUNT = 6;     // in the order of PostDraft::Kind
+    static const int FILTER_COUNT = 4;   // Grayscale, Brightness, Contrast, Blur
+    static const int MAX_POLL_OPTIONS = 4;
 
     void selectKind(int newKind);
-    void selectFilter(int newFilter);
+    void usePicture(const Picture& picture, const std::string& name);
+    void addCarouselPicture(const std::string& imageName);     // from the app image folder
+    void addDroppedCarouselPicture(const Picture& picture);    // a dropped file, kept in memory
+    void removeLastCarouselPicture();
+    void clearCarousel();
     void receiveDroppedFile();
+    void setUpEditor(PictureEditor& target) const;   // C3 crop + C4 filters, chained calls
+    void refreshPreview();               // C3 + C4: crop and filters on a small copy
     float layoutPictureSection(float x, float y, float width);
     float layoutPollSection(float x, float y, float width);
     float layoutLostFoundSection(float x, float y, float width);
@@ -48,20 +66,39 @@ private:
 
     ScrollView scroll;
     Button kindChips[KIND_COUNT];
-    int kind;                 // the same numbers as PostCard::Kind
+    int kind;                            // a PostDraft::Kind value
 
-    // Photo / carousel
+    // Photo: the editor (C3/C4) and its preview
+    PictureEditor editor;                // works on a copy of the picked picture
+    Picture previewSource;               // a small copy, so the preview is quick
     bool hasPicture;
-    int pictureSeed;
     std::string pictureName;
-    int carouselCount;
-    Button choosePictureButton;
-    Button cancelPictureButton;
-    Button removeLastButton;
+    Texture2D previewTexture;            // OWNED (graphics memory)
+    bool hasPreviewTexture;
+    bool previewDirty;
+    Slider zoomSlider;                   // C3 crop zoom
     Button filterChips[FILTER_COUNT];
-    int filter;
+    bool filterOn[FILTER_COUNT];
+    float filterStrength[FILTER_COUNT];
+    int selectedFilter;                  // whose strength the slider shows
     Slider strengthSlider;
     Rectangle previewArea;
+
+    // Carousel: 2 to 5 pictures, in order. Entry i of each list belongs to
+    // picture i:
+    std::vector<std::string> carouselPictures;   // app image name, or "" for a dropped picture
+    std::vector<Picture> carouselDropped;        // the dropped picture (empty for an app image)
+    std::vector<Texture2D> carouselThumbnails;   // OWNED: thumbnail of a dropped picture (id 0 if none)
+    Button removeLastButton;
+
+    // Picture picker (the app image folder, C2)
+    Button choosePictureButton;
+    Button cancelPictureButton;
+    bool pickerOpen;
+    std::vector<std::string> appImages;
+    std::vector<Button> appImageButtons;
+    float pickerY;
+
     TextBox captionBox;
 
     // Text
@@ -69,7 +106,7 @@ private:
 
     // Poll
     TextBox questionBox;
-    TextBox optionBoxes[PostCard::MAX_POLL_OPTIONS];
+    TextBox optionBoxes[MAX_POLL_OPTIONS];
     int optionCount;
     Button addOptionButton;
     Button removeOptionButton;
@@ -90,6 +127,7 @@ private:
     float contentX;
     float kindTitleY;
     float sectionTitleY;
+    float zoomLabelY;
     float filterTitleY;
     float strengthLabelY;
     float thumbnailsY;

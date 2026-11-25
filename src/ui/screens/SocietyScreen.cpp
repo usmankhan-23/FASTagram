@@ -2,35 +2,20 @@
 
 #include "core/Theme.h"
 #include "ui/screens/PeopleListScreen.h"
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
-// The committee (people are SampleContent indexes) and their roles.
-static const int COMMITTEE_PEOPLE[3] = { 2, 1, 3 };
-static const char* COMMITTEE_ROLES[3] = { "President", "General Secretary", "Faculty advisor" };
-static const float COMMITTEE_ROW = 52.0f;
+static const float MEMBER_ROW = 52.0f;
 
-SocietyScreen::SocietyScreen(ScreenManager& screenManager, int societyPerson)
+SocietyScreen::SocietyScreen(ScreenManager& screenManager, int societyAccountId)
     : Screen(screenManager),
-      society(societyPerson),
+      societyId(societyAccountId),
       joinButton("Join society", Button::PRIMARY),
       membersButton("Members", Button::SECONDARY),
-      headerY(0.0f), committeeTitleY(0.0f), postsTitleY(0.0f)
+      headerY(0.0f), membersTitleY(0.0f), postsTitleY(0.0f)
 {
-    avatar.setName(SampleContent::getPersonName(society));
-    std::string name = SampleContent::getPersonName(society);
-    for (int i = 0; i < SampleContent::POST_COUNT; i++)
-    {
-        PostCard card;
-        SampleContent::loadPost(i, card);
-        if (card.getAuthorName() == name)
-        {
-            card.setShowCommentLink(false);
-            posts.push_back(card);
-        }
-    }
+    refresh();
 }
 
 std::string SocietyScreen::getTitle() const
@@ -38,11 +23,46 @@ std::string SocietyScreen::getTitle() const
     return "Society";
 }
 
-void SocietyScreen::update(Rectangle area)
+void SocietyScreen::onShow()
 {
-    scroll.setBounds(area);
-    scroll.update();
+    refresh();
+}
 
+void SocietyScreen::refresh()
+{
+    AppServices& app = services();
+    posts.clear();
+    memberIds.clear();
+    Account* society = app.users.findAccount(societyId);
+    if (society == nullptr)
+    {
+        return;
+    }
+    avatar.setName(society->getDisplayName());
+    avatar.setImage(society->getAvatarName());
+
+    // The members that this viewer may see (blocked people are left out).
+    const std::vector<int>& all = app.groups.getSocietyGroup(societyId)->getMemberIds();
+    for (std::size_t i = 0; i < all.size(); i++)
+    {
+        if (app.visibility.canSeeAccount(app.me(), all[i]))
+        {
+            memberIds.push_back(all[i]);
+        }
+    }
+
+    // The society posts as itself (the visibility rule is applied inside).
+    std::vector<Post*> list = app.posts.getPostsBy(societyId, app.me());
+    for (std::size_t i = 0; i < list.size(); i++)
+    {
+        PostCard card;
+        fillCard(card, *list[i]);
+        posts.push_back(card);
+    }
+}
+
+void SocietyScreen::layoutAll(Rectangle area)
+{
     float x = area.x + Theme::SPACE_L;
     float width = area.width - Theme::SPACE_L * 2.0f;
     float y = scroll.getContentTop() + Theme::SPACE_L;
@@ -51,8 +71,43 @@ void SocietyScreen::update(Rectangle area)
     avatar.setBounds({ area.x + (area.width - 88.0f) / 2.0f, y, 88.0f, 88.0f });
     y += 88.0f + 12.0f + 28.0f + 22.0f + Theme::SPACE_M;   // avatar, name, member count
 
-    // Join/Leave shows the current state.
-    bool member = SampleContent::isSocietyMember(SampleContent::getCurrentUser());
+    float half = (width - Theme::SPACE_M) / 2.0f;
+    joinButton.setBounds({ x, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
+    membersButton.setBounds({ x + half + Theme::SPACE_M, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
+    y += Theme::BUTTON_HEIGHT + Theme::SPACE_XL;
+
+    membersTitleY = y;
+    int shown = static_cast<int>(memberIds.size());
+    if (shown > MEMBERS_SHOWN)
+    {
+        shown = MEMBERS_SHOWN;
+    }
+    y += 24.0f + shown * MEMBER_ROW + Theme::SPACE_L;
+    if (shown == 0)
+    {
+        y += 24.0f;
+    }
+
+    postsTitleY = y;
+    y += 26.0f;
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        y += posts[i].layoutCard(area.x, y, area.width) + 8.0f;
+    }
+    scroll.setContentHeight(y - scroll.getContentTop() + Theme::SPACE_L);
+}
+
+void SocietyScreen::update(Rectangle area)
+{
+    AppServices& app = services();
+    if (app.users.findAccount(societyId) == nullptr)
+    {
+        return;
+    }
+
+    // Join/Leave shows the current state. A society cannot join itself.
+    bool member = app.groups.isSocietyMember(societyId, app.me());
+    joinButton.setEnabled(societyId != app.me());
     if (member)
     {
         joinButton.setText("Leave society");
@@ -63,21 +118,10 @@ void SocietyScreen::update(Rectangle area)
         joinButton.setText("Join society");
         joinButton.setStyle(Button::PRIMARY);
     }
-    float half = (width - Theme::SPACE_M) / 2.0f;
-    joinButton.setBounds({ x, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
-    membersButton.setBounds({ x + half + Theme::SPACE_M, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
-    y += Theme::BUTTON_HEIGHT + Theme::SPACE_XL;
 
-    committeeTitleY = y;
-    y += 24.0f + COMMITTEE_SIZE * COMMITTEE_ROW + Theme::SPACE_L;
-
-    postsTitleY = y;
-    y += 26.0f;
-    for (std::size_t i = 0; i < posts.size(); i++)
-    {
-        y += posts[i].layoutCard(area.x, y, area.width) + 8.0f;
-    }
-    scroll.setContentHeight(y - scroll.getContentTop() + Theme::SPACE_L);
+    scroll.setBounds(area);
+    scroll.update();
+    layoutAll(area);
 
     scroll.beginInput();
     joinButton.update();
@@ -88,26 +132,38 @@ void SocietyScreen::update(Rectangle area)
     }
     scroll.endInput();
 
+    std::string name = app.users.getDisplayName(societyId);
+    bool changed = false;
     if (joinButton.wasClicked())
     {
-        // Feature X5: only the member ID list changes.
-        SampleContent::setSocietyMember(SampleContent::getCurrentUser(), !member);
+        // Feature X5: only the member Id list changes.
         if (member)
         {
-            manager.showToast("You left " + SampleContent::getPersonName(society));
+            app.groups.leaveSociety(societyId, app.me());
+            manager.showToast("You left " + name);
         }
         else
         {
-            manager.showToast("Welcome to " + SampleContent::getPersonName(society) + "!");
+            app.groups.joinSociety(societyId, app.me());
+            manager.showToast("Welcome to " + name + "!");
         }
+        changed = true;
     }
     if (membersButton.wasClicked())
     {
-        manager.push(new PeopleListScreen(manager, "Members", SampleContent::getSocietyMembers()));
+        manager.push(new PeopleListScreen(manager, "Members", memberIds));
     }
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        openLink(posts[i].getClickedLink());
+        if (handleCard(posts[i]))
+        {
+            changed = true;
+        }
+    }
+    if (changed)
+    {
+        refresh();
+        layoutAll(area);
     }
 }
 
@@ -117,36 +173,58 @@ void SocietyScreen::draw(Rectangle area) const
     Color textMain = Widget::toRaylib(theme.getTextMain());
     Color textMuted = Widget::toRaylib(theme.getTextMuted());
     float x = area.x + Theme::SPACE_L;
+    AppServices& app = services();
+    Account* society = app.users.findAccount(societyId);
+    if (society == nullptr)
+    {
+        drawEmptyState(area, Icons::USERS, "Society not found", "This account was deleted.");
+        return;
+    }
 
     scroll.beginDraw();
 
     avatar.draw();
     float y = headerY + 88.0f + 12.0f;
-    Fonts::drawTextCentred(SampleContent::getPersonName(society), { area.x, y, area.width, 26.0f },
+    Fonts::drawTextCentred(society->getDisplayName(), { area.x, y, area.width, 26.0f },
                            Theme::FONT_TITLE + 2, textMain, true);
     y += 30.0f;
-    std::string members = "Society account  -  " + std::to_string(SampleContent::getSocietyMemberCount()) + " members";
+    std::string members = "Society account  -  " + std::to_string(memberIds.size()) + " members";
     Fonts::drawTextCentred(members, { area.x, y, area.width, 18.0f }, Theme::FONT_CAPTION + 1, textMuted);
 
     joinButton.draw();
     membersButton.draw();
 
-    drawSectionTitle("COMMITTEE", x, committeeTitleY);
-    for (int i = 0; i < COMMITTEE_SIZE; i++)
+    drawSectionTitle("MEMBERS", x, membersTitleY);
+    for (std::size_t i = 0; i < memberIds.size() && static_cast<int>(i) < MEMBERS_SHOWN; i++)
     {
-        float rowY = committeeTitleY + 24.0f + i * COMMITTEE_ROW;
-        Avatar person(SampleContent::getPersonName(COMMITTEE_PEOPLE[i]));
-        person.setBounds({ x, rowY + 6.0f, 40.0f, 40.0f });
-        person.draw();
-        Fonts::drawText(SampleContent::getPersonName(COMMITTEE_PEOPLE[i]), x + 52.0f, rowY + 8.0f,
-                        Theme::FONT_BODY, textMain, true);
-        Fonts::drawText(COMMITTEE_ROLES[i], x + 52.0f, rowY + 29.0f, Theme::FONT_CAPTION, textMuted);
+        Account* person = app.users.findAccount(memberIds[i]);
+        if (person == nullptr)
+        {
+            continue;
+        }
+        float rowY = membersTitleY + 24.0f + i * MEMBER_ROW;
+        Avatar personAvatar(person->getDisplayName());
+        personAvatar.setImage(person->getAvatarName());
+        personAvatar.setBounds({ x, rowY + 6.0f, 40.0f, 40.0f });
+        personAvatar.draw();
+        Fonts::drawText(person->getDisplayName(), x + 52.0f, rowY + 8.0f, Theme::FONT_BODY, textMain, true);
+        Fonts::drawText("@" + person->getUsername() + "  -  " + person->getTypeName(), x + 52.0f, rowY + 29.0f,
+                        Theme::FONT_CAPTION, textMuted);
+    }
+    if (memberIds.empty())
+    {
+        Fonts::drawText("No members yet - be the first to join!", x, membersTitleY + 26.0f, Theme::FONT_BODY,
+                        textMuted);
     }
 
     drawSectionTitle("POSTS", x, postsTitleY);
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         posts[i].draw();
+    }
+    if (posts.empty())
+    {
+        Fonts::drawText("No posts yet.", x, postsTitleY + 28.0f, Theme::FONT_BODY, textMuted);
     }
 
     scroll.endDraw();

@@ -1,10 +1,8 @@
 #include "ui/screens/PeopleListScreen.h"
 
-#include <cctype>
-
 #include "core/Theme.h"
 #include "ui/screens/ProfileScreen.h"
-#include "ui/screens/SampleContent.h"
+#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -12,16 +10,6 @@
 
 static const float ROW_HEIGHT = 60.0f;
 static const float SEARCH_HEIGHT = 68.0f;
-
-static std::string lowerCase(const std::string& text)
-{
-    std::string result = text;
-    for (std::size_t i = 0; i < result.size(); i++)
-    {
-        result[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(result[i])));
-    }
-    return result;
-}
 
 PeopleListScreen::PeopleListScreen(ScreenManager& screenManager, const std::string& listTitle,
                                    const std::vector<int>& peopleToShow)
@@ -42,15 +30,15 @@ std::string PeopleListScreen::getTitle() const
     return title;
 }
 
-bool PeopleListScreen::matchesSearch(int person) const
+bool PeopleListScreen::matchesSearch(int accountId) const
 {
-    std::string query = lowerCase(searchBox.getText());
-    if (query.empty())
+    AppServices& app = services();
+    Account* account = app.users.findAccount(accountId);
+    if (account == nullptr || !app.visibility.canSeeAccount(app.me(), accountId))
     {
-        return true;
+        return false;   // deleted, or blocked (R4)
     }
-    return lowerCase(SampleContent::getPersonName(person)).find(query) != std::string::npos ||
-           lowerCase(SampleContent::getPersonUsername(person)).find(query) != std::string::npos;
+    return app.search.matchesPerson(*account, searchBox.getText());
 }
 
 void PeopleListScreen::update(Rectangle area)
@@ -63,13 +51,14 @@ void PeopleListScreen::update(Rectangle area)
     scroll.update();
 
     // Layout: one row per person that matches the search.
+    AppServices& app = services();
     shown.clear();
     float y = scroll.getContentTop();
     for (std::size_t i = 0; i < people.size(); i++)
     {
         int person = people[i];
         rows[i].setVisible(matchesSearch(person));
-        followButtons[i].setVisible(matchesSearch(person) && person != SampleContent::getCurrentUser());
+        followButtons[i].setVisible(matchesSearch(person) && person != app.me());
         if (!rows[i].isVisible())
         {
             continue;
@@ -77,11 +66,15 @@ void PeopleListScreen::update(Rectangle area)
         shown.push_back(static_cast<int>(i));
         rows[i].setBounds({ area.x + 8.0f, y, area.width - 16.0f, ROW_HEIGHT });
 
-        // The button shows the current state: Follow or Following.
-        bool following = SampleContent::isFollowedIndex(person);
-        if (following)
+        // The button shows the current state: Follow, Requested or Following.
+        if (app.users.isFollowing(app.me(), person))
         {
             followButtons[i].setText("Following");
+            followButtons[i].setStyle(Button::SECONDARY);
+        }
+        else if (app.users.hasRequested(app.me(), person))
+        {
+            followButtons[i].setText("Requested");
             followButtons[i].setStyle(Button::SECONDARY);
         }
         else
@@ -109,13 +102,27 @@ void PeopleListScreen::update(Rectangle area)
         if (followButtons[i].wasClicked())
         {
             // Feature R2: one call updates both sides and the counts.
-            SampleContent::setFollowed(person, !SampleContent::isFollowedIndex(person));
+            try
+            {
+                if (app.users.isFollowing(app.me(), person) || app.users.hasRequested(app.me(), person))
+                {
+                    app.users.unfollow(app.me(), person);
+                }
+                else if (!app.users.follow(app.me(), person))
+                {
+                    manager.showToast("Follow request sent.");
+                }
+            }
+            catch (const ValidationException& problem)
+            {
+                manager.showToast(problem.what());
+            }
         }
         else if (rows[i].wasClicked() && !followButtons[i].isHovered())
         {
             // The Follow button sits on top of the row, so a click on the
             // button must not also count as a click on the row.
-            ProfileScreen::openProfile(manager, person);
+            openProfile(person);
         }
     }
 }
@@ -123,6 +130,7 @@ void PeopleListScreen::update(Rectangle area)
 void PeopleListScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
+    AppServices& app = services();
 
     scroll.beginDraw();
     for (std::size_t k = 0; k < shown.size(); k++)
@@ -132,12 +140,18 @@ void PeopleListScreen::draw(Rectangle area) const
         rows[i].draw();
         Rectangle row = rows[i].getBounds();
 
-        Avatar avatar(SampleContent::getPersonName(person));
+        Account* account = app.users.findAccount(person);
+        if (account == nullptr)
+        {
+            continue;
+        }
+        Avatar avatar(account->getDisplayName());
+        avatar.setImage(account->getAvatarName());
         avatar.setBounds({ row.x + 8.0f, row.y + 10.0f, 40.0f, 40.0f });
         avatar.draw();
-        Fonts::drawText(SampleContent::getPersonName(person), row.x + 60.0f, row.y + 12.0f, Theme::FONT_BODY,
+        Fonts::drawText(account->getDisplayName(), row.x + 60.0f, row.y + 12.0f, Theme::FONT_BODY,
                         Widget::toRaylib(theme.getTextMain()), true);
-        Fonts::drawText("@" + SampleContent::getPersonUsername(person), row.x + 60.0f, row.y + 33.0f,
+        Fonts::drawText("@" + account->getUsername() + "  -  " + account->getTypeName(), row.x + 60.0f, row.y + 33.0f,
                         Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
         followButtons[i].draw();
     }

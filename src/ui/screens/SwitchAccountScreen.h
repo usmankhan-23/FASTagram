@@ -11,8 +11,8 @@
 // a tick); choosing another switches with one call. "Add account" opens the
 // Login screen in "add account" mode.
 //
-// Stage 2 keeps the list of open accounts in SampleContent. In Stage 3 the
-// Session object owns that list, and switching is one call on the Session.
+// The Session object owns the list of open accounts, and switching is one
+// call on the Session; the tabs are then rebuilt for the new account.
 class SwitchAccountScreen : public Screen
 {
 public:

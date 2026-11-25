@@ -4,9 +4,8 @@
 
 #include "ui/widgets/Widget.h"
 
-// Avatar shows a person (or society) as a circle with their initials,
-// e.g. "Ayesha Rehman" -> "AR". Pictures are added in a later stage, when
-// the ImageStore exists; the circle with initials stays as the fallback.
+// Avatar shows a person (or society) as a circle: their profile picture if
+// they chose one (A4), otherwise their initials, e.g. "Ayesha Rehman" -> "AR".
 //
 // Its size comes from its bounds (use Theme::AVATAR_SMALL / MEDIUM / LARGE).
 // An avatar can be made clickable (for example to open a profile).
@@ -18,6 +17,7 @@ public:
 
     void setName(const std::string& personName);
     std::string getName() const;
+    void setImage(const std::string& imageName);   // "" = initials
 
     void setClickable(bool isClickable);
 
@@ -32,5 +32,6 @@ private:
     std::string getInitials() const;
 
     std::string name;
+    std::string image;
     bool clickable;
 };

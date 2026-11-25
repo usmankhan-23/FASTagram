@@ -1,0 +1,135 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/PostPainter.h"
+#include "core/Time.h"
+#include "models/Account.h"
+#include "models/Comment.h"
+#include "models/Likeable.h"
+
+// Post is the ABSTRACT BASE CLASS of every kind of post (handbook 6.2).
+//
+// Family (each in its own files):
+//   Post
+//    |- PhotoPost      one square picture (P1)
+//    |- TextPost       a short text on a card (P2)
+//    |- CarouselPost   up to five pictures, paged with operator[] (P3)
+//    |- PollPost       a question with 2-4 options, one vote per user (P4)
+//    |- NoticePost     a pinned campus notice (X2)
+//    |- LostFoundPost  a lost or found item, Open -> Claimed (X4)
+//
+// OOP concepts:
+// - INHERITANCE + CONSTRUCTOR CHAINING: every kind calls Post(...) first.
+// - POLYMORPHISM: paint() is virtual, so a feed holds Post* pointers and
+//   draws every kind in one loop without asking which kind it is (F1).
+// - Likeable base (I1, I3): like list and count kept together.
+// - COMPOSITION (I2): a post OWNS its top-level comments; its destructor
+//   deletes them (and they delete their replies).
+// - OPERATOR OVERLOADING (F1): operator< orders posts by time, so the feed
+//   can sort them with the posts' own comparison.
+// - VIRTUAL DESTRUCTOR: posts are deleted through Post* by the PostManager.
+// - STATIC MEMBER: nextId, the next free post Id (saved in config.txt).
+//
+// Records refer to other records BY ID: authorId and groupId are Ids,
+// never pointers.
+class Post : public Likeable
+{
+public:
+    static const std::uint8_t TAG_PHOTO = 1;
+    static const std::uint8_t TAG_TEXT = 2;
+    static const std::uint8_t TAG_CAROUSEL = 3;
+    static const std::uint8_t TAG_POLL = 4;
+    static const std::uint8_t TAG_NOTICE = 5;
+    static const std::uint8_t TAG_LOST_FOUND = 6;
+
+    static const int MAX_CAPTION_LENGTH = 500;
+    static const int NO_GROUP = -1;
+
+    ~Post() override;
+
+    Post(const Post&) = delete;
+    Post& operator=(const Post&) = delete;
+
+    // --- Kind (pure virtual: every kind answers) ---
+    virtual std::uint8_t getTypeTag() const = 0;
+    virtual std::string getKindName() const = 0;   // "Photo", "Poll", ...
+    virtual void paint(PostPainter& painter) const = 0;
+
+    // --- Optional behaviour with a default ---
+    virtual bool isPinned() const;                      // true for notices
+    virtual std::vector<std::string> getImageNames() const;   // pictures it uses
+    virtual std::string getSearchText() const;          // text that search looks in
+    virtual std::string getShortText() const;           // one line for lists and exports
+
+    // --- Data ---
+    int getId() const;
+    int getAuthorId() const;
+    int getGroupId() const;
+    std::string getCaption() const;
+    Time getCreatedAt() const;
+
+    // Sample data only (SampleDataSeeder): dates a post in the past, so the
+    // sample feed shows real time labels and streaks. Normal posts always
+    // keep the time they were created.
+    void setCreatedAt(const Time& time);
+
+    // P5: only the owner may edit. Validated (length).
+    virtual void setCaption(const std::string& newCaption);
+
+    // P5: the permission is asked from the ACCOUNT polymorphically
+    // (Account::canDeleteAnyPost), not decided by a screen.
+    bool canBeEditedBy(const Account& account) const;
+    bool canBeDeletedBy(const Account& account) const;
+
+    // --- Comments (owned) ---
+    void addComment(Comment* comment);           // takes ownership
+    const std::vector<Comment*>& getComments() const;
+    Comment* findComment(int commentId);         // searches replies too
+    bool deleteComment(int commentId);           // deletes it and its replies
+    int countComments() const;                   // comments + all replies
+    // Comments, replies and likes of one account (a poll also drops the vote).
+    virtual void removeEverythingBy(int accountId);
+
+    // --- Actions only some kinds accept (POLYMORPHISM instead of type checks) ---
+    // P4: a poll records the vote; every other kind refuses (returns false).
+    virtual bool vote(int accountId, int option);
+    // X4: a lost-and-found item may be claimed; every other kind refuses.
+    virtual bool claim(int accountId);
+
+    // F1: earlier posts are "less than" later ones (ties broken by Id).
+    bool operator<(const Post& other) const;
+
+    // --- Serializable ---
+    // The base part; each kind writes its own part after it.
+    void write(std::ostream& out) const override;
+    void read(std::istream& in) override;
+
+    static int getNextId();
+    static void setNextId(int id);
+
+protected:
+    // For a new post. Throws ValidationException. (The derived class takes
+    // the Id with takeNextId() after its own checks.)
+    Post(int authorId, int groupId, const std::string& caption);
+    // For loading.
+    Post();
+
+    // Gives the post the next free Id. Called LAST in each derived constructor.
+    void takeNextId();
+
+    // Shared check for caption-like texts.
+    static void checkTextLength(const std::string& text, int maxLength, const std::string& what);
+
+private:
+    static int nextId;
+
+    int id;
+    int authorId;
+    int groupId;
+    std::string caption;
+    Time createdAt;
+    std::vector<Comment*> comments;
+};

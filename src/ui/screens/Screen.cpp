@@ -2,12 +2,14 @@
 
 #include <vector>
 
+#include "core/TextParser.h"
 #include "core/Theme.h"
 #include "ui/screens/ProfileScreen.h"
-#include "ui/screens/SampleContent.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/TagScreen.h"
+#include "ui/screens/PostDetailScreen.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/PostCard.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/Widget.h"
 
@@ -57,6 +59,11 @@ void Screen::onToastAction(int actionId)
     (void)actionId;
 }
 
+AppServices& Screen::services() const
+{
+    return manager.getServices();
+}
+
 void Screen::openLink(const std::string& link)
 {
     if (link.size() < 2)
@@ -69,21 +76,89 @@ void Screen::openLink(const std::string& link)
     }
     else if (link[0] == '@')
     {
-        int person = SampleContent::findPersonByUsername(link.substr(1));
-        if (person == -1)
+        Account* account = services().users.findByUsername(link.substr(1));
+        if (account == nullptr || !services().visibility.canSeeAccount(services().me(), account->getId()))
         {
             manager.showToast("No account called " + link);
         }
         else
         {
-            ProfileScreen::openProfile(manager, person);
+            openProfile(account->getId());
         }
     }
 }
 
-void Screen::openAuthor(const std::string& authorName)
+void Screen::openProfile(int accountId)
 {
-    ProfileScreen::openProfile(manager, SampleContent::findPersonByName(authorName));
+    ProfileScreen::openProfile(manager, accountId);
+}
+
+void Screen::openPost(int postId)
+{
+    if (services().posts.findPost(postId) == nullptr)
+    {
+        manager.showToast("This post is no longer available.");
+        return;
+    }
+    manager.push(new PostDetailScreen(manager, postId));
+}
+
+void Screen::fillCard(PostCard& card, const Post& post) const
+{
+    AppServices& app = services();
+    std::string name = "Deleted account";
+    std::string type = "";
+    std::string avatar = "";
+    Account* author = app.users.findAccount(post.getAuthorId());
+    if (author != nullptr)
+    {
+        name = author->getDisplayName();
+        type = author->getTypeName();
+        avatar = author->getAvatarName();
+    }
+
+    // Count only the comments (and replies) this viewer may see (R4 restrict/block).
+    int comments = 0;
+    std::vector<Comment*> visible = app.posts.getVisibleComments(post, app.me());
+    for (std::size_t i = 0; i < visible.size(); i++)
+    {
+        comments += 1 + visible[i]->countAllReplies();
+    }
+    card.showPost(post, name, type, avatar, comments, app.me());
+}
+
+bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool openOnRequest)
+{
+    AppServices& app = services();
+    bool changed = false;
+
+    if (card.wasLikeChanged())
+    {
+        app.posts.toggleLike(card.getPostId(), app.me());   // I1: the post keeps the list and count
+        changed = true;
+    }
+    if (card.getVoteRequested() != -1)
+    {
+        if (!app.posts.vote(card.getPostId(), app.me(), card.getVoteRequested()))
+        {
+            manager.showToast("You have already voted in this poll.");
+        }
+        changed = true;
+    }
+    if (!card.getClickedLink().empty() &&
+        TextParser::toLowercase(card.getClickedLink()) != TextParser::toLowercase(ignoredLink))
+    {
+        openLink(card.getClickedLink());
+    }
+    if (card.wasAuthorClicked())
+    {
+        openProfile(card.getAuthorId());
+    }
+    if (card.wasOpenRequested() && openOnRequest)
+    {
+        openPost(card.getPostId());
+    }
+    return changed;
 }
 
 void Screen::drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,

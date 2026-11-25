@@ -4,7 +4,9 @@
 #include <vector>
 
 #include "raylib.h"
+#include "services/AppServices.h"
 #include "ui/screens/Screen.h"
+#include "ui/screens/ScreenAction.h"
 #include "ui/widgets/BottomBar.h"
 #include "ui/widgets/Modal.h"
 #include "ui/widgets/Toast.h"
@@ -22,14 +24,20 @@
 // OWNERSHIP (dynamic memory, stated here as the handbook asks):
 //   - authStack    : the Login screen (created once, kept until the end) and
 //                    the screens pushed on top of it before logging in.
-//   - tabs[]       : the five tab screens. Created with "new" once in the
-//                    constructor and kept ALIVE until the program ends, so
+//   - tabs[]       : the five tab screens. Created with "new" when an account
+//                    signs in and kept ALIVE while it stays signed in, so
 //                    each tab remembers its state while you look at another.
+//                    They are made fresh for each account (log in, switch).
 //   - detailStack  : every other screen ("detail screens", e.g. Settings).
 //                    push() takes ownership of a screen created with "new";
 //                    going back deletes the top one.
 //   - pendingPush  : screens waiting to be opened at the end of this frame.
-//   The destructor deletes every screen that is still owned.
+//   - actions[]    : the shortcut action objects (T3), created in the constructor.
+//   The destructor deletes every screen and action that is still owned.
+//
+// SERVICES: the manager holds a reference to the AppServices bundle (the
+// Session and the managers, owned by the Application) and hands it to every
+// screen it creates, through getServices().
 //
 // Copying a ScreenManager is forbidden ("= delete"): two copies would hold
 // the same pointers and both would try to delete the same screens. This is
@@ -46,7 +54,11 @@ public:
     // Tab positions in the bottom bar.
     enum Tab { HOME_TAB = 0, EXPLORE_TAB = 1, NEW_POST_TAB = 2, NOTIFICATIONS_TAB = 3, PROFILE_TAB = 4 };
 
-    ScreenManager();
+    // T3: the shortcut actions (one object per action, used by keys and menus).
+    enum ActionId { BACK_ACTION = 0, NEW_POST_ACTION = 1, FULL_SCREEN_ACTION = 2, LAYOUT_OVERLAY_ACTION = 3 };
+    static const int ACTION_COUNT = 4;
+
+    explicit ScreenManager(AppServices& appServices);
     ~ScreenManager();
 
     ScreenManager(const ScreenManager&) = delete;
@@ -61,11 +73,25 @@ public:
     void goBack();                  // closes the top detail screen (back arrow / Esc)
     void switchTab(int tab);        // shows a tab and closes all detail screens
     int getCurrentTab() const;
+    bool canGoBack() const;
 
     // Login screen -> main window (Home tab), and back again on log out.
+    // enterMainWindow() is also used after switching account (A7): the
+    // tabs are made fresh for the account that is now signed in.
     void enterMainWindow();
     void logOut();
     bool isInMainWindow() const;
+
+    // The Session and managers, for the screens.
+    AppServices& getServices();
+
+    // T3: runs one of the shared action objects (keys and menus both call this).
+    void runAction(int actionId);
+    const ScreenAction& getAction(int actionId) const;
+
+    // Closes every screen (used before the last save on exit, so a pending
+    // "Undo" delete becomes final first).
+    void closeAllScreens();
 
     // --- Shared toast and dialog (T4) ---
     // Simple message without an action.
@@ -84,8 +110,9 @@ public:
 
 private:
     Screen* getActiveScreen() const;
-    bool canGoBack() const;
     bool isBottomBarVisible() const;
+    void createTabs();
+    void deleteTabs();
 
     // The three areas of the window for the current screen.
     Rectangle getTopBarArea(Rectangle column) const;
@@ -100,6 +127,9 @@ private:
 
     // Closes every screen on a stack except the first "keep" ones.
     void closeScreens(std::vector<Screen*>& stack, std::size_t keep);
+
+    AppServices& services;
+    ScreenAction* actions[ACTION_COUNT];
 
     std::vector<Screen*> authStack;
     Screen* tabs[BottomBar::TAB_COUNT];

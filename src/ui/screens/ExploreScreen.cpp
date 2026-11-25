@@ -1,10 +1,6 @@
 #include "ui/screens/ExploreScreen.h"
 
-#include <cctype>
-
 #include "core/Theme.h"
-#include "ui/screens/PostDetailScreen.h"
-#include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/widgets/Avatar.h"
@@ -15,22 +11,7 @@
 static const float SEARCH_AREA_HEIGHT = 68.0f;
 static const float ROW_HEIGHT = 60.0f;
 static const float TILE_GAP = 2.0f;
-
-// True if "text" contains "part", ignoring capital letters.
-static bool containsIgnoringCase(const std::string& text, const std::string& part)
-{
-    std::string lowerText = text;
-    std::string lowerPart = part;
-    for (std::size_t i = 0; i < lowerText.size(); i++)
-    {
-        lowerText[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lowerText[i])));
-    }
-    for (std::size_t i = 0; i < lowerPart.size(); i++)
-    {
-        lowerPart[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(lowerPart[i])));
-    }
-    return lowerText.find(lowerPart) != std::string::npos;
-}
+static const int POPULAR_TAG_COUNT = 8;
 
 ExploreScreen::ExploreScreen(ScreenManager& screenManager)
     : Screen(screenManager),
@@ -40,23 +21,7 @@ ExploreScreen::ExploreScreen(ScreenManager& screenManager)
       peopleTitleY(0.0f), tagsResultTitleY(0.0f), postsTitleY(0.0f)
 {
     searchBox.setMaxLength(40);
-
-    for (int i = 0; i < SampleContent::TAG_COUNT; i++)
-    {
-        tagChips[i] = Button(SampleContent::getTag(i), Button::CHIP);
-    }
-    for (int i = 0; i < SampleContent::POST_COUNT; i++)
-    {
-        PostCard card;
-        SampleContent::loadPost(i, card);
-        posts.push_back(card);
-        tiles.push_back(Button("", Button::TEXT));
-        postRows.push_back(Button("", Button::TEXT));
-    }
-    for (int i = 0; i < SampleContent::PERSON_COUNT; i++)
-    {
-        personRows.push_back(Button("", Button::TEXT));
-    }
+    loadBrowse();
 }
 
 std::string ExploreScreen::getTitle() const
@@ -64,55 +29,89 @@ std::string ExploreScreen::getTitle() const
     return "Explore";
 }
 
-// Names may have changed (Edit profile, feature A4): refresh the authors.
+// Posts, names and follows may have changed while another tab was open.
 void ExploreScreen::onShow()
 {
-    for (std::size_t i = 0; i < posts.size(); i++)
-    {
-        PostCard fresh;
-        SampleContent::loadPost(static_cast<int>(i), fresh);
-        posts[i].setAuthor(fresh.getAuthorName(), fresh.getAccountType());
-    }
+    loadBrowse();
     findMatches();
 }
 
-// Feature Q1/Q2: works out which people, tags and posts match the search.
+void ExploreScreen::loadBrowse()
+{
+    AppServices& app = services();
+
+    // Popular tags: the tags with the most posts (simple selection: pick the
+    // biggest remaining one, eight times).
+    std::vector<std::string> allTags = app.search.findTags("");
+    popularTags.clear();
+    while (static_cast<int>(popularTags.size()) < POPULAR_TAG_COUNT && !allTags.empty())
+    {
+        std::size_t best = 0;
+        for (std::size_t i = 1; i < allTags.size(); i++)
+        {
+            if (app.posts.countPostsWithTag(allTags[i]) > app.posts.countPostsWithTag(allTags[best]))
+            {
+                best = i;
+            }
+        }
+        popularTags.push_back(allTags[best]);
+        allTags.erase(allTags.begin() + best);
+    }
+    tagChips.clear();
+    for (std::size_t i = 0; i < popularTags.size(); i++)
+    {
+        tagChips.push_back(Button("#" + popularTags[i], Button::CHIP));
+    }
+
+    // F2: public posts (the PostManager applies the visibility rule).
+    std::vector<Post*> posts = app.posts.getExplorePosts(app.me());
+    gridCards.clear();
+    tiles.clear();
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        PostCard card;
+        fillCard(card, *posts[i]);
+        gridCards.push_back(card);
+        tiles.push_back(Button("", Button::TEXT));
+    }
+}
+
+// Features Q1/Q2: the SearchEngine finds the matching people, tags and posts.
 void ExploreScreen::findMatches()
 {
+    AppServices& app = services();
     std::string query = searchBox.getText();
     matchingPeople.clear();
     matchingTags.clear();
     matchingPosts.clear();
-
-    // A leading '#' is ignored, so "#pro" and "pro" find the same tags.
-    std::string tagQuery = query;
-    if (!tagQuery.empty() && tagQuery[0] == '#')
+    personRows.clear();
+    resultTagChips.clear();
+    postRows.clear();
+    if (query.empty())
     {
-        tagQuery = tagQuery.substr(1);
+        return;
     }
 
-    for (int i = 0; i < SampleContent::PERSON_COUNT; i++)
+    std::vector<Account*> people = app.search.findPeople(query, app.me());
+    for (std::size_t i = 0; i < people.size(); i++)
     {
-        if (containsIgnoringCase(SampleContent::getPersonName(i), query) ||
-            containsIgnoringCase(SampleContent::getPersonUsername(i), query))
-        {
-            matchingPeople.push_back(i);
-        }
+        matchingPeople.push_back(people[i]->getId());
+        personRows.push_back(Button("", Button::TEXT));
     }
-    for (int i = 0; i < SampleContent::TAG_COUNT; i++)
+
+    matchingTags = app.search.findTags(query);
+    for (std::size_t i = 0; i < matchingTags.size(); i++)
     {
-        if (!tagQuery.empty() && containsIgnoringCase(SampleContent::getTag(i), tagQuery))
-        {
-            matchingTags.push_back(i);
-        }
+        resultTagChips.push_back(Button("#" + matchingTags[i], Button::CHIP));
     }
-    for (int i = 0; i < SampleContent::POST_COUNT; i++)
+
+    std::vector<Post*> posts = app.search.findPosts(query, app.me());
+    for (std::size_t i = 0; i < posts.size(); i++)
     {
-        std::string searchable = posts[i].getCaption() + " " + posts[i].getTitle();
-        if (containsIgnoringCase(searchable, query))
-        {
-            matchingPosts.push_back(i);
-        }
+        PostCard card;
+        fillCard(card, *posts[i]);
+        matchingPosts.push_back(card);
+        postRows.push_back(Button("", Button::TEXT));
     }
 }
 
@@ -125,7 +124,7 @@ void ExploreScreen::layoutBrowse(Rectangle area, float y)
     tagsTitleY = y;
     y += 22.0f;
     float chipX = x;
-    for (int i = 0; i < SampleContent::TAG_COUNT; i++)
+    for (std::size_t i = 0; i < tagChips.size(); i++)
     {
         float chipWidth = Fonts::measureWidth(tagChips[i].getText(), Theme::FONT_CAPTION + 1) + 28.0f;
         if (chipX + chipWidth > right)
@@ -161,25 +160,25 @@ void ExploreScreen::layoutResults(Rectangle area, float y)
     float width = area.width - Theme::SPACE_L * 2.0f;
 
     peopleTitleY = y;
-    if (!matchingPeople.empty())
+    if (!personRows.empty())
     {
         y += 22.0f;
-        for (std::size_t i = 0; i < matchingPeople.size(); i++)
+        for (std::size_t i = 0; i < personRows.size(); i++)
         {
-            personRows[matchingPeople[i]].setBounds({ x - 8.0f, y, width + 16.0f, ROW_HEIGHT });
+            personRows[i].setBounds({ x - 8.0f, y, width + 16.0f, ROW_HEIGHT });
             y += ROW_HEIGHT;
         }
         y += Theme::SPACE_M;
     }
 
     tagsResultTitleY = y;
-    if (!matchingTags.empty())
+    if (!resultTagChips.empty())
     {
         y += 22.0f;
         float chipX = x;
-        for (std::size_t i = 0; i < matchingTags.size(); i++)
+        for (std::size_t i = 0; i < resultTagChips.size(); i++)
         {
-            Button& chip = tagChips[matchingTags[i]];
+            Button& chip = resultTagChips[i];
             float chipWidth = Fonts::measureWidth(chip.getText(), Theme::FONT_CAPTION + 1) + 28.0f;
             if (chipX + chipWidth > x + width)
             {
@@ -193,12 +192,12 @@ void ExploreScreen::layoutResults(Rectangle area, float y)
     }
 
     postsTitleY = y;
-    if (!matchingPosts.empty())
+    if (!postRows.empty())
     {
         y += 22.0f;
-        for (std::size_t i = 0; i < matchingPosts.size(); i++)
+        for (std::size_t i = 0; i < postRows.size(); i++)
         {
-            postRows[matchingPosts[i]].setBounds({ x - 8.0f, y, width + 16.0f, ROW_HEIGHT });
+            postRows[i].setBounds({ x - 8.0f, y, width + 16.0f, ROW_HEIGHT });
             y += ROW_HEIGHT;
         }
     }
@@ -240,22 +239,22 @@ void ExploreScreen::update(Rectangle area)
     scroll.beginInput();
     if (searching)
     {
-        for (std::size_t i = 0; i < matchingPeople.size(); i++)
+        for (std::size_t i = 0; i < personRows.size(); i++)
         {
-            personRows[matchingPeople[i]].update();
+            personRows[i].update();
         }
-        for (std::size_t i = 0; i < matchingTags.size(); i++)
+        for (std::size_t i = 0; i < resultTagChips.size(); i++)
         {
-            tagChips[matchingTags[i]].update();
+            resultTagChips[i].update();
         }
-        for (std::size_t i = 0; i < matchingPosts.size(); i++)
+        for (std::size_t i = 0; i < postRows.size(); i++)
         {
-            postRows[matchingPosts[i]].update();
+            postRows[i].update();
         }
     }
     else
     {
-        for (int i = 0; i < SampleContent::TAG_COUNT; i++)
+        for (std::size_t i = 0; i < tagChips.size(); i++)
         {
             tagChips[i].update();
         }
@@ -268,25 +267,45 @@ void ExploreScreen::update(Rectangle area)
 
     // Clicks: people open their profile, tags open the tag page, tiles and
     // post rows open the post.
-    for (std::size_t i = 0; i < matchingPeople.size(); i++)
+    if (searching)
     {
-        if (personRows[matchingPeople[i]].wasClicked())
+        for (std::size_t i = 0; i < personRows.size(); i++)
         {
-            ProfileScreen::openProfile(manager, matchingPeople[i]);
+            if (personRows[i].wasClicked())
+            {
+                openProfile(matchingPeople[i]);
+            }
+        }
+        for (std::size_t i = 0; i < resultTagChips.size(); i++)
+        {
+            if (resultTagChips[i].wasClicked())
+            {
+                manager.push(new TagScreen(manager, "#" + matchingTags[i]));
+            }
+        }
+        for (std::size_t i = 0; i < postRows.size(); i++)
+        {
+            if (postRows[i].wasClicked())
+            {
+                openPost(matchingPosts[i].getPostId());
+            }
         }
     }
-    for (int i = 0; i < SampleContent::TAG_COUNT; i++)
+    else
     {
-        if (tagChips[i].wasClicked())
+        for (std::size_t i = 0; i < tagChips.size(); i++)
         {
-            manager.push(new TagScreen(manager, SampleContent::getTag(i)));
+            if (tagChips[i].wasClicked())
+            {
+                manager.push(new TagScreen(manager, "#" + popularTags[i]));
+            }
         }
-    }
-    for (std::size_t i = 0; i < tiles.size(); i++)
-    {
-        if ((!searching && tiles[i].wasClicked()) || (searching && postRows[i].wasClicked()))
+        for (std::size_t i = 0; i < tiles.size(); i++)
         {
-            manager.push(new PostDetailScreen(manager, static_cast<int>(i)));
+            if (tiles[i].wasClicked())
+            {
+                openPost(gridCards[i].getPostId());
+            }
         }
     }
 }
@@ -297,68 +316,76 @@ void ExploreScreen::draw(Rectangle area) const
     Color textMain = Widget::toRaylib(theme.getTextMain());
     Color textMuted = Widget::toRaylib(theme.getTextMuted());
     float x = area.x + Theme::SPACE_L;
+    AppServices& app = services();
 
     scroll.beginDraw();
     if (lastQuery.empty())
     {
         drawSectionTitle("POPULAR TAGS", x, tagsTitleY);
-        for (int i = 0; i < SampleContent::TAG_COUNT; i++)
+        for (std::size_t i = 0; i < tagChips.size(); i++)
         {
             tagChips[i].draw();
         }
         drawSectionTitle("PUBLIC POSTS", x, gridTitleY);
         for (std::size_t i = 0; i < tiles.size(); i++)
         {
-            PostCard::drawTile(tiles[i].getBounds(), posts[i], tiles[i].isHovered());
+            Rectangle tile = tiles[i].getBounds();
+            if (tile.y + tile.height >= area.y && tile.y <= area.y + area.height)
+            {
+                PostCard::drawTile(tile, gridCards[i], tiles[i].isHovered());
+            }
         }
     }
     else
     {
-        if (!matchingPeople.empty())
+        if (!personRows.empty())
         {
             drawSectionTitle("PEOPLE", x, peopleTitleY);
-            for (std::size_t i = 0; i < matchingPeople.size(); i++)
+            for (std::size_t i = 0; i < personRows.size(); i++)
             {
-                int person = matchingPeople[i];
-                const Button& row = personRows[person];
+                Account* person = app.users.findAccount(matchingPeople[i]);
+                if (person == nullptr)
+                {
+                    continue;
+                }
+                const Button& row = personRows[i];
                 row.draw();   // hover background
                 Rectangle rowArea = row.getBounds();
 
-                Avatar avatar(SampleContent::getPersonName(person));
+                Avatar avatar(person->getDisplayName());
+                avatar.setImage(person->getAvatarName());
                 avatar.setBounds({ rowArea.x + 8.0f, rowArea.y + 10.0f, 40.0f, 40.0f });
                 avatar.draw();
-                Fonts::drawText(SampleContent::getPersonName(person), rowArea.x + 60.0f, rowArea.y + 12.0f,
+                Fonts::drawText(person->getDisplayName(), rowArea.x + 60.0f, rowArea.y + 12.0f,
                                 Theme::FONT_BODY, textMain, true);
-                Fonts::drawText("@" + SampleContent::getPersonUsername(person) + "  -  " +
-                                SampleContent::getPersonType(person),
+                Fonts::drawText("@" + person->getUsername() + "  -  " + person->getDetailLine(),
                                 rowArea.x + 60.0f, rowArea.y + 33.0f, Theme::FONT_CAPTION, textMuted);
             }
         }
-        if (!matchingTags.empty())
+        if (!resultTagChips.empty())
         {
             drawSectionTitle("TAGS", x, tagsResultTitleY);
-            for (std::size_t i = 0; i < matchingTags.size(); i++)
+            for (std::size_t i = 0; i < resultTagChips.size(); i++)
             {
-                tagChips[matchingTags[i]].draw();
+                resultTagChips[i].draw();
             }
         }
-        if (!matchingPosts.empty())
+        if (!postRows.empty())
         {
             drawSectionTitle("POSTS", x, postsTitleY);
-            for (std::size_t i = 0; i < matchingPosts.size(); i++)
+            for (std::size_t i = 0; i < postRows.size(); i++)
             {
-                int index = matchingPosts[i];
-                const Button& row = postRows[index];
+                const Button& row = postRows[i];
                 row.draw();
                 Rectangle rowArea = row.getBounds();
-                std::string text = posts[index].getCaption();
-                if (posts[index].getKind() == PostCard::NOTICE || posts[index].getKind() == PostCard::LOST_FOUND)
+                Post* post = app.posts.findPost(matchingPosts[i].getPostId());
+                if (post == nullptr)
                 {
-                    text = posts[index].getTitle();
+                    continue;
                 }
-                Fonts::drawText(posts[index].getAuthorName(), rowArea.x + 8.0f, rowArea.y + 10.0f,
+                Fonts::drawText(app.users.getDisplayName(post->getAuthorId()), rowArea.x + 8.0f, rowArea.y + 10.0f,
                                 Theme::FONT_BODY, textMain, true);
-                Fonts::drawText(Fonts::fitText(text, rowArea.width - 16.0f, Theme::FONT_CAPTION + 1),
+                Fonts::drawText(Fonts::fitText(post->getShortText(), rowArea.width - 16.0f, Theme::FONT_CAPTION + 1),
                                 rowArea.x + 8.0f, rowArea.y + 32.0f, Theme::FONT_CAPTION + 1, textMuted);
             }
         }
@@ -374,9 +401,14 @@ void ExploreScreen::draw(Rectangle area) const
         Icons::draw(Icons::SEARCH, { box.x + box.width - 22.0f, box.y + box.height / 2.0f }, 18.0f, textMuted);
     }
 
-    if (!lastQuery.empty() && matchingPeople.empty() && matchingTags.empty() && matchingPosts.empty())
+    if (!lastQuery.empty() && personRows.empty() && resultTagChips.empty() && postRows.empty())
     {
         drawEmptyState({ area.x, area.y + SEARCH_AREA_HEIGHT, area.width, area.height - SEARCH_AREA_HEIGHT },
                        Icons::SEARCH, "No results", "Nothing matches \"" + lastQuery + "\".");
+    }
+    if (lastQuery.empty() && tiles.empty())
+    {
+        drawEmptyState({ area.x, area.y + SEARCH_AREA_HEIGHT + 80.0f, area.width, area.height - SEARCH_AREA_HEIGHT - 80.0f },
+                       Icons::SEARCH, "No public posts yet", "Public posts from everyone appear here.");
     }
 }

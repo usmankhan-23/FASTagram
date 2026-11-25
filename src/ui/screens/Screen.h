@@ -3,6 +3,8 @@
 #include <string>
 
 #include "raylib.h"
+#include "models/Post.h"
+#include "services/AppServices.h"
 #include "ui/widgets/Icons.h"
 
 // These two classes are only used through references here, so a
@@ -10,6 +12,7 @@
 // enough. This also stops Screen.h and ScreenManager.h including each other.
 class ScreenManager;
 class TopBar;
+class PostCard;
 
 // Screen is the base class of every page in FASTagram (Home, Explore,
 // Profile, Settings, ...).
@@ -56,10 +59,26 @@ protected:
     // switch tabs, or show the shared toast and dialog.
     ScreenManager& manager;
 
+    // The Session and the managers (owned by the Application), reached
+    // through the ScreenManager.
+    AppServices& services() const;
+
     // Shared navigation helpers (feature P6): a "#tag" opens the tag page,
-    // an "@name" opens that person's profile; an author name opens the profile.
+    // an "@name" opens that person's profile.
     void openLink(const std::string& link);
-    void openAuthor(const std::string& authorName);
+    void openProfile(int accountId);
+    void openPost(int postId);
+
+    // Fills a card from a post: looks up the author by Id and counts the
+    // comments this viewer may see.
+    void fillCard(PostCard& card, const Post& post) const;
+
+    // Passes what happened on a card this frame to the right place: a like
+    // or vote to the PostManager, a link or author click to a new screen.
+    // Returns true if the post changed (the screen should refresh its cards).
+    // "ignoredLink" is a link that should do nothing (e.g. the tag page's own
+    // tag); "openOnRequest" is false on the post's own detail screen.
+    bool handleCard(PostCard& card, const std::string& ignoredLink = "", bool openOnRequest = true);
 
     // Small drawing helpers shared by all screens.
     static void drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,

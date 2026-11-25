@@ -13,9 +13,8 @@
 //     main window, with a back arrow. Logging in there adds the account to
 //     the list of open accounts instead of replacing the current one.
 //
-// TEMPORARY (Stage 2): there are no stored accounts yet, so any non-empty
-// username and password are accepted. In Stage 3 the UserManager checks
-// the password hash and the Session remembers who is signed in.
+// The UserManager checks the username and the password hash (A2); the one
+// Session object then remembers who is signed in for the whole run.
 class LoginScreen : public Screen
 {
 public:

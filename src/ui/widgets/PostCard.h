@@ -3,71 +3,63 @@
 #include <string>
 #include <vector>
 
+#include "core/PostPainter.h"
+#include "models/Post.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/Widget.h"
 
-// PostCard is the VIEW CLASS that draws one post in a feed, grid or detail
-// screen (handbook section 4, "Where drawing code lives": a matching view
-// class built from the post, so model classes never contain drawing code).
+// PostCard is the VIEW that draws one post in a feed, grid or detail screen.
 //
-// It shows every Core kind of post: photo (P1), text (P2), carousel (P3),
-// poll (P4), notice (X2) and lost-and-found (X4), with:
-//   - the author, account badge (A3) and time label (P7),
-//   - a heart to like/unlike; double-clicking a picture also likes it (I1),
-//   - #tags and @names drawn as links that can be clicked (P6),
-//   - carousel arrows and position dots (P3), poll voting, one vote (P4).
+// HOW A POST DRAWS ITSELF (handbook section 4, "Where drawing code lives"):
+// PostCard implements the PostPainter interface. showPost() fills in the
+// common parts (author, time, caption, likes) and then calls the post's own
+// virtual paint(*this). Each kind of post answers by calling one of the
+// painter functions below (showPicture, showPollOption, ...). So:
+//   - the post decides what its body looks like (POLYMORPHISM),
+//   - the model never includes raylib or any ui header,
+//   - feeds hold Post* and draw every kind in one loop, without type checks.
 //
-// Stage 2: the screens fill the card with sample content. In Stage 3 the
-// card is built from the real Post objects, and liking or voting is passed
-// on to the PostManager, which keeps the counts correct.
+// MULTIPLE INHERITANCE: PostCard IS a Widget (it is drawn and clicked) and
+// IS a PostPainter (posts paint through it). PostPainter is a pure
+// interface, so this is the simple, safe kind of multiple inheritance.
+//
+// Interaction: the card reports what happened (like, vote, link, open);
+// the SCREEN passes it on to the PostManager, which changes the post.
 //
 // Usage each frame:
-//   float height = card.layoutCard(x, y, width);   // positions everything
-//   card.update();                                  // mouse input
+//   card.showPost(post, ...);                       // when the data changed
+//   float height = card.layoutCard(x, y, width);    // positions everything
+//   card.update();                                   // mouse input
 //   card.draw();
-class PostCard : public Widget
+class PostCard : public Widget, public PostPainter
 {
 public:
-    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND };
-
-    // Picture filters for the preview in the New post screen (feature C4).
-    enum Filter { FILTER_NONE, FILTER_GRAYSCALE, FILTER_BRIGHTNESS, FILTER_CONTRAST, FILTER_BLUR };
-
-    static const int MAX_PICTURES = 5;
     static const int MAX_POLL_OPTIONS = 4;
 
     PostCard();
 
-    // --- Content ---
-    void setKind(Kind newKind);
-    Kind getKind() const;
-    void setAuthor(const std::string& name, const std::string& accountType);
-    std::string getAuthorName() const;
-    std::string getAccountType() const;
-    void setTimeLabel(const std::string& label);   // e.g. "2 min ago" (feature P7)
-    void setAgeMinutes(int minutes);                // used to sort by "newest"
-    int getAgeMinutes() const;
-    void setCaption(const std::string& text);
-    std::string getCaption() const;
-    void setTitle(const std::string& text);         // notice title / lost-and-found item
-    std::string getTitle() const;
-    void setPlace(const std::string& text);         // lost-and-found place
-    void setStatus(const std::string& text);        // "Open" or "Claimed"
-    void setLostOrFound(const std::string& text);   // "Lost" or "Found"
-    void setLikes(int count, bool likedByMe);
-    int getLikeCount() const;
-    bool isLiked() const;
-    void setCommentCount(int count);
-    int getCommentCount() const;
-    void setPictures(int count, int firstPictureSeed);
-    int getPictureCount() const;
-    int getPictureSeed() const;
-    void addPollOption(const std::string& text, int votes);
+    // Fills the card from a post. authorName/accountType/avatarImage come
+    // from the post's author account (the screen looks them up by Id).
+    void showPost(const Post& post, const std::string& authorName, const std::string& accountType,
+                  const std::string& avatarImage, int commentCount, int viewerId);
+
+    int getPostId() const;
+    int getAuthorId() const;
+    bool isOpenItem() const;   // a lost-and-found item that is not claimed yet (X4)
     void setShowCommentLink(bool show);
 
+    // --- PostPainter: called by the post's paint() ---
+    int getViewerId() const override;
+    void showPicture(const std::string& imageName) override;
+    void showPictures(const std::vector<std::string>& imageNames) override;
+    void showLargeText() override;
+    void showPollOption(const std::string& text, int votes, bool isMyVote) override;
+    void showNotice(const std::string& title) override;
+    void showLostFound(const std::string& itemName, const std::string& place,
+                       bool lost, bool claimed) override;
+
     // --- Layout and input ---
-    // Positions the card and everything inside it; returns its height.
     float layoutCard(float x, float y, float width);
     void update() override;
     void draw() const override;
@@ -76,22 +68,20 @@ public:
     bool wasOpenRequested() const;      // comment icon or "View all comments"
     bool wasAuthorClicked() const;
     bool wasBodyClicked() const;        // e.g. the pinned notice opens the campus board
-    bool wasLikeChanged() const;
+    bool wasLikeChanged() const;        // the screen calls PostManager::toggleLike
+    int getVoteRequested() const;       // poll option clicked, or -1
     std::string getClickedLink() const; // "#tag" or "@name", or "" if none
 
-    // Draws a picture placeholder (pictures arrive with the ImageStore in
-    // Stage 3). The same seed always gives the same picture. Public and
-    // static so other screens (Explore grid, New post preview) can reuse it.
-    static void drawPicture(Rectangle area, int seed, Filter filter, float strength);
-
     // Draws a small square preview of a post, used by grids (Explore and
-    // Profile). Each kind of post gets a simple preview.
+    // Profile). The card must have been filled with showPost() first.
     static void drawTile(Rectangle tile, const PostCard& post, bool hovered);
 
 protected:
     int getHoverCursor() const override;   // the card itself is not a button
 
 private:
+    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND };
+
     void toggleLike();
     float layoutCaption(float x, float y, float width, int fontSize);
     void drawCaption() const;
@@ -99,21 +89,22 @@ private:
     void drawBody() const;
 
     // Content
+    int postId;
+    int authorId;
+    int viewerId;
     Kind kind;
     std::string authorName;
     std::string accountType;
     std::string timeLabel;
-    int ageMinutes;
     std::string caption;
     std::string title;
     std::string place;
-    std::string status;
-    std::string lostOrFound;
+    bool lostItem;
+    bool claimed;
     int likeCount;
     bool liked;
     int commentCount;
-    int pictureCount;
-    int pictureSeed;
+    std::vector<std::string> pictures;
     int currentPicture;
     std::vector<std::string> pollOptions;
     std::vector<int> pollVotes;
@@ -144,6 +135,7 @@ private:
     bool authorClicked;
     bool bodyClicked;
     bool likeChanged;
+    int voteRequested;
     std::string clickedLink;
 
     // Double-click detection and the little "pop" when liking

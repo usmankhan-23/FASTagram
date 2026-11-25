@@ -410,3 +410,13 @@ FodyWeavers.xsd
 *.swp
 *.swo
 *.swn
+
+# FASTagram runtime data (created by the program at run time; never committed).
+# The .gitkeep files keep the empty folders in the repository.
+data/*
+!data/.gitkeep
+resources/images/posts/*
+!resources/images/posts/.gitkeep
+
+# Build output of the sample-art generator in tools/
+tools/build/

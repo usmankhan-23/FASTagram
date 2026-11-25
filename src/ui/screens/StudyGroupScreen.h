@@ -8,55 +8,60 @@
 #include "ui/widgets/ScrollView.h"
 #include "ui/widgets/TextBox.h"
 
-// StudyGroupScreen - a private study group with its own feed (feature X6),
-// opened from the Profile tab ("Groups") or from the campus board.
-//   - Owner, moderator and member roles. Permissions travel with the role:
-//     owners and moderators may remove any post, members only their own,
-//     and only members can see the feed and post in it.
-//   - "My groups" chips switch between the groups.
-//
-// Stage 2 keeps the sample groups in this screen. In Stage 3 they are Group
-// objects (stored in groups.dat) that hold member IDs and roles.
+// StudyGroupScreen - private study groups with their own feed (feature X6),
+// opened from the Profile tab or the campus board.
+//   - "My groups" chips switch between the groups you belong to; "New group"
+//     creates one with you as the owner.
+//   - Owner, moderator and member roles. PERMISSIONS TRAVEL WITH THE ROLE:
+//     the screen asks the GroupRole (canPost, canRemoveMembers,
+//     canChangeRoles, canDeleteAnyPost) and never checks who the user is.
+//     Owners and moderators add and remove members; the owner changes roles.
+//   - The group feed: text posts that only members can see (the
+//     VisibilityRule checks membership) and write.
+// Groups are stored in groups.dat; group posts in posts.dat with their group Id.
 class StudyGroupScreen : public Screen
 {
 public:
-    StudyGroupScreen(ScreenManager& screenManager, int firstGroup);
+    // groupId = -1 opens your first group.
+    StudyGroupScreen(ScreenManager& screenManager, int groupId);
 
     std::string getTitle() const override;
+    void onShow() override;
     void update(Rectangle area) override;
     void draw(Rectangle area) const override;
 
 private:
-    static const int GROUP_COUNT = 2;
+    void refresh();
+    void layoutAll(Rectangle area);
 
-    void addMember(int group, int person, const std::string& role);
-    void addPost(int group, int author, const std::string& text, const std::string& time);
-    std::string getMyRole() const;
-    bool canRemove(int post) const;
-    int countMembers() const;
-
-    int group;
+    int groupId;                     // -1 = you have no groups yet
     ScrollView scroll;
-    Button groupChips[GROUP_COUNT];
+
+    // My groups
+    std::vector<int> myGroupIds;
+    std::vector<Button> groupChips;
+    Button newGroupButton;
+    bool creating;
+    TextBox newGroupBox;
+    Button createButton;
+
+    // Members of the current group (entry i belongs together)
+    std::vector<int> memberIds;
+    std::vector<Button> roleButtons;    // owner: switch Member <-> Moderator
+    std::vector<Button> removeMemberButtons;
+    TextBox addMemberBox;
+    Button addMemberButton;
+    Button leaveButton;
+
+    // Feed of the current group
     TextBox postBox;
     Button postButton;
-
-    // Members (parallel lists)
-    std::vector<int> memberGroups;
-    std::vector<int> memberPeople;
-    std::vector<std::string> memberRoles;
-
-    // Group posts (parallel lists)
-    std::vector<int> postGroups;
-    std::vector<int> postAuthors;
-    std::vector<std::string> postTexts;
-    std::vector<std::string> postTimes;
-    std::vector<Button> removeButtons;
+    std::vector<int> postIds;
+    std::vector<Button> removePostButtons;
+    std::vector<float> postY;
 
     // Layout results
     float headerY;
     float membersTitleY;
     float feedTitleY;
-    std::vector<int> shownPosts;
-    std::vector<float> postY;
 };

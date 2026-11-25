@@ -1,0 +1,53 @@
+#pragma once
+
+#include <vector>
+
+#include "core/EventHub.h"
+#include "core/InteractionListener.h"
+#include "models/Notification.h"
+#include "services/FileManager.h"
+#include "services/UserManager.h"
+
+// NotificationManager turns events into notifications (N1) and keeps their
+// read state (N2). It is a LISTENER: the PostManager and UserManager only
+// publish events ("account 3 liked post 12") and never include this class.
+//
+// N2: the list and the unread count always change together, because both
+// come from this one class (the count is worked out from the list).
+//
+// Integration (handbook section 7): when a post is deleted its
+// notifications go; when an account is deleted or blocked, notifications
+// between those people go too.
+//
+// OWNERSHIP: every Notification* in "notifications" was created with "new"
+// (by the NotificationFactory) and is deleted by this manager.
+class NotificationManager : public InteractionListener
+{
+public:
+    explicit NotificationManager(const UserManager& userManager);
+    ~NotificationManager() override;
+
+    NotificationManager(const NotificationManager&) = delete;
+    NotificationManager& operator=(const NotificationManager&) = delete;
+
+    bool loadNotifications(const FileManager& files);
+    void saveNotifications(const FileManager& files);
+    bool haveNotificationsChanged() const;
+
+    // Newest first.
+    std::vector<Notification*> getNotificationsFor(int recipientId) const;
+    int countUnread(int recipientId) const;
+    void markRead(int notificationId);
+    void markAllRead(int recipientId);
+    void clearAll(int recipientId);
+
+    void onEvent(const InteractionEvent& event) override;
+
+private:
+    void add(const InteractionEvent& event, int recipientId);
+    void removeWhere(int postId, int accountA, int accountB);
+
+    const UserManager& users;
+    std::vector<Notification*> notifications;
+    bool notificationsChanged;
+};

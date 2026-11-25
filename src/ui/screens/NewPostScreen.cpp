@@ -1,26 +1,61 @@
 #include "ui/screens/NewPostScreen.h"
 
+#include "core/BlurFilter.h"
+#include "core/BrightnessFilter.h"
+#include "core/ContrastFilter.h"
+#include "core/FileException.h"
+#include "core/GrayscaleFilter.h"
 #include "core/Theme.h"
-#include "ui/screens/SampleContent.h"
+#include "core/ValidationException.h"
+#include "models/CarouselPost.h"
+#include "models/LostFoundPost.h"
+#include "models/NoticePost.h"
+#include "models/PollPost.h"
+#include "models/TextPost.h"
+#include "services/PostDraft.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
+#include "ui/widgets/TextureCache.h"
 #include "ui/widgets/Widget.h"
 
 static const float FIELD_HEIGHT = 46.0f;
 static const float FIELD_GAP = 28.0f;      // includes room for an error line
 static const float MAX_PREVIEW_SIZE = 320.0f;
-static const float THUMBNAIL_SIZE = 64.0f;
+static const int PREVIEW_PIXELS = 320;     // the preview is worked out on a small copy
+static const float THUMBNAIL_SIZE = 56.0f;
+static const int MAX_APP_IMAGES = 12;
+static const int THUMBNAIL_PIXELS = 128;   // dropped carousel pictures are shown from a small copy
+
+// Copies a Picture's pixels into graphics memory. raylib's Image only
+// BORROWS our bytes here; LoadTextureFromImage makes its own copy.
+static Texture2D makeTexture(const Picture& picture)
+{
+    Image image;
+    image.data = const_cast<unsigned char*>(picture.getBytes());
+    image.width = picture.getWidth();
+    image.height = picture.getHeight();
+    image.mipmaps = 1;
+    image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+    Texture2D texture = LoadTextureFromImage(image);
+    SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
+    return texture;
+}
 
 NewPostScreen::NewPostScreen(ScreenManager& screenManager)
     : Screen(screenManager),
-      kind(PostCard::PHOTO),
-      hasPicture(false), pictureSeed(0), pictureName(""), carouselCount(0),
+      kind(PostDraft::PHOTO),
+      hasPicture(false),
+      pictureName(""),
+      hasPreviewTexture(false),
+      previewDirty(false),
+      selectedFilter(0),
+      previewArea({ 0, 0, 0, 0 }),
+      removeLastButton("Remove last", Button::SECONDARY),
       choosePictureButton("Choose picture", Button::SECONDARY),
       cancelPictureButton("Cancel", Button::SECONDARY),
-      removeLastButton("Remove last", Button::SECONDARY),
-      filter(PostCard::FILTER_NONE),
-      previewArea({ 0, 0, 0, 0 }),
+      pickerOpen(false),
+      pickerY(0.0f),
       captionBox("Write a caption..."),
       textBox("What's on your mind?"),
       questionBox("Ask a question"),
@@ -33,46 +68,67 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
       itemBox("What is it? (e.g. Blue water bottle)"),
       placeBox("Where? (e.g. Library, 2nd floor)"),
       shareButton("Share", Button::PRIMARY),
-      contentX(0.0f), kindTitleY(0.0f), sectionTitleY(0.0f), filterTitleY(0.0f),
+      contentX(0.0f), kindTitleY(0.0f), sectionTitleY(0.0f), zoomLabelY(0.0f), filterTitleY(0.0f),
       strengthLabelY(0.0f), thumbnailsY(0.0f)
 {
+    previewTexture = Texture2D{ 0, 0, 0, 0, 0 };
+
     const char* kindNames[KIND_COUNT] = { "Photo", "Text", "Carousel", "Poll", "Notice", "Lost & Found" };
     for (int i = 0; i < KIND_COUNT; i++)
     {
         kindChips[i] = Button(kindNames[i], Button::CHIP);
     }
+    kindChips[PostDraft::NOTICE].setTooltip("Only Faculty, Society and Admin accounts can post notices");
 
-    kindChips[PostCard::NOTICE].setTooltip("Only Faculty, Society and Admin accounts can post notices");
-
-    const char* filterNames[FILTER_COUNT] = { "None", "Grayscale", "Brightness", "Contrast", "Blur" };
+    const char* filterNames[FILTER_COUNT] = { "Grayscale", "Brightness", "Contrast", "Blur" };
     for (int i = 0; i < FILTER_COUNT; i++)
     {
         filterChips[i] = Button(filterNames[i], Button::CHIP);
+        filterChips[i].setTooltip("Click to add or remove; filters can be stacked");
+        filterOn[i] = false;
+        filterStrength[i] = 0.6f;
     }
 
     lostFoundChips[0] = Button("Lost", Button::CHIP);
     lostFoundChips[1] = Button("Found", Button::CHIP);
+    lostFoundChips[0].setSelected(true);
 
-    captionBox.setMaxLength(200);
+    captionBox.setMaxLength(Post::MAX_CAPTION_LENGTH);
     captionBox.setShowCounter(true);
-    textBox.setMaxLength(280);           // a text post has a character limit (P2)
+    textBox.setMaxLength(TextPost::MAX_TEXT_LENGTH);   // a text post has a character limit (P2)
     textBox.setShowCounter(true);
     questionBox.setMaxLength(120);
-    for (int i = 0; i < PostCard::MAX_POLL_OPTIONS; i++)
+    for (int i = 0; i < MAX_POLL_OPTIONS; i++)
     {
         optionBoxes[i] = TextBox("Option " + std::to_string(i + 1));
-        optionBoxes[i].setMaxLength(40);
+        optionBoxes[i].setMaxLength(PollPost::MAX_OPTION_LENGTH);
     }
-    noticeTitleBox.setMaxLength(80);
+    noticeTitleBox.setMaxLength(NoticePost::MAX_TITLE_LENGTH);
     noticeBodyBox.setMaxLength(200);
     noticeBodyBox.setShowCounter(true);
-    itemBox.setMaxLength(60);
-    placeBox.setMaxLength(60);
-    strengthSlider.setValue(0.7f);
+    itemBox.setMaxLength(LostFoundPost::MAX_NAME_LENGTH);
+    placeBox.setMaxLength(LostFoundPost::MAX_NAME_LENGTH);
+    zoomSlider.setValue(0.0f);
+    strengthSlider.setValue(filterStrength[0]);
 
-    selectKind(PostCard::PHOTO);
-    selectFilter(PostCard::FILTER_NONE);
-    lostFoundChips[0].setSelected(true);
+    // C2: the pictures in the app image folder.
+    std::vector<std::string> all = services().images.listAppImages();
+    for (std::size_t i = 0; i < all.size() && static_cast<int>(i) < MAX_APP_IMAGES; i++)
+    {
+        appImages.push_back(all[i]);
+        appImageButtons.push_back(Button("", Button::TEXT));
+    }
+
+    selectKind(PostDraft::PHOTO);
+}
+
+NewPostScreen::~NewPostScreen()
+{
+    if (hasPreviewTexture)
+    {
+        UnloadTexture(previewTexture);
+    }
+    clearCarousel();   // a draft that was never shared leaves no files behind
 }
 
 std::string NewPostScreen::getTitle() const
@@ -89,18 +145,76 @@ void NewPostScreen::selectKind(int newKind)
     }
 }
 
-void NewPostScreen::selectFilter(int newFilter)
+// ---------------------------------------------------------------------------
+// Pictures (C2, C3, C4)
+// ---------------------------------------------------------------------------
+
+void NewPostScreen::usePicture(const Picture& picture, const std::string& name)
 {
-    filter = newFilter;
-    for (int i = 0; i < FILTER_COUNT; i++)
+    if (picture.isEmpty())
     {
-        filterChips[i].setSelected(i == filter);
+        manager.showToast("That picture could not be read.");
+        return;
     }
-    strengthSlider.setEnabled(filter != PostCard::FILTER_NONE);
+    editor.setPicture(picture);                     // the editor keeps a deep copy
+    previewSource = picture.shrunkTo(PREVIEW_PIXELS);
+    pictureName = name;
+    hasPicture = true;
+    zoomSlider.setValue(0.0f);
+    previewDirty = true;
 }
 
-// Feature C2: a picture file dragged onto the window. Stage 2 only remembers
-// its name; in Stage 3 the ImageStore copies it into the app's image folder.
+void NewPostScreen::addCarouselPicture(const std::string& imageName)
+{
+    if (static_cast<int>(carouselPictures.size()) >= CarouselPost::MAX_PICTURES)
+    {
+        manager.showToast("A carousel has at most 5 pictures.");
+        return;
+    }
+    carouselPictures.push_back(imageName);
+    carouselDropped.push_back(Picture());                 // nothing kept in memory
+    carouselThumbnails.push_back(Texture2D{ 0, 0, 0, 0, 0 });
+}
+
+void NewPostScreen::addDroppedCarouselPicture(const Picture& picture)
+{
+    if (static_cast<int>(carouselPictures.size()) >= CarouselPost::MAX_PICTURES)
+    {
+        manager.showToast("A carousel has at most 5 pictures.");
+        return;
+    }
+    // Square, like the editor's crop. Kept in memory only: it is saved
+    // into the app's image folder when the post is shared.
+    Picture square = picture.cropSquare(1.0f, 0.0f, 0.0f);
+    carouselPictures.push_back("");
+    carouselDropped.push_back(square);
+    carouselThumbnails.push_back(makeTexture(square.shrunkTo(THUMBNAIL_PIXELS)));
+}
+
+void NewPostScreen::removeLastCarouselPicture()
+{
+    if (carouselPictures.empty())
+    {
+        return;
+    }
+    if (carouselThumbnails.back().id != 0)
+    {
+        UnloadTexture(carouselThumbnails.back());
+    }
+    carouselPictures.pop_back();
+    carouselDropped.pop_back();
+    carouselThumbnails.pop_back();
+}
+
+void NewPostScreen::clearCarousel()
+{
+    while (!carouselPictures.empty())
+    {
+        removeLastCarouselPicture();
+    }
+}
+
+// C2: a picture file dragged onto the window.
 void NewPostScreen::receiveDroppedFile()
 {
     if (!IsFileDropped())
@@ -112,48 +226,115 @@ void NewPostScreen::receiveDroppedFile()
     if (files.count > 0)
     {
         const char* path = files.paths[0];
-        if (IsFileExtension(path, ".png;.jpg;.jpeg;.PNG;.JPG;.JPEG"))
+        if (!IsFileExtension(path, ".png;.jpg;.jpeg;.PNG;.JPG;.JPEG"))
         {
-            pictureName = GetFileName(path);
-            pictureSeed = static_cast<int>(pictureName.size());
-            if (kind == PostCard::CAROUSEL)
+            manager.showToast("Only PNG and JPG pictures can be used.");
+        }
+        else
+        {
+            Picture picture = services().images.readPictureFile(path);
+            if (kind == PostDraft::CAROUSEL)
             {
-                if (carouselCount < PostCard::MAX_PICTURES)
+                // Kept in memory until Share (no file is written yet).
+                if (picture.isEmpty())
                 {
-                    carouselCount++;
+                    manager.showToast("That picture could not be read.");
+                }
+                else
+                {
+                    addDroppedCarouselPicture(picture);
                 }
             }
             else
             {
-                selectKind(PostCard::PHOTO);
-                hasPicture = true;
+                selectKind(PostDraft::PHOTO);
+                usePicture(picture, GetFileName(path));
             }
-            manager.showToast("Picture added: " + pictureName);
-        }
-        else
-        {
-            manager.showToast("Only PNG and JPG pictures can be used.");
         }
     }
     UnloadDroppedFiles(files);   // raylib gave us memory for the list; give it back
 }
 
+// C3 + C4: gives an editor the crop and the chosen filters. The calls are
+// CHAINED: setCrop() and addFilter() return the editor itself (*this).
+// The same function sets up the small preview editor and the full-size one.
+void NewPostScreen::setUpEditor(PictureEditor& target) const
+{
+    target.clearFilters().setCrop(1.0f + zoomSlider.getValue(), 0.0f, 0.0f);
+    if (filterOn[0])
+    {
+        target.addFilter(new GrayscaleFilter(filterStrength[0]));
+    }
+    if (filterOn[1])
+    {
+        target.addFilter(new BrightnessFilter(filterStrength[1]));
+    }
+    if (filterOn[2])
+    {
+        target.addFilter(new ContrastFilter(filterStrength[2]));
+    }
+    if (filterOn[3])
+    {
+        target.addFilter(new BlurFilter(filterStrength[3]));
+    }
+}
+
+// The preview is the crop + filters run on a SMALL copy, so it is quick.
+// It is only worked out again when something changed.
+void NewPostScreen::refreshPreview()
+{
+    if (!previewDirty || !hasPicture)
+    {
+        return;
+    }
+    previewDirty = false;
+
+    PictureEditor previewEditor;
+    previewEditor.setPicture(previewSource);
+    setUpEditor(previewEditor);
+    Picture result = previewEditor.makeResult();
+
+    // Copy the pixels into graphics memory. raylib's Image only BORROWS our
+    // bytes here; LoadTextureFromImage makes its own copy.
+    if (hasPreviewTexture)
+    {
+        UnloadTexture(previewTexture);
+        hasPreviewTexture = false;
+    }
+    if (!result.isEmpty())
+    {
+        Image image;
+        image.data = const_cast<unsigned char*>(result.getBytes());
+        image.width = result.getWidth();
+        image.height = result.getHeight();
+        image.mipmaps = 1;
+        image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+        previewTexture = LoadTextureFromImage(image);
+        SetTextureFilter(previewTexture, TEXTURE_FILTER_BILINEAR);
+        hasPreviewTexture = true;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+// ---------------------------------------------------------------------------
+
 float NewPostScreen::layoutPictureSection(float x, float y, float width)
 {
     float buttonHeight = static_cast<float>(Theme::BUTTON_HEIGHT);
+    float half = (width - Theme::SPACE_M) / 2.0f;
 
-    if (kind == PostCard::CAROUSEL)
+    if (kind == PostDraft::CAROUSEL)
     {
         // A row of up to five thumbnails, then Add / Remove buttons.
         thumbnailsY = y;
         y += THUMBNAIL_SIZE + 24.0f;   // room for the "3 of 5 pictures" label
-        float half = (width - Theme::SPACE_M) / 2.0f;
         choosePictureButton.setText("Add picture");
-        choosePictureButton.setEnabled(carouselCount < PostCard::MAX_PICTURES);
+        choosePictureButton.setEnabled(static_cast<int>(carouselPictures.size()) < CarouselPost::MAX_PICTURES);
         choosePictureButton.setBounds({ x, y, half, buttonHeight });
-        removeLastButton.setEnabled(carouselCount > 0);
+        removeLastButton.setEnabled(!carouselPictures.empty());
         removeLastButton.setBounds({ x + half + Theme::SPACE_M, y, half, buttonHeight });
-        y += buttonHeight + Theme::SPACE_L;
+        y += buttonHeight + Theme::SPACE_M;
     }
     else
     {
@@ -166,7 +347,6 @@ float NewPostScreen::layoutPictureSection(float x, float y, float width)
         previewArea = { x + (width - size) / 2.0f, y, size, size };
         y += size + Theme::SPACE_M;
 
-        float half = (width - Theme::SPACE_M) / 2.0f;
         choosePictureButton.setText("Choose picture");
         choosePictureButton.setEnabled(true);
         if (hasPicture)
@@ -178,9 +358,38 @@ float NewPostScreen::layoutPictureSection(float x, float y, float width)
         {
             choosePictureButton.setBounds({ x, y, width, buttonHeight });
         }
-        y += buttonHeight + Theme::SPACE_L;
+        y += buttonHeight + Theme::SPACE_M;
+    }
 
-        // Filters (feature C4) - only useful once there is a picture.
+    // The app-image picker (C2), opened with Choose / Add picture.
+    pickerY = y;
+    if (pickerOpen)
+    {
+        int perRow = static_cast<int>((width + Theme::SPACE_S) / (THUMBNAIL_SIZE + Theme::SPACE_S));
+        if (perRow < 1)
+        {
+            perRow = 1;
+        }
+        for (std::size_t i = 0; i < appImageButtons.size(); i++)
+        {
+            int column = static_cast<int>(i) % perRow;
+            int row = static_cast<int>(i) / perRow;
+            appImageButtons[i].setBounds({ x + column * (THUMBNAIL_SIZE + Theme::SPACE_S),
+                                           y + row * (THUMBNAIL_SIZE + Theme::SPACE_S), THUMBNAIL_SIZE, THUMBNAIL_SIZE });
+        }
+        int rows = (static_cast<int>(appImageButtons.size()) + perRow - 1) / perRow;
+        y += rows * (THUMBNAIL_SIZE + Theme::SPACE_S) + Theme::SPACE_M;
+    }
+
+    if (kind == PostDraft::PHOTO)
+    {
+        // C3: crop zoom; C4: filter chips and the strength of the selected one.
+        zoomLabelY = y;
+        y += 22.0f;
+        zoomSlider.setEnabled(hasPicture);
+        zoomSlider.setBounds({ x + 6.0f, y, width - 12.0f, 24.0f });
+        y += 24.0f + Theme::SPACE_M;
+
         filterTitleY = y;
         y += 22.0f;
         float chipX = x;
@@ -193,13 +402,14 @@ float NewPostScreen::layoutPictureSection(float x, float y, float width)
                 y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_S;
             }
             filterChips[i].setEnabled(hasPicture);
+            filterChips[i].setSelected(filterOn[i]);
             filterChips[i].setBounds({ chipX, y, chipWidth, static_cast<float>(Theme::BUTTON_HEIGHT_SMALL) });
             chipX += chipWidth + Theme::SPACE_S;
         }
         y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_M;
         strengthLabelY = y;
         y += 22.0f;
-        strengthSlider.setEnabled(hasPicture && filter != PostCard::FILTER_NONE);
+        strengthSlider.setEnabled(hasPicture && filterOn[selectedFilter]);
         strengthSlider.setBounds({ x + 6.0f, y, width - 12.0f, 24.0f });
         y += 24.0f + Theme::SPACE_L;
     }
@@ -213,7 +423,7 @@ float NewPostScreen::layoutPollSection(float x, float y, float width)
 {
     questionBox.setBounds({ x, y, width, FIELD_HEIGHT });
     y += FIELD_HEIGHT + FIELD_GAP;
-    for (int i = 0; i < PostCard::MAX_POLL_OPTIONS; i++)
+    for (int i = 0; i < MAX_POLL_OPTIONS; i++)
     {
         optionBoxes[i].setVisible(i < optionCount);
         if (i < optionCount)
@@ -223,7 +433,7 @@ float NewPostScreen::layoutPollSection(float x, float y, float width)
         }
     }
     float half = (width - Theme::SPACE_M) / 2.0f;
-    addOptionButton.setEnabled(optionCount < PostCard::MAX_POLL_OPTIONS);
+    addOptionButton.setEnabled(optionCount < MAX_POLL_OPTIONS);
     removeOptionButton.setEnabled(optionCount > 2);
     addOptionButton.setBounds({ x, y, half, 36.0f });
     removeOptionButton.setBounds({ x + half + Theme::SPACE_M, y, half, 36.0f });
@@ -250,15 +460,31 @@ float NewPostScreen::layoutLostFoundSection(float x, float y, float width)
     return y;
 }
 
+// ---------------------------------------------------------------------------
+// Publishing
+// ---------------------------------------------------------------------------
+
 void NewPostScreen::resetForm()
 {
     hasPicture = false;
     pictureName = "";
-    carouselCount = 0;
+    editor.reset();
+    previewSource = Picture();
+    if (hasPreviewTexture)
+    {
+        UnloadTexture(previewTexture);
+        hasPreviewTexture = false;
+    }
+    for (int i = 0; i < FILTER_COUNT; i++)
+    {
+        filterOn[i] = false;
+    }
+    clearCarousel();
+    pickerOpen = false;
     captionBox.setText("");
     textBox.setText("");
     questionBox.setText("");
-    for (int i = 0; i < PostCard::MAX_POLL_OPTIONS; i++)
+    for (int i = 0; i < MAX_POLL_OPTIONS; i++)
     {
         optionBoxes[i].setText("");
     }
@@ -267,75 +493,90 @@ void NewPostScreen::resetForm()
     placeBox.setText("");
     noticeTitleBox.setText("");
     noticeBodyBox.setText("");
-    selectFilter(PostCard::FILTER_NONE);
     scroll.scrollToTop();
 }
 
 void NewPostScreen::share()
 {
-    // Check that the chosen kind has what it needs. (The detailed rules -
-    // for example the exact length limits - belong to the Post classes.)
-    bool ready = true;
-    if (kind == PostCard::PHOTO && !hasPicture)
+    AppServices& app = services();
+
+    // C1: the screen only FILLS IN a draft; the PostFactory picks the class.
+    PostDraft draft;
+    draft.kind = static_cast<PostDraft::Kind>(kind);
+    draft.caption = captionBox.getText();
+    if (kind == PostDraft::TEXT)
     {
-        manager.showToast("Choose a picture first.");
-        ready = false;
+        draft.caption = textBox.getText();
     }
-    else if (kind == PostCard::CAROUSEL && carouselCount < 2)
+    else if (kind == PostDraft::POLL)
     {
-        manager.showToast("A carousel needs at least two pictures.");
-        ready = false;
-    }
-    else if (kind == PostCard::TEXT && textBox.getText().empty())
-    {
-        textBox.setError("Write something to share.");
-        ready = false;
-    }
-    else if (kind == PostCard::POLL)
-    {
-        if (questionBox.getText().empty())
-        {
-            questionBox.setError("Every poll needs a question.");
-            ready = false;
-        }
+        draft.caption = questionBox.getText();
         for (int i = 0; i < optionCount; i++)
         {
-            if (optionBoxes[i].getText().empty())
+            draft.pollOptions.push_back(optionBoxes[i].getText());
+        }
+    }
+    else if (kind == PostDraft::NOTICE)
+    {
+        draft.title = noticeTitleBox.getText();
+        draft.caption = noticeBodyBox.getText();
+    }
+    else if (kind == PostDraft::LOST_FOUND)
+    {
+        draft.title = itemBox.getText();
+        draft.place = placeBox.getText();
+        draft.lost = lostOrFound == 0;
+    }
+    // Pictures saved by THIS share. If publishing fails after saving, they
+    // are removed again, so a failed Share leaves no unused files.
+    std::vector<std::string> savedNow;
+    try
+    {
+        if (kind == PostDraft::CAROUSEL)
+        {
+            // In order: app images by name; dropped pictures are saved now.
+            for (std::size_t i = 0; i < carouselPictures.size(); i++)
             {
-                optionBoxes[i].setError("Fill in this option or remove it.");
-                ready = false;
+                std::string name = carouselPictures[i];
+                if (name.empty())
+                {
+                    name = app.images.savePostPicture(carouselDropped[i]);
+                    savedNow.push_back(name);
+                }
+                draft.imageNames.push_back(name);
             }
         }
+        if (kind == PostDraft::PHOTO)
+        {
+            if (!hasPicture)
+            {
+                throw ValidationException("Pick a picture first.");
+            }
+            // C2-C4: the full-size crop and filters, saved (copied) into
+            // resources/images/posts by the ImageStore.
+            setUpEditor(editor);
+            std::string name = app.images.savePostPicture(editor.makeResult());
+            savedNow.push_back(name);
+            draft.imageNames.push_back(name);
+        }
+        app.posts.createPost(app.me(), draft);   // the post classes check every rule
     }
-    else if (kind == PostCard::NOTICE)
+    catch (const ValidationException& problem)
     {
-        if (noticeTitleBox.getText().empty())
+        for (std::size_t i = 0; i < savedNow.size(); i++)
         {
-            noticeTitleBox.setError("A notice needs a title.");
-            ready = false;
+            app.images.deleteIfUnused(savedNow[i]);   // no post uses them
         }
-        if (noticeBodyBox.getText().empty())
-        {
-            noticeBodyBox.setError("Add the details of the notice.");
-            ready = false;
-        }
+        manager.showToast(problem.what());
+        return;
     }
-    else if (kind == PostCard::LOST_FOUND)
+    catch (const FileException& problem)
     {
-        if (itemBox.getText().empty())
+        for (std::size_t i = 0; i < savedNow.size(); i++)
         {
-            itemBox.setError("Say what the item is.");
-            ready = false;
+            app.images.deleteIfUnused(savedNow[i]);
         }
-        if (placeBox.getText().empty())
-        {
-            placeBox.setError("Say where it was lost or found.");
-            ready = false;
-        }
-    }
-
-    if (!ready)
-    {
+        manager.showToast(problem.what());
         return;
     }
 
@@ -345,19 +586,21 @@ void NewPostScreen::share()
     manager.switchTab(ScreenManager::HOME_TAB);
 }
 
+// ---------------------------------------------------------------------------
+// Update
+// ---------------------------------------------------------------------------
+
 void NewPostScreen::update(Rectangle area)
 {
     receiveDroppedFile();
 
-    // Feature X2: only Faculty, Society and Admin accounts may post notices.
-    // Checked every frame, because Switch account (A7) can change the user.
-    // (In Stage 3 this is a virtual permission question on the Account.)
-    std::string type = SampleContent::getPersonType(SampleContent::getCurrentUser());
-    bool canPostNotice = (type == "Faculty" || type == "Society" || type == "Admin");
-    kindChips[PostCard::NOTICE].setEnabled(canPostNotice);
-    if (!canPostNotice && kind == PostCard::NOTICE)
+    // Feature X2: the ACCOUNT answers whether it may post notices.
+    Account* me = services().users.findAccount(services().me());
+    bool canPostNotice = me != nullptr && me->canPostNotice();
+    kindChips[PostDraft::NOTICE].setEnabled(canPostNotice);
+    if (!canPostNotice && kind == PostDraft::NOTICE)
     {
-        selectKind(PostCard::PHOTO);
+        selectKind(PostDraft::PHOTO);
     }
 
     scroll.setBounds(area);
@@ -388,27 +631,27 @@ void NewPostScreen::update(Rectangle area)
     // The section for the chosen kind.
     sectionTitleY = y;
     y += 22.0f;
-    if (kind == PostCard::PHOTO || kind == PostCard::CAROUSEL)
+    if (kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL)
     {
         y = layoutPictureSection(x, y, width);
     }
-    else if (kind == PostCard::TEXT)
+    else if (kind == PostDraft::TEXT)
     {
         textBox.setBounds({ x, y, width, FIELD_HEIGHT });
         y += FIELD_HEIGHT + FIELD_GAP;
     }
-    else if (kind == PostCard::POLL)
+    else if (kind == PostDraft::POLL)
     {
         y = layoutPollSection(x, y, width);
     }
-    else if (kind == PostCard::NOTICE)
+    else if (kind == PostDraft::NOTICE)
     {
         noticeTitleBox.setBounds({ x, y, width, FIELD_HEIGHT });
         y += FIELD_HEIGHT + FIELD_GAP;
         noticeBodyBox.setBounds({ x, y, width, FIELD_HEIGHT });
         y += FIELD_HEIGHT + FIELD_GAP;
     }
-    else if (kind == PostCard::LOST_FOUND)
+    else if (kind == PostDraft::LOST_FOUND)
     {
         y = layoutLostFoundSection(x, y, width);
     }
@@ -418,20 +661,30 @@ void NewPostScreen::update(Rectangle area)
     scroll.setContentHeight(y - scroll.getContentTop());
 
     // ----- Input -----
+    float zoomBefore = zoomSlider.getValue();
+    float strengthBefore = strengthSlider.getValue();
     scroll.beginInput();
     for (int i = 0; i < KIND_COUNT; i++)
     {
         kindChips[i].update();
     }
-    if (kind == PostCard::PHOTO || kind == PostCard::CAROUSEL)
+    if (kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL)
     {
         choosePictureButton.update();
-        if (kind == PostCard::PHOTO)
+        if (pickerOpen)
+        {
+            for (std::size_t i = 0; i < appImageButtons.size(); i++)
+            {
+                appImageButtons[i].update();
+            }
+        }
+        if (kind == PostDraft::PHOTO)
         {
             if (hasPicture)
             {
                 cancelPictureButton.update();
             }
+            zoomSlider.update();
             for (int i = 0; i < FILTER_COUNT; i++)
             {
                 filterChips[i].update();
@@ -444,11 +697,11 @@ void NewPostScreen::update(Rectangle area)
         }
         captionBox.update();
     }
-    else if (kind == PostCard::TEXT)
+    else if (kind == PostDraft::TEXT)
     {
         textBox.update();
     }
-    else if (kind == PostCard::POLL)
+    else if (kind == PostDraft::POLL)
     {
         questionBox.update();
         for (int i = 0; i < optionCount; i++)
@@ -458,12 +711,12 @@ void NewPostScreen::update(Rectangle area)
         addOptionButton.update();
         removeOptionButton.update();
     }
-    else if (kind == PostCard::NOTICE)
+    else if (kind == PostDraft::NOTICE)
     {
         noticeTitleBox.update();
         noticeBodyBox.update();
     }
-    else if (kind == PostCard::LOST_FOUND)
+    else if (kind == PostDraft::LOST_FOUND)
     {
         lostFoundChips[0].update();
         lostFoundChips[1].update();
@@ -480,41 +733,80 @@ void NewPostScreen::update(Rectangle area)
         if (kindChips[i].wasClicked())
         {
             selectKind(i);
+            pickerOpen = false;
         }
     }
     if (choosePictureButton.wasClicked())
     {
-        // Stage 2: pick the next sample picture. In Stage 3 this lists the
-        // pictures in the app's image folder (resources/images/posts).
-        pictureSeed = pictureSeed + 1;
-        pictureName = "Sample picture " + std::to_string(pictureSeed % 5 + 1);
-        if (kind == PostCard::CAROUSEL)
+        pickerOpen = !pickerOpen;
+    }
+    if (pickerOpen)
+    {
+        for (std::size_t i = 0; i < appImageButtons.size(); i++)
         {
-            carouselCount++;
-        }
-        else
-        {
-            hasPicture = true;
+            if (appImageButtons[i].wasClicked())
+            {
+                if (kind == PostDraft::CAROUSEL)
+                {
+                    addCarouselPicture(appImages[i]);   // used by name, not copied
+                }
+                else
+                {
+                    usePicture(services().images.getPicture(appImages[i]), appImages[i]);
+                    pickerOpen = false;
+                }
+                break;
+            }
         }
     }
-    if (kind == PostCard::PHOTO && hasPicture && cancelPictureButton.wasClicked())
+    if (kind == PostDraft::PHOTO && hasPicture && cancelPictureButton.wasClicked())
     {
         // Cancel costs nothing: the original picture was never changed (C3).
         hasPicture = false;
-        selectFilter(PostCard::FILTER_NONE);
+        editor.reset();
+        if (hasPreviewTexture)
+        {
+            UnloadTexture(previewTexture);
+            hasPreviewTexture = false;
+        }
     }
-    if (kind == PostCard::CAROUSEL && removeLastButton.wasClicked() && carouselCount > 0)
+    if (kind == PostDraft::CAROUSEL && removeLastButton.wasClicked() && !carouselPictures.empty())
     {
-        carouselCount--;
+        removeLastCarouselPicture();
     }
     for (int i = 0; i < FILTER_COUNT; i++)
     {
         if (filterChips[i].wasClicked())
         {
-            selectFilter(i);
+            // Off -> on (and selected); on and selected -> off; on -> selected.
+            if (!filterOn[i])
+            {
+                filterOn[i] = true;
+                selectedFilter = i;
+            }
+            else if (selectedFilter == i)
+            {
+                filterOn[i] = false;
+            }
+            else
+            {
+                selectedFilter = i;
+            }
+            strengthSlider.setValue(filterStrength[selectedFilter]);
+            strengthBefore = strengthSlider.getValue();
+            previewDirty = true;
         }
     }
-    if (addOptionButton.wasClicked() && optionCount < PostCard::MAX_POLL_OPTIONS)
+    if (strengthSlider.getValue() != strengthBefore)
+    {
+        filterStrength[selectedFilter] = strengthSlider.getValue();
+        previewDirty = true;
+    }
+    if (zoomSlider.getValue() != zoomBefore)
+    {
+        previewDirty = true;
+    }
+    if (addOptionButton.wasClicked() && optionCount < MAX_POLL_OPTIONS)
     {
         optionCount++;
     }
@@ -532,27 +824,42 @@ void NewPostScreen::update(Rectangle area)
             lostFoundChips[1].setSelected(i == 1);
         }
     }
+    refreshPreview();
     if (shareButton.wasClicked())
     {
         share();
     }
 }
 
+// ---------------------------------------------------------------------------
+// Draw
+// ---------------------------------------------------------------------------
+
 void NewPostScreen::drawPictureSection() const
 {
     const Theme& theme = Theme::current();
     Color textMuted = Widget::toRaylib(theme.getTextMuted());
 
-    if (kind == PostCard::CAROUSEL)
+    if (kind == PostDraft::CAROUSEL)
     {
-        // Five slots: filled ones show a picture, empty ones a dashed outline.
+        // Five slots: filled ones show a picture, empty ones an outline.
         float x = contentX;
-        for (int i = 0; i < PostCard::MAX_PICTURES; i++)
+        for (int i = 0; i < CarouselPost::MAX_PICTURES; i++)
         {
             Rectangle slot = { x + i * (THUMBNAIL_SIZE + 8.0f), thumbnailsY, THUMBNAIL_SIZE, THUMBNAIL_SIZE };
-            if (i < carouselCount)
+            if (i < static_cast<int>(carouselPictures.size()))
             {
-                PostCard::drawPicture(slot, pictureSeed + i, PostCard::FILTER_NONE, 0.0f);
+                if (carouselPictures[i].empty())
+                {
+                    // A dropped picture (still in memory): its own thumbnail.
+                    const Texture2D& thumb = carouselThumbnails[i];
+                    DrawTexturePro(thumb, { 0.0f, 0.0f, static_cast<float>(thumb.width), static_cast<float>(thumb.height) },
+                                   slot, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+                }
+                else
+                {
+                    TextureCache::drawPicture(carouselPictures[i], slot);
+                }
             }
             else
             {
@@ -560,23 +867,17 @@ void NewPostScreen::drawPictureSection() const
                 Icons::draw(Icons::PLUS, { slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f }, 20.0f, textMuted);
             }
         }
-        Fonts::drawText(std::to_string(carouselCount) + " of 5 pictures", x,
+        Fonts::drawText(std::to_string(carouselPictures.size()) + " of 5 pictures (drop files or choose)", x,
                         thumbnailsY + THUMBNAIL_SIZE + 2.0f, Theme::FONT_CAPTION, textMuted);
         choosePictureButton.draw();
         removeLastButton.draw();
-        return;
     }
-
-    if (hasPicture)
+    else if (hasPicture && hasPreviewTexture)
     {
-        // The preview with the current filter, inside a square crop frame.
-        float strength = 0.0f;
-        if (filter != PostCard::FILTER_NONE)
-        {
-            strength = strengthSlider.getValue();
-        }
-        PostCard::drawPicture(previewArea, pictureSeed, static_cast<PostCard::Filter>(filter), strength);
-
+        // The cropped, filtered preview inside a square crop frame (C3).
+        DrawTexturePro(previewTexture, { 0.0f, 0.0f, static_cast<float>(previewTexture.width),
+                                         static_cast<float>(previewTexture.height) },
+                       previewArea, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
         Color frame = { 255, 255, 255, 220 };
         float corner = 22.0f;
         float px = previewArea.x;
@@ -592,9 +893,11 @@ void NewPostScreen::drawPictureSection() const
         DrawLineEx({ px + size, py + size }, { px + size - corner, py + size }, 3.0f, frame);
         DrawLineEx({ px + size, py + size }, { px + size, py + size - corner }, 3.0f, frame);
 
-        Rectangle label = { px + 10.0f, py + 10.0f, Fonts::measureWidth(pictureName, Theme::FONT_CAPTION) + 16.0f, 22.0f };
-        Widget::drawRoundedRect(label, 11.0f, Color{ 0, 0, 0, 120 });
-        Fonts::drawTextCentred(pictureName, label, Theme::FONT_CAPTION, WHITE);
+        std::string label = Fonts::fitText(pictureName, size - 40.0f, Theme::FONT_CAPTION);
+        Rectangle tag = { px + 10.0f, py + 10.0f, Fonts::measureWidth(label, Theme::FONT_CAPTION) + 16.0f, 22.0f };
+        Widget::drawRoundedRect(tag, 11.0f, Color{ 0, 0, 0, 120 });
+        Fonts::drawTextCentred(label, tag, Theme::FONT_CAPTION, WHITE);
+        choosePictureButton.draw();
         cancelPictureButton.draw();
     }
     else
@@ -608,18 +911,40 @@ void NewPostScreen::drawPictureSection() const
         std::string hint = "Drop a PNG or JPG here";
         Fonts::drawText(hint, centre.x - Fonts::measureWidth(hint, Theme::FONT_BODY) / 2.0f, centre.y + 32.0f,
                         Theme::FONT_BODY, textMuted);
+        choosePictureButton.draw();
     }
-    choosePictureButton.draw();
 
-    drawSectionTitle("FILTERS", contentX, filterTitleY);
-    for (int i = 0; i < FILTER_COUNT; i++)
+    if (pickerOpen)
     {
-        filterChips[i].draw();
+        for (std::size_t i = 0; i < appImageButtons.size(); i++)
+        {
+            Rectangle thumb = appImageButtons[i].getBounds();
+            TextureCache::drawPicture(appImages[i], thumb);
+            if (appImageButtons[i].isHovered())
+            {
+                DrawRectangleLinesEx(thumb, 2.0f, Widget::toRaylib(theme.getPrimary()));
+            }
+        }
     }
-    int percent = static_cast<int>(strengthSlider.getValue() * 100.0f + 0.5f);
-    Fonts::drawText("Strength: " + std::to_string(percent) + "%", contentX, strengthLabelY, Theme::FONT_CAPTION + 1,
-                    Widget::toRaylib(theme.getTextMain()));
-    strengthSlider.draw();
+
+    if (kind == PostDraft::PHOTO)
+    {
+        int zoomPercent = static_cast<int>((1.0f + zoomSlider.getValue()) * 100.0f + 0.5f);
+        Fonts::drawText("Crop zoom: " + std::to_string(zoomPercent) + "%", contentX, zoomLabelY, Theme::FONT_CAPTION + 1,
+                        Widget::toRaylib(theme.getTextMain()));
+        zoomSlider.draw();
+
+        drawSectionTitle("FILTERS (STACK AS MANY AS YOU LIKE)", contentX, filterTitleY);
+        for (int i = 0; i < FILTER_COUNT; i++)
+        {
+            filterChips[i].draw();
+        }
+        int percent = static_cast<int>(strengthSlider.getValue() * 100.0f + 0.5f);
+        std::string strengthText = filterChips[selectedFilter].getText() + " strength: " + std::to_string(percent) + "%";
+        Fonts::drawText(strengthText, contentX, strengthLabelY, Theme::FONT_CAPTION + 1,
+                        Widget::toRaylib(theme.getTextMain()));
+        strengthSlider.draw();
+    }
 }
 
 void NewPostScreen::draw(Rectangle area) const
@@ -633,18 +958,18 @@ void NewPostScreen::draw(Rectangle area) const
         kindChips[i].draw();
     }
 
-    if (kind == PostCard::PHOTO || kind == PostCard::CAROUSEL)
+    if (kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL)
     {
         drawSectionTitle("PICTURE", contentX, sectionTitleY);
         drawPictureSection();
         captionBox.draw();
     }
-    else if (kind == PostCard::TEXT)
+    else if (kind == PostDraft::TEXT)
     {
         drawSectionTitle("MESSAGE", contentX, sectionTitleY);
         textBox.draw();
     }
-    else if (kind == PostCard::POLL)
+    else if (kind == PostDraft::POLL)
     {
         drawSectionTitle("POLL", contentX, sectionTitleY);
         questionBox.draw();
@@ -655,13 +980,13 @@ void NewPostScreen::draw(Rectangle area) const
         addOptionButton.draw();
         removeOptionButton.draw();
     }
-    else if (kind == PostCard::NOTICE)
+    else if (kind == PostDraft::NOTICE)
     {
         drawSectionTitle("NOTICE (PINNED FOR EVERYONE)", contentX, sectionTitleY);
         noticeTitleBox.draw();
         noticeBodyBox.draw();
     }
-    else if (kind == PostCard::LOST_FOUND)
+    else if (kind == PostDraft::LOST_FOUND)
     {
         drawSectionTitle("LOST OR FOUND ITEM", contentX, sectionTitleY);
         lostFoundChips[0].draw();
