@@ -16,9 +16,11 @@
 //     The screen only fills a PostDraft; the PostFactory decides which Post
 //     class to create, and the post classes check every rule. Notice is only
 //     offered if the ACCOUNT says canPostNotice() (X2).
-//   - C2: pick a picture from the app image folder, or drag a PNG/JPG file
-//     onto the window. The ImageStore reads it; on Share the finished picture
-//     is saved (copied) into resources/images/posts.
+//   - C2: pick a picture from the app image folder, drag a PNG/JPG file
+//     onto the window, or (bonus B10) "Browse computer..." with the Windows
+//     Open dialog (NativeFilePicker). Dropped and browsed files go through
+//     the SAME function, receivePictureFile(). The ImageStore reads it; on
+//     Share the finished picture is saved (copied) into resources/images/posts.
 //   - C3: a square crop (with zoom) is shown before posting. The
 //     PictureEditor works on a DEEP COPY, so the original is never changed
 //     and Cancel costs nothing.
@@ -30,7 +32,7 @@
 // (graphics memory) belong to this screen; they are unloaded when replaced
 // or removed and in the destructor.
 //
-// DRAFT PICTURES: a picture dropped into a carousel is kept IN MEMORY (a
+// DRAFT PICTURES: a picture dropped (or browsed) into a carousel is kept IN MEMORY (a
 // Picture) until Share. Only Share saves it into resources/images/posts, so
 // removing it or leaving the draft never leaves an unused file behind.
 class NewPostScreen : public Screen
@@ -51,10 +53,12 @@ private:
     void selectKind(int newKind);
     void usePicture(const Picture& picture, const std::string& name);
     void addCarouselPicture(const std::string& imageName);     // from the app image folder
-    void addDroppedCarouselPicture(const Picture& picture);    // a dropped file, kept in memory
+    void addDroppedCarouselPicture(const Picture& picture);    // a dropped/browsed file, kept in memory
     void removeLastCarouselPicture();
     void clearCarousel();
-    void receiveDroppedFile();
+    void receiveDroppedFile();                          // C2: drag-and-drop
+    void browseForPicture();                            // B10: the Windows Open dialog
+    void receivePictureFile(const std::string& path);   // shared by both: one import path
     void setUpEditor(PictureEditor& target) const;   // C3 crop + C4 filters, chained calls
     void refreshPreview();               // C3 + C4: crop and filters on a small copy
     float layoutPictureSection(float x, float y, float width);
@@ -93,6 +97,7 @@ private:
 
     // Picture picker (the app image folder, C2)
     Button choosePictureButton;
+    Button browseButton;                 // B10: "Browse computer..." (Windows Open dialog)
     Button cancelPictureButton;
     bool pickerOpen;
     std::vector<std::string> appImages;

@@ -129,6 +129,69 @@ std::string ImageStore::savePostPicture(const Picture& picture)
     return name;
 }
 
+std::string ImageStore::saveAvatarPicture(const Picture& picture, int accountId)
+{
+    if (picture.isEmpty())
+    {
+        throw FileException("There is no picture to save.");
+    }
+
+    std::error_code error;
+    std::filesystem::create_directories("images/avatars", error);
+
+    // A name nobody has used: the account, the current time and a counter.
+    // A NEW name for every change also means no old copy is ever shown from
+    // a cache.
+    std::string name;
+    do
+    {
+        savedCount++;
+        name = "avatars/user_" + std::to_string(accountId) + "_" + std::to_string(Time::now().getSeconds()) +
+               "_" + std::to_string(savedCount) + ".png";
+    } while (exists(name));
+
+    // The biggest centred square, so a wide or tall picture is not squashed.
+    Picture square = picture.cropSquare(1.0f, 0.0f, 0.0f);
+
+    // raylib's Image only BORROWS our bytes. ImageResize replaces the pixel
+    // memory of the image it changes, so it works on ImageCopy's own copy
+    // (raylib's memory), never on our Picture's bytes.
+    Image borrowed;
+    borrowed.data = const_cast<unsigned char*>(square.getBytes());
+    borrowed.width = square.getWidth();
+    borrowed.height = square.getHeight();
+    borrowed.mipmaps = 1;
+    borrowed.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+    Image avatar = ImageCopy(borrowed);
+    ImageResize(&avatar, AVATAR_SIDE, AVATAR_SIDE);   // exactly 128 x 128, smaller or larger
+    bool written = avatar.data != nullptr && ExportImage(avatar, getFilePath(name).c_str());
+    UnloadImage(avatar);   // raylib's copy is ours to free
+    if (!written)
+    {
+        throw FileException("Could not save the picture " + name + ".");
+    }
+    return name;
+}
+
+void ImageStore::deleteUploadedAvatar(const std::string& imageName)
+{
+    // Only pictures saved by saveAvatarPicture(), never the sample avatars.
+    const std::string prefix = "avatars/user_";
+    if (imageName.size() <= prefix.size() || imageName.substr(0, prefix.size()) != prefix)
+    {
+        return;
+    }
+    std::error_code error;
+    std::filesystem::remove(getFilePath(imageName), error);
+
+    std::map<std::string, Picture*>::iterator found = loaded.find(imageName);
+    if (found != loaded.end())
+    {
+        delete found->second;
+        loaded.erase(found);
+    }
+}
+
 void ImageStore::deleteIfUnused(const std::string& imageName)
 {
     // Only pictures published by users may be deleted, never sample art.

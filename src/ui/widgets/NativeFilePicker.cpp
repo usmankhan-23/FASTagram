@@ -1,0 +1,55 @@
+#include "ui/widgets/NativeFilePicker.h"
+
+// IMPORTANT: this is the ONLY file that includes <windows.h> for B10.
+// It must never include raylib.h or any header that does (see the header).
+// WIN32_LEAN_AND_MEAN leaves out rarely used parts of Windows; NOMINMAX stops
+// Windows from defining min/max macros that break std::min/std::max.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <commdlg.h>
+
+// Longest path the dialog may return (in UTF-16 characters).
+static const int PATH_BUFFER_LENGTH = 1024;
+
+// Windows gives file names as UTF-16 (wchar_t). The rest of FASTagram uses
+// UTF-8 std::string, so the text is converted. WideCharToMultiByte is called
+// twice: first to ask how many bytes are needed, then to convert.
+static std::string toUtf8(const wchar_t* text)
+{
+    int bytes = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+    if (bytes <= 1)
+    {
+        return "";   // empty text, or the conversion failed
+    }
+    std::string result(static_cast<std::size_t>(bytes), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text, -1, &result[0], bytes, nullptr, nullptr);
+    result.resize(static_cast<std::size_t>(bytes - 1));   // drop the final '\0'
+    return result;
+}
+
+bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath)
+{
+    wchar_t fileName[PATH_BUFFER_LENGTH] = { 0 };   // the dialog writes the chosen path here
+
+    OPENFILENAMEW dialog = {};                       // every field starts at zero
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = static_cast<HWND>(ownerWindow);
+    // Pairs of "description\0pattern\0", ending with an extra \0.
+    dialog.lpstrFilter = L"Pictures (*.png, *.jpg, *.jpeg)\0*.png;*.jpg;*.jpeg\0";
+    dialog.lpstrFile = fileName;
+    dialog.nMaxFile = PATH_BUFFER_LENGTH;
+    dialog.lpstrTitle = L"Choose a picture for your post";
+    // OFN_NOCHANGEDIR is essential: without it Windows changes the program's
+    // working folder to the folder the user browsed to, and every relative
+    // path in FASTagram ("../data/", fonts, images) would stop working.
+    dialog.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+
+    // The dialog is MODAL: this call waits until the user picks or cancels.
+    if (!GetOpenFileNameW(&dialog))
+    {
+        return false;   // Cancel, or the dialog could not open
+    }
+    chosenPath = toUtf8(fileName);
+    return !chosenPath.empty();
+}

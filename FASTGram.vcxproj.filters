@@ -67,9 +67,6 @@
     <Filter Include="Game Resource Files\images\avatars">
       <UniqueIdentifier>{8004CF16-6C40-D280-D552-EA77C1AD7A9B}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Game Resource Files\images\posts">
-      <UniqueIdentifier>{27C857D5-1319-4317-3C7D-31D9282DD680}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Windows Resource Files">
       <UniqueIdentifier>{6B659E97-575F-C7E9-40CC-5DFA2C652D56}</UniqueIdentifier>
     </Filter>
@@ -453,6 +450,9 @@
     <ClInclude Include="src\ui\widgets\Modal.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\widgets\NativeFilePicker.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\widgets\PostCard.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
@@ -833,6 +833,9 @@
     <ClCompile Include="src\ui\widgets\Modal.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\widgets\NativeFilePicker.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\widgets\PostCard.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
@@ -882,9 +885,6 @@
     </None>
     <None Include="resources\images\avatars\.gitkeep">
       <Filter>Game Resource Files\images\avatars</Filter>
-    </None>
-    <None Include="resources\images\posts\.gitkeep">
-      <Filter>Game Resource Files\images\posts</Filter>
     </None>
     <None Include="src\icon.ico">
       <Filter>Windows Resource Files</Filter>

@@ -16,6 +16,7 @@
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
+#include "ui/widgets/NativeFilePicker.h"
 #include "ui/widgets/TextureCache.h"
 #include "ui/widgets/Widget.h"
 
@@ -53,6 +54,7 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
       previewArea({ 0, 0, 0, 0 }),
       removeLastButton("Remove last", Button::SECONDARY),
       choosePictureButton("Choose picture", Button::SECONDARY),
+      browseButton("Browse computer...", Button::SECONDARY),
       cancelPictureButton("Cancel", Button::SECONDARY),
       pickerOpen(false),
       pickerY(0.0f),
@@ -225,34 +227,52 @@ void NewPostScreen::receiveDroppedFile()
     FilePathList files = LoadDroppedFiles();
     if (files.count > 0)
     {
-        const char* path = files.paths[0];
-        if (!IsFileExtension(path, ".png;.jpg;.jpeg;.PNG;.JPG;.JPEG"))
+        receivePictureFile(files.paths[0]);   // the same import as "Browse computer..."
+    }
+    UnloadDroppedFiles(files);   // raylib gave us memory for the list; give it back
+}
+
+// B10: the Windows "Open" dialog. The NativeFilePicker only returns a path;
+// the picture is then imported exactly like a dropped file.
+void NewPostScreen::browseForPicture()
+{
+    std::string path;
+    if (NativeFilePicker::choosePicture(GetWindowHandle(), path))
+    {
+        receivePictureFile(path);
+    }
+    // Cancel: nothing happens, the draft stays exactly as it was.
+}
+
+// The ONE import path for a picture file from outside the app (drag-and-drop
+// or B10). The ImageStore reads the file into a Picture (a value in memory);
+// nothing is saved until Share, so the ImageStore stays the only owner of
+// saved post pictures.
+void NewPostScreen::receivePictureFile(const std::string& path)
+{
+    if (!IsFileExtension(path.c_str(), ".png;.jpg;.jpeg;.PNG;.JPG;.JPEG"))
+    {
+        manager.showToast("Only PNG and JPG pictures can be used.");
+        return;
+    }
+    Picture picture = services().images.readPictureFile(path);
+    if (kind == PostDraft::CAROUSEL)
+    {
+        // Kept in memory until Share (no file is written yet).
+        if (picture.isEmpty())
         {
-            manager.showToast("Only PNG and JPG pictures can be used.");
+            manager.showToast("That picture could not be read.");
         }
         else
         {
-            Picture picture = services().images.readPictureFile(path);
-            if (kind == PostDraft::CAROUSEL)
-            {
-                // Kept in memory until Share (no file is written yet).
-                if (picture.isEmpty())
-                {
-                    manager.showToast("That picture could not be read.");
-                }
-                else
-                {
-                    addDroppedCarouselPicture(picture);
-                }
-            }
-            else
-            {
-                selectKind(PostDraft::PHOTO);
-                usePicture(picture, GetFileName(path));
-            }
+            addDroppedCarouselPicture(picture);
         }
     }
-    UnloadDroppedFiles(files);   // raylib gave us memory for the list; give it back
+    else
+    {
+        selectKind(PostDraft::PHOTO);
+        usePicture(picture, GetFileName(path.c_str()));
+    }
 }
 
 // C3 + C4: gives an editor the crop and the chosen filters. The calls are
@@ -360,6 +380,13 @@ float NewPostScreen::layoutPictureSection(float x, float y, float width)
         }
         y += buttonHeight + Theme::SPACE_M;
     }
+
+    // B10: a picture from anywhere on the computer (Windows Open dialog).
+    // A full carousel cannot take another picture, so the button is disabled.
+    browseButton.setEnabled(kind != PostDraft::CAROUSEL ||
+                            static_cast<int>(carouselPictures.size()) < CarouselPost::MAX_PICTURES);
+    browseButton.setBounds({ x, y, width, buttonHeight });
+    y += buttonHeight + Theme::SPACE_M;
 
     // The app-image picker (C2), opened with Choose / Add picture.
     pickerY = y;
@@ -671,6 +698,7 @@ void NewPostScreen::update(Rectangle area)
     if (kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL)
     {
         choosePictureButton.update();
+        browseButton.update();
         if (pickerOpen)
         {
             for (std::size_t i = 0; i < appImageButtons.size(); i++)
@@ -739,6 +767,11 @@ void NewPostScreen::update(Rectangle area)
     if (choosePictureButton.wasClicked())
     {
         pickerOpen = !pickerOpen;
+    }
+    if ((kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL) && browseButton.wasClicked())
+    {
+        pickerOpen = false;     // the in-app gallery closes; the Windows dialog opens
+        browseForPicture();     // waits here until the dialog is closed
     }
     if (pickerOpen)
     {
@@ -867,7 +900,7 @@ void NewPostScreen::drawPictureSection() const
                 Icons::draw(Icons::PLUS, { slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f }, 20.0f, textMuted);
             }
         }
-        Fonts::drawText(std::to_string(carouselPictures.size()) + " of 5 pictures (drop files or choose)", x,
+        Fonts::drawText(std::to_string(carouselPictures.size()) + " of 5 pictures (drop, choose or browse)", x,
                         thumbnailsY + THUMBNAIL_SIZE + 2.0f, Theme::FONT_CAPTION, textMuted);
         choosePictureButton.draw();
         removeLastButton.draw();
@@ -913,6 +946,7 @@ void NewPostScreen::drawPictureSection() const
                         Theme::FONT_BODY, textMuted);
         choosePictureButton.draw();
     }
+    browseButton.draw();   // B10, under the picture buttons in every case
 
     if (pickerOpen)
     {

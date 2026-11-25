@@ -201,6 +201,9 @@ if (downloadRaylib) then
         filter {"system:windows", "action:vs*"}
             files {"../src/*.rc", "../src/*.ico"}
             files {"../resources/**"}
+            -- FASTagram: pictures published at run time are user data
+            -- (ignored by git), so they never belong in the project file.
+            removefiles {"../resources/images/posts/**", "../resources/images/avatars/user_*.png"}
 
         filter{}
         
@@ -248,6 +251,12 @@ if (downloadRaylib) then
         kind "StaticLib"
     
         platform_defines()
+
+        -- FASTagram: raylib's config.h switches JPG loading off by default
+        -- (SUPPORT_FILEFORMAT_JPG 0). Post pictures may be PNG or JPG
+        -- (handbook C2 and section 8), so it is switched on here, without
+        -- editing any raylib source file.
+        defines {"SUPPORT_FILEFORMAT_JPG=1"}
 
         location "../"
 

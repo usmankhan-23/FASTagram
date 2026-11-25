@@ -25,6 +25,7 @@ class ImageStore
 public:
     static const int MAX_SIDE = 1080;          // handbook: longest side at most 1080 px
     static const int SAVED_MAX_SIDE = 720;     // published pictures (keeps files small)
+    static const int AVATAR_SIDE = 128;        // handbook section 8: avatars are 128 x 128 PNG
 
     ImageStore();
     ~ImageStore();
@@ -56,6 +57,18 @@ public:
     // Saves a finished picture into images/posts and returns its new name.
     // Throws FileException if it cannot be written.
     std::string savePostPicture(const Picture& picture);
+
+    // A4 + B10: saves a profile picture chosen from the computer. The picture
+    // is cut to a centred square and resized to exactly AVATAR_SIDE x
+    // AVATAR_SIDE, then saved as a PNG in images/avatars with a new name such
+    // as "avatars/user_3_1764000000_1.png" (returned). Throws FileException
+    // if there is no picture or the file cannot be written.
+    std::string saveAvatarPicture(const Picture& picture, int accountId);
+
+    // Deletes a profile picture saved by saveAvatarPicture() (an
+    // "avatars/user_..." name) once its account no longer uses it. The
+    // generated sample avatars are never deleted.
+    void deleteUploadedAvatar(const std::string& imageName);
 
     // Deletes a user picture's file if no ImageUser uses it any more.
     // Sample artwork (anything not in "posts/") is never deleted.

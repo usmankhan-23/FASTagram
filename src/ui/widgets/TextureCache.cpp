@@ -96,7 +96,16 @@ void TextureCache::drawPicture(const std::string& imageName, Rectangle area)
 bool TextureCache::drawCircle(const std::string& imageName, Vector2 centre, float radius)
 {
     const Texture2D* texture = get(imageName);
-    if (texture == nullptr || radius < 1.0f)
+    if (texture == nullptr)
+    {
+        return false;
+    }
+    return drawTextureCircle(*texture, centre, radius);
+}
+
+bool TextureCache::drawTextureCircle(const Texture2D& texture, Vector2 centre, float radius)
+{
+    if (texture.id == 0 || radius < 1.0f)
     {
         return false;
     }
@@ -105,14 +114,14 @@ bool TextureCache::drawCircle(const std::string& imageName, Vector2 centre, floa
     // drawn as thin horizontal strips: each strip is as wide as the circle
     // at that height, and shows the matching strip of the picture.
     int rows = static_cast<int>(radius * 2.0f);
-    float scale = texture->height / (radius * 2.0f);
+    float scale = texture.height / (radius * 2.0f);
     for (int row = 0; row < rows; row++)
     {
         float dy = row + 0.5f - radius;                 // distance from the centre line
         float halfWidth = sqrtf(radius * radius - dy * dy);
         Rectangle destination = { centre.x - halfWidth, centre.y - radius + row, halfWidth * 2.0f, 1.0f };
         Rectangle source = { (radius - halfWidth) * scale, row * scale, halfWidth * 2.0f * scale, scale };
-        DrawTexturePro(*texture, source, destination, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
+        DrawTexturePro(texture, source, destination, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
     }
     return true;
 }

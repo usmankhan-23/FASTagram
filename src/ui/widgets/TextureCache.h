@@ -36,6 +36,10 @@ public:
     // (and draws nothing) if the picture cannot be loaded.
     static bool drawCircle(const std::string& imageName, Vector2 centre, float radius);
 
+    // The same for a texture that is NOT in the cache (e.g. a profile picture
+    // previewed before it is saved). The texture must be square.
+    static bool drawTextureCircle(const Texture2D& texture, Vector2 centre, float radius);
+
 private:
     static std::map<std::string, Texture2D> textures;
     static std::map<std::string, bool> failed;   // names that could not be loaded
