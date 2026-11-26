@@ -433,6 +433,10 @@ void ScreenManager::applyPendingChanges()
 
 void ScreenManager::update(Rectangle column)
 {
+    // T1: moves the light/dark crossfade on (only draws differently;
+    // the chosen theme itself already changed when it was switched).
+    Theme::advanceFade(GetFrameTime());
+
     // D3: with a startup problem, nothing else can be used.
     if (!startupError.empty())
     {

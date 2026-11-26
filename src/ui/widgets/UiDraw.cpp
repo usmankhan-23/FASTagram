@@ -1,0 +1,103 @@
+#include "ui/widgets/UiDraw.h"
+
+#include "core/Theme.h"
+#include "ui/widgets/Easing.h"
+#include "ui/widgets/Widget.h"
+
+void UiDraw::card(Rectangle area, float radius)
+{
+    const Theme& theme = Theme::current();
+    Widget::drawRoundedRect(area, radius, Widget::toRaylib(theme.getSurface()));
+    Widget::drawRoundedOutline(area, radius, 1.0f, Widget::toRaylib(theme.getHairline()));
+}
+
+void UiDraw::raisedCard(Rectangle area, float radius)
+{
+    const Theme& theme = Theme::current();
+    softShadow(area, radius, 1.0f);
+    Widget::drawRoundedRect(area, radius, Widget::toRaylib(theme.getElevated()));
+    Widget::drawRoundedOutline(area, radius, 1.0f, Widget::toRaylib(theme.getHairline()));
+}
+
+void UiDraw::softShadow(Rectangle area, float radius, float strength)
+{
+    // Six layers: each one 2 px bigger on every side and a little lower,
+    // and fainter, so together they fade out softly like a real shadow.
+    const int LAYERS = 6;
+    float baseAlpha = 26.0f * Easing::clamp01(strength);   // 26 of 255 per layer at full strength
+    for (int i = LAYERS; i >= 1; i--)
+    {
+        float grow = 2.0f * i;
+        Rectangle layer = { area.x - grow, area.y - grow + i * 1.5f,
+                            area.width + 2.0f * grow, area.height + 2.0f * grow };
+        float alpha = baseAlpha * (1.0f - static_cast<float>(i) / (LAYERS + 1));
+        Color shade = { 0, 0, 0, static_cast<unsigned char>(alpha) };
+        Widget::drawRoundedRect(layer, radius + grow, shade);
+    }
+}
+
+void UiDraw::hairline(float x, float y, float width)
+{
+    Rectangle line = { x, y, width, 1.0f };
+    DrawRectangleRec(line, Widget::toRaylib(Theme::current().getHairline()));
+}
+
+void UiDraw::gradientRing(Vector2 centre, float innerRadius, float outerRadius,
+                          const Color* colours, int colourCount, float rotationDegrees,
+                          float opacity)
+{
+    if (colourCount <= 0)
+    {
+        return;
+    }
+
+    // 60 pieces of 6 degrees each look perfectly round at avatar sizes.
+    const int PIECES = 60;
+    const float PIECE_ANGLE = 360.0f / PIECES;
+
+    for (int i = 0; i < PIECES; i++)
+    {
+        // Where this piece is around the ring, from 0.0 to 1.0.
+        float position = static_cast<float>(i) / PIECES;
+
+        // Which two colours it sits between, and how far between them.
+        // The last colour blends back into the first, so there is no seam.
+        float scaled = position * colourCount;
+        int first = static_cast<int>(scaled) % colourCount;
+        int second = (first + 1) % colourCount;
+        float amount = scaled - static_cast<int>(scaled);
+
+        Color pieceColour = fade(mixColours(colours[first], colours[second], amount), opacity);
+        float start = rotationDegrees + i * PIECE_ANGLE;
+        // +0.5 degree overlap hides hairline gaps between neighbouring pieces.
+        DrawRing(centre, innerRadius, outerRadius, start, start + PIECE_ANGLE + 0.5f, 2, pieceColour);
+    }
+}
+
+Rectangle UiDraw::scaleAroundCentre(Rectangle area, float scale)
+{
+    float newWidth = area.width * scale;
+    float newHeight = area.height * scale;
+    Rectangle result = { area.x + (area.width - newWidth) / 2.0f,
+                         area.y + (area.height - newHeight) / 2.0f,
+                         newWidth, newHeight };
+    return result;
+}
+
+Color UiDraw::mixColours(Color first, Color second, float amount)
+{
+    amount = Easing::clamp01(amount);
+    Color result;
+    result.r = static_cast<unsigned char>(Easing::lerp(first.r, second.r, amount));
+    result.g = static_cast<unsigned char>(Easing::lerp(first.g, second.g, amount));
+    result.b = static_cast<unsigned char>(Easing::lerp(first.b, second.b, amount));
+    result.a = static_cast<unsigned char>(Easing::lerp(first.a, second.a, amount));
+    return result;
+}
+
+Color UiDraw::fade(Color colour, float opacity)
+{
+    Color result = colour;
+    result.a = static_cast<unsigned char>(colour.a * Easing::clamp01(opacity));
+    return result;
+}

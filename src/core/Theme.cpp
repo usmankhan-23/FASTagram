@@ -1,71 +1,103 @@
 #include "core/Theme.h"
 
+// The colours that are the same in both themes ("same accents").
+// They are defined BEFORE the palettes below, because C++ creates static
+// objects in one file from top to bottom and the palettes use these.
+static const ThemeColour LIKE_PINK(0xFE, 0x01, 0x69);     // #FE0169
+static const ThemeColour LINK_BLUE(0x1D, 0xA1, 0xF2);     // #1DA1F2
+static const ThemeColour ACCENT(0x7C, 0x5C, 0xFF);        // #7C5CFF violet (follows the app mark)
+
 // ---------------------------------------------------------------------------
 // Static members: created once when the program starts.
-// Light mode is the default (darkModeOn starts as false).
+// Dark mode is the default (darkModeOn starts as true).
 // ---------------------------------------------------------------------------
 Theme Theme::lightTheme = Theme::createLightTheme();
 Theme Theme::darkTheme = Theme::createDarkTheme();
-bool Theme::darkModeOn = false;
+Theme Theme::shownTheme = Theme::createDarkTheme();
+Theme Theme::fadeStart = Theme::createDarkTheme();
+float Theme::fadeProgress = 1.0f;
+bool Theme::darkModeOn = true;
+bool Theme::fadingAllowed = false;
 
 Theme::Theme()
 {
 }
 
-// Campus-inspired light palette: deep green accents on warm cream and white.
+// Dark: pure black background with white text. Muted, faint and line
+// colours are WHITE made see-through, so they look right on any dark surface.
+Theme Theme::createDarkTheme()
+{
+    Theme theme;
+    theme.background  = ThemeColour(0x00, 0x00, 0x00);         // #000000
+    theme.backdrop    = ThemeColour(0x0A, 0x0A, 0x0A);         // just off black, outside the column
+    theme.surface     = ThemeColour(0x18, 0x18, 0x18);         // #181818
+    theme.elevated    = ThemeColour(0x25, 0x25, 0x25);         // #252525
+    theme.primary     = ThemeColour(0xFF, 0xFF, 0xFF);         // white pill buttons
+    theme.primaryDark = ThemeColour(0xD6, 0xD6, 0xD6);         // pressed
+    theme.primarySoft = ThemeColour(0x25, 0x25, 0x25);         // selected chip / hover
+    theme.onPrimary   = ThemeColour(0x00, 0x00, 0x00);         // black text on white
+    theme.border      = ThemeColour(0xFF, 0xFF, 0xFF, 64);     // 25% white: outlines you can see
+    theme.hairline    = ThemeColour(0xFF, 0xFF, 0xFF, 38);     // 15% white
+    theme.threadLine  = ThemeColour(0xFF, 0xFF, 0xFF, 51);     // 20% white
+    theme.textMain    = ThemeColour(0xFF, 0xFF, 0xFF);         // #FFFFFF
+    theme.textMuted   = ThemeColour(0xFF, 0xFF, 0xFF, 128);    // 50% white
+    theme.textFaint   = ThemeColour(0xFF, 0xFF, 0xFF, 77);     // 30% white
+    theme.like        = LIKE_PINK;
+    theme.link        = LINK_BLUE;
+    theme.accent      = ACCENT;
+    theme.danger      = LIKE_PINK;
+    theme.success     = ThemeColour(0x3D, 0xD6, 0x8C);         // #3DD68C
+    theme.warning     = ThemeColour(0xF5, 0xB0, 0x41);         // #F5B041
+    theme.overlay     = ThemeColour(0x00, 0x00, 0x00, 170);
+    return theme;
+}
+
+// Light: white background, #F5F5F5 surfaces, near-black text. The see-through
+// colours are near-black instead of white.
 Theme Theme::createLightTheme()
 {
     Theme theme;
-    theme.background  = ThemeColour(0xF6, 0xF1, 0xE4);   // #F6F1E4 warm cream
-    theme.backdrop    = ThemeColour(0xE9, 0xE1, 0xCE);   // #E9E1CE darker cream
-    theme.surface     = ThemeColour(0xFF, 0xFF, 0xFF);   // #FFFFFF white
-    theme.primary     = ThemeColour(0x1E, 0x5B, 0x3E);   // #1E5B3E deep green
-    theme.primaryDark = ThemeColour(0x16, 0x3F, 0x2C);   // #163F2C
-    theme.primarySoft = ThemeColour(0xE3, 0xEF, 0xE7);   // #E3EFE7 pale green
-    theme.onPrimary   = ThemeColour(0xFF, 0xFF, 0xFF);   // white text on green
-    theme.border      = ThemeColour(0xE2, 0xDA, 0xC8);   // #E2DAC8
-    theme.textMain    = ThemeColour(0x1F, 0x2A, 0x24);   // #1F2A24
-    theme.textMuted   = ThemeColour(0x6E, 0x7A, 0x72);   // #6E7A72
-    theme.danger      = ThemeColour(0xB8, 0x3A, 0x2E);   // #B83A2E
-    theme.success     = ThemeColour(0x2E, 0x7D, 0x4F);   // #2E7D4F
-    theme.warning     = ThemeColour(0xC9, 0x8A, 0x1B);   // #C98A1B
+    theme.background  = ThemeColour(0xFF, 0xFF, 0xFF);         // #FFFFFF
+    theme.backdrop    = ThemeColour(0xEF, 0xEF, 0xEF);         // light grey outside the column
+    theme.surface     = ThemeColour(0xF5, 0xF5, 0xF5);         // #F5F5F5
+    theme.elevated    = ThemeColour(0xFF, 0xFF, 0xFF);         // white menus with a shadow
+    theme.primary     = ThemeColour(0x0A, 0x0A, 0x0A);         // black pill buttons
+    theme.primaryDark = ThemeColour(0x33, 0x33, 0x33);         // pressed
+    theme.primarySoft = ThemeColour(0xEB, 0xEB, 0xEB);         // selected chip / hover
+    theme.onPrimary   = ThemeColour(0xFF, 0xFF, 0xFF);         // white text on black
+    theme.border      = ThemeColour(0x0A, 0x0A, 0x0A, 56);     // 22% near-black
+    theme.hairline    = ThemeColour(0x0A, 0x0A, 0x0A, 31);     // 12% near-black
+    theme.threadLine  = ThemeColour(0x0A, 0x0A, 0x0A, 46);     // 18% near-black
+    theme.textMain    = ThemeColour(0x0A, 0x0A, 0x0A);         // #0A0A0A
+    theme.textMuted   = ThemeColour(0x0A, 0x0A, 0x0A, 140);    // 55% (a little stronger on white for contrast)
+    theme.textFaint   = ThemeColour(0x0A, 0x0A, 0x0A, 82);     // 32%
+    theme.like        = LIKE_PINK;
+    theme.link        = ThemeColour(0x0C, 0x8B, 0xD9);         // slightly deeper blue, readable on white
+    theme.accent      = ACCENT;
+    theme.danger      = LIKE_PINK;
+    theme.success     = ThemeColour(0x1A, 0x9E, 0x5C);         // #1A9E5C
+    theme.warning     = ThemeColour(0xC9, 0x7E, 0x0A);         // #C97E0A
     theme.overlay     = ThemeColour(0x00, 0x00, 0x00, 110);
     return theme;
 }
 
-// Dark palette: the same green identity, with a lighter green so that it
-// stays easy to read on dark surfaces.
-Theme Theme::createDarkTheme()
-{
-    Theme theme;
-    theme.background  = ThemeColour(0x12, 0x18, 0x15);   // #121815
-    theme.backdrop    = ThemeColour(0x0B, 0x10, 0x0D);   // #0B100D
-    theme.surface     = ThemeColour(0x1B, 0x24, 0x20);   // #1B2420
-    theme.primary     = ThemeColour(0x5F, 0xB9, 0x8A);   // #5FB98A light green
-    theme.primaryDark = ThemeColour(0x8F, 0xD3, 0xAE);   // #8FD3AE
-    theme.primarySoft = ThemeColour(0x22, 0x36, 0x2B);   // #22362B
-    theme.onPrimary   = ThemeColour(0x0F, 0x1D, 0x16);   // dark text on light green
-    theme.border      = ThemeColour(0x2C, 0x3A, 0x33);   // #2C3A33
-    theme.textMain    = ThemeColour(0xED, 0xF2, 0xEE);   // #EDF2EE
-    theme.textMuted   = ThemeColour(0x9A, 0xA8, 0xA0);   // #9AA8A0
-    theme.danger      = ThemeColour(0xE0, 0x67, 0x5A);   // #E0675A
-    theme.success     = ThemeColour(0x5F, 0xB9, 0x8A);   // #5FB98A
-    theme.warning     = ThemeColour(0xE0, 0xA9, 0x3B);   // #E0A93B
-    theme.overlay     = ThemeColour(0x00, 0x00, 0x00, 150);
-    return theme;
-}
-
 // ---------------------------------------------------------------------------
-// Switching
+// Switching and the crossfade
 // ---------------------------------------------------------------------------
 
-const Theme& Theme::current()
+// The palette that the current mode is heading for.
+const Theme& Theme::targetTheme()
 {
     if (darkModeOn)
     {
         return darkTheme;
     }
     return lightTheme;
+}
+
+const Theme& Theme::current()
+{
+    return shownTheme;
 }
 
 bool Theme::isDarkMode()
@@ -75,7 +107,85 @@ bool Theme::isDarkMode()
 
 void Theme::setDarkMode(bool darkMode)
 {
+    if (darkMode == darkModeOn && fadeProgress >= 1.0f)
+    {
+        return;   // nothing changes
+    }
     darkModeOn = darkMode;
+
+    const Theme& target = targetTheme();
+    if (!fadingAllowed)
+    {
+        // Before the first frame (loading config.txt): no fade, just switch.
+        shownTheme = target;
+        fadeProgress = 1.0f;
+        return;
+    }
+
+    // Start blending from whatever is on screen now (this also works if the
+    // user switches again in the middle of a fade).
+    fadeStart = shownTheme;
+    fadeProgress = 0.0f;
+}
+
+void Theme::advanceFade(float seconds)
+{
+    fadingAllowed = true;
+    if (fadeProgress >= 1.0f)
+    {
+        return;
+    }
+
+    fadeProgress += seconds / THEME_FADE_SECONDS;
+    if (fadeProgress > 1.0f)
+    {
+        fadeProgress = 1.0f;
+    }
+
+    // Ease out (fast first, gentle at the end): 1 - (1 - p)^3.
+    float remaining = 1.0f - fadeProgress;
+    float eased = 1.0f - remaining * remaining * remaining;
+
+    const Theme& target = targetTheme();
+    shownTheme = mix(fadeStart, target, eased);
+}
+
+ThemeColour Theme::mixColour(const ThemeColour& from, const ThemeColour& to, float amount)
+{
+    // Each channel moves "amount" of the way from one value to the other.
+    float red = from.getRed() + (to.getRed() - from.getRed()) * amount;
+    float green = from.getGreen() + (to.getGreen() - from.getGreen()) * amount;
+    float blue = from.getBlue() + (to.getBlue() - from.getBlue()) * amount;
+    float alpha = from.getAlpha() + (to.getAlpha() - from.getAlpha()) * amount;
+    return ThemeColour(static_cast<unsigned char>(red + 0.5f), static_cast<unsigned char>(green + 0.5f),
+                       static_cast<unsigned char>(blue + 0.5f), static_cast<unsigned char>(alpha + 0.5f));
+}
+
+Theme Theme::mix(const Theme& from, const Theme& to, float amount)
+{
+    Theme result;
+    result.background  = mixColour(from.background, to.background, amount);
+    result.backdrop    = mixColour(from.backdrop, to.backdrop, amount);
+    result.surface     = mixColour(from.surface, to.surface, amount);
+    result.elevated    = mixColour(from.elevated, to.elevated, amount);
+    result.primary     = mixColour(from.primary, to.primary, amount);
+    result.primaryDark = mixColour(from.primaryDark, to.primaryDark, amount);
+    result.primarySoft = mixColour(from.primarySoft, to.primarySoft, amount);
+    result.onPrimary   = mixColour(from.onPrimary, to.onPrimary, amount);
+    result.border      = mixColour(from.border, to.border, amount);
+    result.hairline    = mixColour(from.hairline, to.hairline, amount);
+    result.threadLine  = mixColour(from.threadLine, to.threadLine, amount);
+    result.textMain    = mixColour(from.textMain, to.textMain, amount);
+    result.textMuted   = mixColour(from.textMuted, to.textMuted, amount);
+    result.textFaint   = mixColour(from.textFaint, to.textFaint, amount);
+    result.like        = mixColour(from.like, to.like, amount);
+    result.link        = mixColour(from.link, to.link, amount);
+    result.accent      = mixColour(from.accent, to.accent, amount);
+    result.danger      = mixColour(from.danger, to.danger, amount);
+    result.success     = mixColour(from.success, to.success, amount);
+    result.warning     = mixColour(from.warning, to.warning, amount);
+    result.overlay     = mixColour(from.overlay, to.overlay, amount);
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -85,13 +195,20 @@ void Theme::setDarkMode(bool darkMode)
 ThemeColour Theme::getBackground() const  { return background; }
 ThemeColour Theme::getBackdrop() const    { return backdrop; }
 ThemeColour Theme::getSurface() const     { return surface; }
+ThemeColour Theme::getElevated() const    { return elevated; }
 ThemeColour Theme::getPrimary() const     { return primary; }
 ThemeColour Theme::getPrimaryDark() const { return primaryDark; }
 ThemeColour Theme::getPrimarySoft() const { return primarySoft; }
 ThemeColour Theme::getOnPrimary() const   { return onPrimary; }
 ThemeColour Theme::getBorder() const      { return border; }
+ThemeColour Theme::getHairline() const    { return hairline; }
+ThemeColour Theme::getThreadLine() const  { return threadLine; }
 ThemeColour Theme::getTextMain() const    { return textMain; }
 ThemeColour Theme::getTextMuted() const   { return textMuted; }
+ThemeColour Theme::getTextFaint() const   { return textFaint; }
+ThemeColour Theme::getLike() const        { return like; }
+ThemeColour Theme::getLink() const        { return link; }
+ThemeColour Theme::getAccent() const      { return accent; }
 ThemeColour Theme::getDanger() const      { return danger; }
 ThemeColour Theme::getSuccess() const     { return success; }
 ThemeColour Theme::getWarning() const     { return warning; }

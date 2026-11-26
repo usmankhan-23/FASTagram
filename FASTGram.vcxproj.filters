@@ -450,6 +450,9 @@
     <ClInclude Include="src\ui\screens\TagScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\widgets\AnimatedValue.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\widgets\Avatar.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
@@ -460,6 +463,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Button.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\Easing.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Fonts.h">
@@ -499,6 +505,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\TopBar.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\UiDraw.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Widget.h">
@@ -848,6 +857,9 @@
     <ClCompile Include="src\ui\screens\TagScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\widgets\AnimatedValue.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\widgets\Avatar.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
@@ -858,6 +870,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Button.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\Easing.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Fonts.cpp">
@@ -897,6 +912,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\TopBar.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\UiDraw.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Widget.cpp">

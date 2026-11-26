@@ -5,7 +5,7 @@
 
 #include "raylib.h"
 
-// Fonts loads the Inter font (regular and semi-bold) once at startup and
+// Fonts loads the Inter font (regular, semi-bold and bold) once at startup and
 // gives every widget and screen the same simple way to draw and measure text.
 //
 // If the Inter files cannot be loaded (missing or damaged), raylib's built-in
@@ -33,6 +33,12 @@ public:
     // Width in pixels that the text would take up.
     static float measureWidth(const std::string& text, int size, bool bold = false);
 
+    // Screen titles use the heaviest weight, Inter Bold (700). If that file
+    // is missing, the semi-bold font is used instead.
+    static void drawTitle(const std::string& text, float x, float y, int size, Color colour);
+    static void drawTitleCentred(const std::string& text, Rectangle area, int size, Color colour);
+    static float measureTitleWidth(const std::string& text, int size);
+
     // Shortens text with "..." so that it fits into maxWidth.
     static std::string fitText(const std::string& text, float maxWidth, int size,
                                bool bold = false);
@@ -51,6 +57,8 @@ private:
 
     static Font regularFont;
     static Font boldFont;
+    static Font titleFont;
     static bool interLoaded;      // regularFont is Inter (not the built-in font)
     static bool boldLoaded;       // boldFont is Inter SemiBold
+    static bool titleLoaded;      // titleFont is Inter Bold
 };

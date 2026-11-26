@@ -4,8 +4,10 @@
 
 Font Fonts::regularFont;
 Font Fonts::boldFont;
+Font Fonts::titleFont;
 bool Fonts::interLoaded = false;
 bool Fonts::boldLoaded = false;
+bool Fonts::titleLoaded = false;
 
 // Loads one Inter file. Returns true and fills "font" if it worked.
 // "static" here (outside a class) means this helper is only visible in this file.
@@ -48,6 +50,7 @@ void Fonts::load()
         // Fallback: raylib's built-in font for everything.
         regularFont = GetFontDefault();
         boldFont = GetFontDefault();
+        titleFont = GetFontDefault();
         std::cout << "[FASTagram] Inter font not found - using the built-in font." << std::endl;
         return;
     }
@@ -57,11 +60,21 @@ void Fonts::load()
     {
         boldFont = regularFont;   // still Inter, just without the bold weight
     }
+
+    titleLoaded = loadInterFile("fonts/Inter-Bold.ttf", LOAD_SIZE, titleFont);
+    if (!titleLoaded)
+    {
+        titleFont = boldFont;     // titles fall back to semi-bold (or regular)
+    }
 }
 
 void Fonts::unload()
 {
     // Only unload what we loaded ourselves; the built-in font belongs to raylib.
+    if (titleLoaded)
+    {
+        UnloadFont(titleFont);
+    }
     if (boldLoaded)
     {
         UnloadFont(boldFont);
@@ -72,6 +85,27 @@ void Fonts::unload()
     }
     interLoaded = false;
     boldLoaded = false;
+    titleLoaded = false;
+}
+
+void Fonts::drawTitle(const std::string& text, float x, float y, int size, Color colour)
+{
+    Vector2 position = { x, y };
+    DrawTextEx(titleFont, text.c_str(), position, static_cast<float>(size), spacingFor(size), colour);
+}
+
+void Fonts::drawTitleCentred(const std::string& text, Rectangle area, int size, Color colour)
+{
+    float width = measureTitleWidth(text, size);
+    float x = area.x + (area.width - width) / 2.0f;
+    float y = area.y + (area.height - size) / 2.0f;
+    drawTitle(text, x, y, size, colour);
+}
+
+float Fonts::measureTitleWidth(const std::string& text, int size)
+{
+    Vector2 measured = MeasureTextEx(titleFont, text.c_str(), static_cast<float>(size), spacingFor(size));
+    return measured.x;
 }
 
 const Font& Fonts::pickFont(bool bold)

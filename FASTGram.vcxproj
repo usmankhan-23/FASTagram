@@ -427,10 +427,12 @@
     <ClInclude Include="src\ui\screens\StudyGroupScreen.h" />
     <ClInclude Include="src\ui\screens\SwitchAccountScreen.h" />
     <ClInclude Include="src\ui\screens\TagScreen.h" />
+    <ClInclude Include="src\ui\widgets\AnimatedValue.h" />
     <ClInclude Include="src\ui\widgets\Avatar.h" />
     <ClInclude Include="src\ui\widgets\BottomBar.h" />
     <ClInclude Include="src\ui\widgets\BubblePainter.h" />
     <ClInclude Include="src\ui\widgets\Button.h" />
+    <ClInclude Include="src\ui\widgets\Easing.h" />
     <ClInclude Include="src\ui\widgets\Fonts.h" />
     <ClInclude Include="src\ui\widgets\Icons.h" />
     <ClInclude Include="src\ui\widgets\LinkText.h" />
@@ -444,6 +446,7 @@
     <ClInclude Include="src\ui\widgets\Toast.h" />
     <ClInclude Include="src\ui\widgets\Toggle.h" />
     <ClInclude Include="src\ui\widgets\TopBar.h" />
+    <ClInclude Include="src\ui\widgets\UiDraw.h" />
     <ClInclude Include="src\ui\widgets\Widget.h" />
   </ItemGroup>
   <ItemGroup>
@@ -561,10 +564,12 @@
     <ClCompile Include="src\ui\screens\StudyGroupScreen.cpp" />
     <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp" />
     <ClCompile Include="src\ui\screens\TagScreen.cpp" />
+    <ClCompile Include="src\ui\widgets\AnimatedValue.cpp" />
     <ClCompile Include="src\ui\widgets\Avatar.cpp" />
     <ClCompile Include="src\ui\widgets\BottomBar.cpp" />
     <ClCompile Include="src\ui\widgets\BubblePainter.cpp" />
     <ClCompile Include="src\ui\widgets\Button.cpp" />
+    <ClCompile Include="src\ui\widgets\Easing.cpp" />
     <ClCompile Include="src\ui\widgets\Fonts.cpp" />
     <ClCompile Include="src\ui\widgets\Icons.cpp" />
     <ClCompile Include="src\ui\widgets\LinkText.cpp" />
@@ -578,6 +583,7 @@
     <ClCompile Include="src\ui\widgets\Toast.cpp" />
     <ClCompile Include="src\ui\widgets\Toggle.cpp" />
     <ClCompile Include="src\ui\widgets\TopBar.cpp" />
+    <ClCompile Include="src\ui\widgets\UiDraw.cpp" />
     <ClCompile Include="src\ui\widgets\Widget.cpp" />
   </ItemGroup>
   <ItemGroup>

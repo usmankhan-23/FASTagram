@@ -771,7 +771,8 @@ void PostCard::drawBody() const
         float kindWidth = Fonts::measureWidth(kindText, Theme::FONT_CAPTION, true) + 16.0f;
         Rectangle kindChip = { x, y, kindWidth, 24.0f };
         drawRoundedRect(kindChip, 12.0f, kindColour);
-        Fonts::drawTextCentred(kindText, kindChip, Theme::FONT_CAPTION, toRaylib(theme.getSurface()), true);
+        // Background colour = black text on dark, white text on light: readable on pink or green.
+        Fonts::drawTextCentred(kindText, kindChip, Theme::FONT_CAPTION, toRaylib(theme.getBackground()), true);
 
         std::string status = "Open";
         Color statusColour = toRaylib(theme.getWarning());

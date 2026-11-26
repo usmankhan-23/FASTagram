@@ -105,7 +105,8 @@ void Button::draw() const
         {
             fill = toRaylib(theme.getDanger(), opacity * 0.85f);
         }
-        content = toRaylib(theme.getSurface(), opacity);
+        // White text on the pink fill reads well in both themes.
+        content = toRaylib(ThemeColour(0xFF, 0xFF, 0xFF), opacity);
     }
     else if (style == CHIP)
     {

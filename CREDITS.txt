@@ -6,6 +6,7 @@ One line per asset: file | author or tool | licence | notes
 src/icon.ico | raylib logo, Ramon Santamaria (@raysan5) | zlib/libpng licence of the raylib project | Identical to examples/raylib.ico in raylib; shipped as the window icon by the Raylib QuickStart template. To be replaced by our own app mark.
 resources/fonts/Inter-Regular.ttf | Inter typeface, The Inter Project Authors (https://github.com/rsms/inter), official release v4.1 | SIL Open Font License 1.1 (see resources/fonts/Inter-LICENSE.txt) | Main interface font.
 resources/fonts/Inter-SemiBold.ttf | Inter typeface, The Inter Project Authors (https://github.com/rsms/inter), official release v4.1 | SIL Open Font License 1.1 (see resources/fonts/Inter-LICENSE.txt) | Bold interface text.
+resources/fonts/Inter-Bold.ttf | Inter typeface, The Inter Project Authors (https://github.com/rsms/inter), official release v4.1 | SIL Open Font License 1.1 (see resources/fonts/Inter-LICENSE.txt) | Screen titles (700 weight).
 Interface icons | Drawn in code by the FASTagram team (src/ui/widgets/Icons.cpp) | Our own work | No image files.
 resources/wabbit_alpha.png | Shipped with the Raylib QuickStart template (Jeffery Myers) | Template marked CC0 1.0; original artist and licence of this image not confirmed | Template sample image, not used by FASTagram. Kept for now; to be removed or properly credited before submission.
 resources/images/art/cafe.png | FASTagram team, generated with our own program tools/ArtGenerator.cpp | Our own work | Sample post picture (720 x 720).

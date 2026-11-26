@@ -3,7 +3,7 @@
 #include "core/FileException.h"
 
 AppConfig::AppConfig()
-    : darkMode(false),
+    : darkMode(true),
       windowWidth(480),
       windowHeight(820),
       usageLimitMinutes(0)

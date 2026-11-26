@@ -97,7 +97,9 @@ void Application::startUp()
 {
     // Window settings from the handbook: resizable, 480 x 820 by default,
     // never smaller than 360 x 640.
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
+    // 4x multisampling (MSAA) smooths the edges of circles, rings and rounded
+    // shapes. It must be requested before the window is created.
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT);
     InitWindow(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT, "FASTagram");
     SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
     SetTargetFPS(60);
