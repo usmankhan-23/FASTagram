@@ -17,7 +17,7 @@ PostCard::PostCard()
       kind(TEXT), authorName(""), accountType(""), timeLabel(""),
       caption(""), title(""), place(""), lostItem(true), claimed(false),
       likeCount(0), liked(false), commentCount(0), currentPicture(0),
-      myVote(-1), showCommentLink(true),
+      myVote(-1), eventWhen(""), eventCounts{ 0, 0, 0 }, eventStarted(false), profilePinned(false), showCommentLink(true),
       likeButton("", Button::ICON),
       commentButton("", Button::ICON),
       previousButton("<", Button::CHIP),
@@ -40,6 +40,10 @@ PostCard::PostCard()
     for (int i = 0; i < MAX_POLL_OPTIONS; i++)
     {
         pollButtons[i] = Button("", Button::SECONDARY);
+    }
+    for (int i = 0; i < RSVP_COUNT; i++)
+    {
+        rsvpButtons[i] = Button("", Button::CHIP);
     }
 }
 
@@ -77,6 +81,9 @@ void PostCard::showPost(const Post& post, const std::string& name, const std::st
     pollOptions.clear();
     pollVotes.clear();
     myVote = -1;
+    eventWhen = "";
+    eventStarted = false;
+    profilePinned = post.isPinnedToProfile();   // P9 (not the notice pin)
     post.paint(*this);   // POLYMORPHISM: the post's own paint() calls the functions below
 
     if (currentPicture >= static_cast<int>(pictures.size()))
@@ -136,6 +143,21 @@ void PostCard::showLostFound(const std::string& itemName, const std::string& whe
     place = where;
     lostItem = lost;
     claimed = isClaimed;
+}
+
+// X3: an event. myVote holds the viewer's answer (-1 = none).
+void PostCard::showEvent(const std::string& eventTitle, const std::string& when, const std::string& venue,
+                         int going, int maybe, int cannotGo, int myAnswer, bool started)
+{
+    kind = EVENT;
+    title = eventTitle;
+    place = venue;
+    eventWhen = when;
+    eventCounts[0] = going;
+    eventCounts[1] = maybe;
+    eventCounts[2] = cannotGo;
+    myVote = myAnswer;
+    eventStarted = started;
 }
 
 void PostCard::setShowCommentLink(bool show) { showCommentLink = show; }
@@ -283,6 +305,23 @@ float PostCard::layoutCard(float x, float y, float width)
         bodyArea = { x + 12.0f, cursorY, width - 24.0f, height };
         cursorY += height + 8.0f;
     }
+    else if (kind == EVENT)
+    {
+        // X3: chip, title, date and time, venue, then the three answers.
+        std::vector<std::string> titleLines = Fonts::wrapText(title, width - 56.0f, 17, true);
+        float height = 16.0f + 24.0f + 10.0f + titleLines.size() * 24.0f + 22.0f + 22.0f + 12.0f + 34.0f + 16.0f;
+        bodyArea = { x + 12.0f, cursorY, width - 24.0f, height };
+        const char* names[RSVP_COUNT] = { "Going", "Maybe", "Can't go" };
+        float buttonWidth = (bodyArea.width - 32.0f - 2.0f * 8.0f) / RSVP_COUNT;
+        for (int i = 0; i < RSVP_COUNT; i++)
+        {
+            rsvpButtons[i].setText(std::string(names[i]) + "  " + std::to_string(eventCounts[i]));
+            rsvpButtons[i].setBounds({ bodyArea.x + 16.0f + i * (buttonWidth + 8.0f),
+                                       bodyArea.y + height - 16.0f - 34.0f, buttonWidth, 34.0f });
+        }
+        cursorY += height + 8.0f;
+        captionBelowActions = true;   // the details
+    }
     else if (kind == LOST_FOUND)
     {
         float height = 16.0f + 26.0f + 10.0f + 24.0f + 20.0f + 16.0f;
@@ -377,6 +416,29 @@ void PostCard::update()
         if (nextButton.wasClicked())
         {
             currentPicture++;
+        }
+    }
+
+    // X3: one answer per user; clicking another answer CHANGES it. The card
+    // shows the change at once; the screen gives it to the event (through
+    // PostManager::vote), which checks it. A started event takes no answers.
+    if (kind == EVENT)
+    {
+        for (int i = 0; i < RSVP_COUNT; i++)
+        {
+            rsvpButtons[i].setEnabled(!eventStarted);
+            rsvpButtons[i].setSelected(myVote == i);
+            rsvpButtons[i].update();
+            if (rsvpButtons[i].wasClicked() && !eventStarted && myVote != i)
+            {
+                if (myVote >= 0 && myVote < RSVP_COUNT)
+                {
+                    eventCounts[myVote]--;
+                }
+                eventCounts[i]++;
+                myVote = i;
+                voteRequested = i;
+            }
         }
     }
 
@@ -658,6 +720,39 @@ void PostCard::drawBody() const
         }
         drawCaption();   // body text with clickable #tags and @names
     }
+    else if (kind == EVENT)
+    {
+        // X3: an event card.
+        drawRoundedRect(bodyArea, static_cast<float>(Theme::RADIUS_CARD), toRaylib(theme.getPrimarySoft()));
+        float x = bodyArea.x + 16.0f;
+        float y = bodyArea.y + 16.0f;
+        std::string chipText = "EVENT";
+        if (eventStarted)
+        {
+            chipText = "EVENT - STARTED";
+        }
+        float chipWidth = Fonts::measureWidth(chipText, Theme::FONT_CAPTION, true) + 34.0f;
+        Rectangle chip = { x, y, chipWidth, 24.0f };
+        drawRoundedRect(chip, 12.0f, toRaylib(theme.getPrimary()));
+        Icons::draw(Icons::CALENDAR, { chip.x + 13.0f, chip.y + 12.0f }, 13.0f, toRaylib(theme.getOnPrimary()));
+        Fonts::drawText(chipText, chip.x + 24.0f, chip.y + 5.0f, Theme::FONT_CAPTION, toRaylib(theme.getOnPrimary()), true);
+        y += 24.0f + 10.0f;
+        std::vector<std::string> titleLines = Fonts::wrapText(title, bodyArea.width - 32.0f, 17, true);
+        for (std::size_t i = 0; i < titleLines.size(); i++)
+        {
+            Fonts::drawText(titleLines[i], x, y, 17, toRaylib(theme.getTextMain()), true);
+            y += 24.0f;
+        }
+        Icons::draw(Icons::CALENDAR, { x + 7.0f, y + 8.0f }, 13.0f, toRaylib(theme.getTextMuted()));
+        Fonts::drawText(eventWhen, x + 18.0f, y, Theme::FONT_CAPTION + 1, toRaylib(theme.getTextMain()));
+        y += 22.0f;
+        Icons::draw(Icons::PIN, { x + 7.0f, y + 8.0f }, 13.0f, toRaylib(theme.getTextMuted()));
+        Fonts::drawText(place, x + 18.0f, y, Theme::FONT_CAPTION + 1, toRaylib(theme.getTextMuted()));
+        for (int i = 0; i < RSVP_COUNT; i++)
+        {
+            rsvpButtons[i].draw();
+        }
+    }
     else if (kind == LOST_FOUND)
     {
         // Lost-and-found item (feature X4): kind, status, item and place.
@@ -717,7 +812,7 @@ void PostCard::draw() const
     Fonts::drawText(std::to_string(commentCount), commentArea.x + commentArea.width, countY, Theme::FONT_BODY,
                     toRaylib(theme.getTextMain()), true);
 
-    if (kind == PHOTO || kind == CAROUSEL || kind == LOST_FOUND)
+    if (kind == PHOTO || kind == CAROUSEL || kind == LOST_FOUND || kind == EVENT)
     {
         drawCaption();
     }
@@ -775,6 +870,11 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
             label = "LOST & FOUND";
             text = post.title;
         }
+        else if (post.kind == EVENT)
+        {
+            label = "EVENT";
+            text = post.title + " - " + post.eventWhen;
+        }
         Fonts::drawText(label, tile.x + padding, tile.y + padding, 11, toRaylib(theme.getPrimary()), true);
         std::vector<std::string> lines = Fonts::wrapText(text, tile.width - padding * 2.0f, Theme::FONT_CAPTION + 1);
         for (std::size_t i = 0; i < lines.size() && i < 4; i++)
@@ -782,6 +882,15 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
             Fonts::drawText(lines[i], tile.x + padding, tile.y + padding + 20.0f + i * 18.0f,
                             Theme::FONT_CAPTION + 1, toRaylib(theme.getTextMain()));
         }
+    }
+
+    // P9: a pinned post has a small pin badge in the bottom-right corner
+    // (the other corners hold the kind label and the carousel mark).
+    if (post.profilePinned)
+    {
+        Rectangle badge = { tile.x + tile.width - 30.0f, tile.y + tile.height - 30.0f, 24.0f, 24.0f };
+        drawRoundedRect(badge, 12.0f, toRaylib(theme.getPrimary()));
+        Icons::draw(Icons::PIN, { badge.x + 12.0f, badge.y + 12.0f }, 13.0f, toRaylib(theme.getOnPrimary()));
     }
 
     // A light layer while the mouse is over the tile.

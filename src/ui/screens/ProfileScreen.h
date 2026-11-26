@@ -64,6 +64,7 @@ private:
     Button messageButton;     // other people: open the chat (M2)
     Button requestsRow;
     Button groupsRow;         // own profile: study groups (X6)
+    Button archivedRow;       // own profile: archived posts (P9)
     std::vector<Button> badgeChips;
     int streakDays;
 

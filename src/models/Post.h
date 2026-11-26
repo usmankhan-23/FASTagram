@@ -44,8 +44,12 @@ public:
     static const std::uint8_t TAG_POLL = 4;
     static const std::uint8_t TAG_NOTICE = 5;
     static const std::uint8_t TAG_LOST_FOUND = 6;
+    static const std::uint8_t TAG_EVENT = 7;       // X3
 
     static const int MAX_CAPTION_LENGTH = 500;
+    // posts.dat record layout: version 2 adds the P9 states (archived,
+    // pinned to the profile) after the base fields; version 1 had none.
+    static const int RECORD_VERSION = 2;
     static const int NO_GROUP = -1;
 
     ~Post() override;
@@ -59,7 +63,7 @@ public:
     virtual void paint(PostPainter& painter) const = 0;
 
     // --- Optional behaviour with a default ---
-    virtual bool isPinned() const;                      // true for notices
+    virtual bool isPinned() const;                      // true for notices (X2: pinned above every FEED)
     virtual std::vector<std::string> getImageNames() const;   // pictures it uses
     virtual std::string getSearchText() const;          // text that search looks in
     virtual std::string getShortText() const;           // one line for lists and exports
@@ -94,10 +98,27 @@ public:
     virtual void removeEverythingBy(int accountId);
 
     // --- Actions only some kinds accept (POLYMORPHISM instead of type checks) ---
-    // P4: a poll records the vote; every other kind refuses (returns false).
+    // P4: a poll records the vote; X3: an event records (or changes) the RSVP;
+    // every other kind refuses (returns false).
     virtual bool vote(int accountId, int option);
     // X4: a lost-and-found item may be claimed; every other kind refuses.
     virtual bool claim(int accountId);
+
+    // --- P9: archive and pin (owner only; the PostManager checks the rules) ---
+    // These are NOT the notice pin above (isPinned): a post pinned to its
+    // author's PROFILE is shown first there, nothing else changes.
+    // The states change only through these steps: archiving also unpins,
+    // and an archived post cannot be pinned (pinToProfile returns false).
+    bool isArchived() const;
+    bool isPinnedToProfile() const;
+    void archive();
+    void unarchive();
+    bool pinToProfile();
+    void unpinFromProfile();
+
+    // posts.dat: the PostManager says which record layout it is reading
+    // (1 = an old file without the P9 states, 2 = current).
+    static void setLoadingVersion(int version);
 
     // F1: earlier posts are "less than" later ones (ties broken by Id).
     bool operator<(const Post& other) const;
@@ -125,11 +146,14 @@ protected:
 
 private:
     static int nextId;
+    static int loadingVersion;   // posts.dat record layout being read
 
     int id;
     int authorId;
     int groupId;
     std::string caption;
     Time createdAt;
+    bool archived;            // P9
+    bool pinnedToProfile;     // P9
     std::vector<Comment*> comments;
 };

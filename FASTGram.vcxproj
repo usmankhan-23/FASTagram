@@ -320,12 +320,15 @@
     <ClInclude Include="src\core\PictureEditor.h" />
     <ClInclude Include="src\core\PostPainter.h" />
     <ClInclude Include="src\core\RollNumber.h" />
+    <ClInclude Include="src\core\SearchHistory.h" />
     <ClInclude Include="src\core\Serializable.h" />
     <ClInclude Include="src\core\Session.h" />
     <ClInclude Include="src\core\TextParser.h" />
     <ClInclude Include="src\core\Theme.h" />
     <ClInclude Include="src\core\ThemeColour.h" />
     <ClInclude Include="src\core\Time.h" />
+    <ClInclude Include="src\core\UsageClock.h" />
+    <ClInclude Include="src\core\UsageListener.h" />
     <ClInclude Include="src\core\ValidationException.h" />
     <ClInclude Include="src\models\Account.h" />
     <ClInclude Include="src\models\AdminAccount.h" />
@@ -337,6 +340,7 @@
     <ClInclude Include="src\models\CommentLikeNotification.h" />
     <ClInclude Include="src\models\CommentNotification.h" />
     <ClInclude Include="src\models\DeliveryStatus.h" />
+    <ClInclude Include="src\models\EventPost.h" />
     <ClInclude Include="src\models\FacultyAccount.h" />
     <ClInclude Include="src\models\FirstPostBadge.h" />
     <ClInclude Include="src\models\FollowNotification.h" />
@@ -369,6 +373,7 @@
     <ClInclude Include="src\services\AccountFactory.h" />
     <ClInclude Include="src\services\ActivityLog.h" />
     <ClInclude Include="src\services\AppServices.h" />
+    <ClInclude Include="src\services\BackupController.h" />
     <ClInclude Include="src\services\BadgeManager.h" />
     <ClInclude Include="src\services\ChatManager.h" />
     <ClInclude Include="src\services\DeletePostAction.h" />
@@ -383,6 +388,7 @@
     <ClInclude Include="src\services\NewestFirstOrder.h" />
     <ClInclude Include="src\services\NotificationFactory.h" />
     <ClInclude Include="src\services\NotificationManager.h" />
+    <ClInclude Include="src\services\NotificationObserver.h" />
     <ClInclude Include="src\services\PostDraft.h" />
     <ClInclude Include="src\services\PostFactory.h" />
     <ClInclude Include="src\services\PostManager.h" />
@@ -393,6 +399,7 @@
     <ClInclude Include="src\services\UndoableAction.h" />
     <ClInclude Include="src\services\UserManager.h" />
     <ClInclude Include="src\services\VisibilityRule.h" />
+    <ClInclude Include="src\ui\screens\ArchivedPostsScreen.h" />
     <ClInclude Include="src\ui\screens\BackAction.h" />
     <ClInclude Include="src\ui\screens\CampusScreen.h" />
     <ClInclude Include="src\ui\screens\ChatListScreen.h" />
@@ -410,6 +417,7 @@
     <ClInclude Include="src\ui\screens\PeopleListScreen.h" />
     <ClInclude Include="src\ui\screens\PostDetailScreen.h" />
     <ClInclude Include="src\ui\screens\ProfileScreen.h" />
+    <ClInclude Include="src\ui\screens\RestoreBackupScreen.h" />
     <ClInclude Include="src\ui\screens\Screen.h" />
     <ClInclude Include="src\ui\screens\ScreenAction.h" />
     <ClInclude Include="src\ui\screens\ScreenManager.h" />
@@ -455,11 +463,13 @@
     <ClCompile Include="src\core\Picture.cpp" />
     <ClCompile Include="src\core\PictureEditor.cpp" />
     <ClCompile Include="src\core\RollNumber.cpp" />
+    <ClCompile Include="src\core\SearchHistory.cpp" />
     <ClCompile Include="src\core\Session.cpp" />
     <ClCompile Include="src\core\TextParser.cpp" />
     <ClCompile Include="src\core\Theme.cpp" />
     <ClCompile Include="src\core\ThemeColour.cpp" />
     <ClCompile Include="src\core\Time.cpp" />
+    <ClCompile Include="src\core\UsageClock.cpp" />
     <ClCompile Include="src\core\ValidationException.cpp" />
     <ClCompile Include="src\models\Account.cpp" />
     <ClCompile Include="src\models\AdminAccount.cpp" />
@@ -470,6 +480,7 @@
     <ClCompile Include="src\models\CommentLikeNotification.cpp" />
     <ClCompile Include="src\models\CommentNotification.cpp" />
     <ClCompile Include="src\models\DeliveryStatus.cpp" />
+    <ClCompile Include="src\models\EventPost.cpp" />
     <ClCompile Include="src\models\FacultyAccount.cpp" />
     <ClCompile Include="src\models\FirstPostBadge.cpp" />
     <ClCompile Include="src\models\FollowNotification.cpp" />
@@ -523,6 +534,7 @@
     <ClCompile Include="src\services\TextStore.cpp" />
     <ClCompile Include="src\services\UserManager.cpp" />
     <ClCompile Include="src\services\VisibilityRule.cpp" />
+    <ClCompile Include="src\ui\screens\ArchivedPostsScreen.cpp" />
     <ClCompile Include="src\ui\screens\BackAction.cpp" />
     <ClCompile Include="src\ui\screens\CampusScreen.cpp" />
     <ClCompile Include="src\ui\screens\ChatListScreen.cpp" />
@@ -540,6 +552,7 @@
     <ClCompile Include="src\ui\screens\PeopleListScreen.cpp" />
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp" />
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp" />
+    <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp" />
     <ClCompile Include="src\ui\screens\Screen.cpp" />
     <ClCompile Include="src\ui\screens\ScreenManager.cpp" />
     <ClCompile Include="src\ui\screens\SettingsScreen.cpp" />

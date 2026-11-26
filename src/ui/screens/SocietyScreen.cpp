@@ -13,6 +13,10 @@ SocietyScreen::SocietyScreen(ScreenManager& screenManager, int societyAccountId)
       societyId(societyAccountId),
       joinButton("Join society", Button::PRIMARY),
       membersButton("Members", Button::SECONDARY),
+      nextEventRow("", Button::TEXT),
+      nextEventId(-1),
+      nextEventGoing(0),
+      nextEventTitleY(0.0f),
       headerY(0.0f), membersTitleY(0.0f), postsTitleY(0.0f)
 {
     refresh();
@@ -51,6 +55,17 @@ void SocietyScreen::refresh()
         }
     }
 
+    // X3: the next event this society posted (the PostManager finds it).
+    nextEventId = -1;
+    EventPost* next = app.posts.getNextEventBy(societyId, app.me());
+    if (next != nullptr)
+    {
+        nextEventId = next->getId();
+        nextEventTitle = next->getTitle();
+        nextEventLine = next->getStartsAt().toDateTimeText() + "  -  " + next->getVenue();
+        nextEventGoing = next->countAnswers(EventPost::GOING);
+    }
+
     // The society posts as itself (the visibility rule is applied inside).
     std::vector<Post*> list = app.posts.getPostsBy(societyId, app.me());
     for (std::size_t i = 0; i < list.size(); i++)
@@ -75,6 +90,15 @@ void SocietyScreen::layoutAll(Rectangle area)
     joinButton.setBounds({ x, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
     membersButton.setBounds({ x + half + Theme::SPACE_M, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
     y += Theme::BUTTON_HEIGHT + Theme::SPACE_XL;
+
+    // X3: the Next event card.
+    nextEventTitleY = y;
+    if (nextEventId != -1)
+    {
+        y += 24.0f;
+        nextEventRow.setBounds({ x, y, width, 76.0f });
+        y += 76.0f + Theme::SPACE_L;
+    }
 
     membersTitleY = y;
     int shown = static_cast<int>(memberIds.size());
@@ -126,6 +150,10 @@ void SocietyScreen::update(Rectangle area)
     scroll.beginInput();
     joinButton.update();
     membersButton.update();
+    if (nextEventId != -1)
+    {
+        nextEventRow.update();
+    }
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         posts[i].update();
@@ -152,6 +180,10 @@ void SocietyScreen::update(Rectangle area)
     if (membersButton.wasClicked())
     {
         manager.push(new PeopleListScreen(manager, "Members", memberIds));
+    }
+    if (nextEventId != -1 && nextEventRow.wasClicked())
+    {
+        openPost(nextEventId);   // the event screen, with Going / Maybe / Can't go
     }
     for (std::size_t i = 0; i < posts.size(); i++)
     {
@@ -193,6 +225,24 @@ void SocietyScreen::draw(Rectangle area) const
 
     joinButton.draw();
     membersButton.draw();
+
+    // X3: Next event card
+    if (nextEventId != -1)
+    {
+        drawSectionTitle("NEXT EVENT", x, nextEventTitleY);
+        Rectangle card = nextEventRow.getBounds();
+        Widget::drawRoundedRect(card, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getPrimarySoft()));
+        nextEventRow.draw();
+        Icons::draw(Icons::CALENDAR, { card.x + 28.0f, card.y + card.height / 2.0f }, 24.0f,
+                    Widget::toRaylib(theme.getPrimary()));
+        float textWidth = card.width - 72.0f;
+        Fonts::drawText(Fonts::fitText(nextEventTitle, textWidth, Theme::FONT_BODY, true), card.x + 56.0f,
+                        card.y + 12.0f, Theme::FONT_BODY, textMain, true);
+        Fonts::drawText(Fonts::fitText(nextEventLine, textWidth, Theme::FONT_CAPTION + 1), card.x + 56.0f,
+                        card.y + 34.0f, Theme::FONT_CAPTION + 1, textMuted);
+        Fonts::drawText(std::to_string(nextEventGoing) + " going", card.x + 56.0f, card.y + 54.0f,
+                        Theme::FONT_CAPTION, Widget::toRaylib(theme.getPrimary()), true);
+    }
 
     drawSectionTitle("MEMBERS", x, membersTitleY);
     for (std::size_t i = 0; i < memberIds.size() && static_cast<int>(i) < MEMBERS_SHOWN; i++)

@@ -16,6 +16,8 @@
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
+static const float REMINDER_SECONDS = 8.0f;   // T5: how long the usage reminder stays
+
 ScreenManager::ScreenManager(AppServices& appServices)
     : services(appServices),
       currentTab(HOME_TAB),
@@ -76,6 +78,19 @@ void ScreenManager::createTabs()
     tabs[NEW_POST_TAB] = new NewPostScreen(*this);
     tabs[NOTIFICATIONS_TAB] = new NotificationScreen(*this);
     tabs[PROFILE_TAB] = new ProfileScreen(*this, services.me(), true);   // the signed-in user's own profile
+    refreshUnreadBadge();   // F6: the badge belongs to the account now signed in
+}
+
+void ScreenManager::onNotificationsChanged()
+{
+    refreshUnreadBadge();
+}
+
+void ScreenManager::refreshUnreadBadge()
+{
+    // countUnread() lives in the NotificationManager (N2), so the badge and
+    // the list always agree.
+    bottomBar.setUnreadCount(services.notifications.countUnread(services.me()));
 }
 
 void ScreenManager::deleteTabs()
@@ -173,6 +188,13 @@ void ScreenManager::showToast(const std::string& message)
 {
     toast.show(message);
     toastOwner = nullptr;
+}
+
+void ScreenManager::onUsageLimitReached(int minutesUsed)
+{
+    // T5: one reminder per interval, shown with the shared Toast (T4).
+    showToast("Time for a short break: " + std::to_string(minutesUsed) + " min used.", "OK", nullptr, 0,
+              REMINDER_SECONDS);
 }
 
 void ScreenManager::showToast(const std::string& message, const std::string& actionText,

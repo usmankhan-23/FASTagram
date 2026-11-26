@@ -29,6 +29,8 @@ PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId
       menuOpen(false),
       editMenuButton("Edit caption", Button::TEXT),
       deleteMenuButton("Delete post", Button::TEXT),
+      pinMenuButton("Pin to profile", Button::TEXT),
+      archiveMenuButton("Archive", Button::TEXT),
       editing(false),
       captionEditBox("Caption"),
       saveEditButton("Save", Button::PRIMARY),
@@ -375,15 +377,106 @@ void PostDetailScreen::update(Rectangle area)
     // Owner menu: while it is open, only the menu reacts.
     if (menuOpen)
     {
+        // P9: the author of a normal post (not a group post or a notice) also
+        // gets Pin and Archive; the PostManager checks the rules again.
+        Post* shown = services().posts.findPost(postId);
+        bool profileActions = shown != nullptr && shown->getAuthorId() == services().me() &&
+                              shown->getGroupId() == Post::NO_GROUP && !shown->isPinned();
+        pinMenuButton.setVisible(profileActions && !shown->isArchived());
+        archiveMenuButton.setVisible(profileActions);
+        if (profileActions)
+        {
+            if (shown->isPinnedToProfile())
+            {
+                pinMenuButton.setText("Unpin from profile");
+            }
+            else
+            {
+                pinMenuButton.setText("Pin to profile");
+            }
+            if (shown->isArchived())
+            {
+                archiveMenuButton.setText("Restore from archive");
+            }
+            else
+            {
+                archiveMenuButton.setText("Archive");
+            }
+        }
         Rectangle panel = { area.x + area.width - 188.0f, area.y + 6.0f, 176.0f, 96.0f };
-        editMenuButton.setBounds({ panel.x + 8.0f, panel.y + 8.0f, panel.width - 16.0f, 36.0f });
-        deleteMenuButton.setBounds({ panel.x + 8.0f, panel.y + 52.0f, panel.width - 16.0f, 36.0f });
+        float itemY = panel.y + 8.0f;
+        editMenuButton.setBounds({ panel.x + 8.0f, itemY, panel.width - 16.0f, 36.0f });
+        itemY += 44.0f;
+        if (pinMenuButton.isVisible())
+        {
+            pinMenuButton.setBounds({ panel.x + 8.0f, itemY, panel.width - 16.0f, 36.0f });
+            itemY += 44.0f;
+        }
+        if (archiveMenuButton.isVisible())
+        {
+            archiveMenuButton.setBounds({ panel.x + 8.0f, itemY, panel.width - 16.0f, 36.0f });
+            itemY += 44.0f;
+        }
+        deleteMenuButton.setBounds({ panel.x + 8.0f, itemY, panel.width - 16.0f, 36.0f });
+        panel.height = itemY + 44.0f - panel.y;
         editMenuButton.setEnabled(canEdit());       // only the owner edits the caption
         editMenuButton.setTooltip("Only the author can edit the caption");
         deleteMenuButton.setEnabled(canDelete());
         editMenuButton.update();
         deleteMenuButton.update();
+        if (pinMenuButton.isVisible())
+        {
+            pinMenuButton.update();
+        }
+        if (archiveMenuButton.isVisible())
+        {
+            archiveMenuButton.update();
+        }
 
+        if (pinMenuButton.isVisible() && pinMenuButton.wasClicked())
+        {
+            menuOpen = false;
+            try
+            {
+                if (shown->isPinnedToProfile())
+                {
+                    services().posts.unpinFromProfile(postId, services().me());
+                    manager.showToast("Unpinned from your profile.");
+                }
+                else
+                {
+                    services().posts.pinToProfile(postId, services().me());
+                    manager.showToast("Pinned to the top of your profile.");
+                }
+            }
+            catch (const ValidationException& problem)
+            {
+                manager.showToast(problem.what());
+            }
+            return;
+        }
+        if (archiveMenuButton.isVisible() && archiveMenuButton.wasClicked())
+        {
+            menuOpen = false;
+            try
+            {
+                if (shown->isArchived())
+                {
+                    services().posts.unarchivePost(postId, services().me());
+                    manager.showToast("Restored to your profile.");
+                }
+                else
+                {
+                    services().posts.archivePost(postId, services().me());
+                    manager.showToast("Archived. Only you can see it now.");
+                }
+            }
+            catch (const ValidationException& problem)
+            {
+                manager.showToast(problem.what());
+            }
+            return;
+        }
         if (editMenuButton.wasClicked())
         {
             menuOpen = false;
@@ -666,11 +759,27 @@ void PostDetailScreen::draw(Rectangle area) const
     if (menuOpen)
     {
         Rectangle panel = { area.x + area.width - 188.0f, area.y + 6.0f, 176.0f, 96.0f };
+        if (pinMenuButton.isVisible())
+        {
+            panel.height += 44.0f;   // P9
+        }
+        if (archiveMenuButton.isVisible())
+        {
+            panel.height += 44.0f;
+        }
         Widget::drawRoundedRect({ panel.x, panel.y + 2.0f, panel.width, panel.height }, 12.0f,
                                 Widget::toRaylib(theme.getOverlay(), 0.5f));
         Widget::drawRoundedRect(panel, 12.0f, Widget::toRaylib(theme.getSurface()));
         Widget::drawRoundedOutline(panel, 12.0f, 1.0f, Widget::toRaylib(theme.getBorder()));
         editMenuButton.draw();
+        if (pinMenuButton.isVisible())
+        {
+            pinMenuButton.draw();
+        }
+        if (archiveMenuButton.isVisible())
+        {
+            archiveMenuButton.draw();
+        }
         deleteMenuButton.draw();
     }
 }

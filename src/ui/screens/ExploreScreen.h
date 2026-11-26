@@ -15,6 +15,11 @@
 //     the same PostCard view as the feed, so there is one drawing path.
 //   - Typing in the search box: results update as you type (feature Q1)
 //     in three groups - people, tags and posts (feature Q2).
+//   - Q3: with an empty search box, the recent searches are listed. A search
+//     is remembered when Enter is pressed or a result is opened (not on
+//     every key). Each one can be removed with its x, or all with Clear all.
+//   - Q4: "Suggested for you" lists people followed by the people you
+//     follow (worked out by the SearchEngine), each with a Follow button.
 //
 // All matching is done by the SearchEngine service; this screen only asks
 // and shows. Private and blocked accounts are filtered by the VisibilityRule
@@ -34,6 +39,9 @@ private:
     void findMatches();     // asks the SearchEngine
     void layoutBrowse(Rectangle area, float y);
     void layoutResults(Rectangle area, float y);
+    void rebuildRecentRows();        // Q3: after the history changed
+    void rememberCurrentSearch();    // Q3
+    void followSuggestion(int index);   // Q4
 
     TextBox searchBox;
     ScrollView scroll;
@@ -46,6 +54,20 @@ private:
     std::vector<Button> tiles;        // invisible buttons over the tiles
     float tagsTitleY;
     float gridTitleY;
+
+    // Q3: recent searches (empty search)
+    std::vector<std::string> recentSearches;
+    std::vector<Button> recentRows;           // click = search again
+    std::vector<Button> recentRemoveButtons;  // the x on each row
+    Button clearRecentButton;
+    float recentTitleY;
+
+    // Q4: suggested people (empty search)
+    std::vector<int> suggestedIds;
+    std::vector<int> suggestedCounts;        // how many of your followings follow them
+    std::vector<Button> suggestionRows;      // click = open the profile
+    std::vector<Button> suggestionFollowButtons;
+    float suggestTitleY;
 
     // Results mode (something typed)
     std::vector<int> matchingPeople;  // account Ids

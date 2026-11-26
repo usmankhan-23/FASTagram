@@ -7,6 +7,7 @@
 #include "core/EventHub.h"
 #include "core/InteractionListener.h"
 #include "models/Comment.h"
+#include "models/EventPost.h"
 #include "models/Post.h"
 #include "models/PostHistory.h"
 #include "services/DeletePostAction.h"
@@ -49,13 +50,16 @@ public:
     PostManager& operator=(const PostManager&) = delete;
 
     // --- Files ---
+    // posts.dat is at version 2 (P9 added the archive and pin states). A
+    // version-1 file is still read, and saved again as version 2.
+    static const std::int32_t POSTS_FILE_VERSION = 2;
     bool loadPosts(const FileManager& files);
     bool loadComments(const FileManager& files);   // after loadPosts
     void savePosts(const FileManager& files);
     void saveComments(const FileManager& files);
     // tags.txt: loaded if present and valid, otherwise rebuilt from the posts.
     // Returns false if it had to be rebuilt.
-    bool loadTags(const TextStore& textStore);
+    bool loadTags(const TextStore& textStore);   // P9: archived posts are left out of the index
     void saveTags(const TextStore& textStore);
     bool havePostsChanged() const;
     bool haveCommentsChanged() const;
@@ -73,14 +77,23 @@ public:
     std::vector<Post*> getHomeFeed(int viewerId, const FeedOrder& order) const;
     Post* getPinnedNotice(int viewerId) const;       // newest notice (X2), or nullptr
     std::vector<Post*> getNotices(int viewerId) const;
+    // X3: every event the viewer may see, upcoming first (soonest first),
+    // then the ones that have started (most recent first).
+    std::vector<EventPost*> getEvents(int viewerId) const;
+    // X3: the next event one account (a society) has posted, or nullptr.
+    EventPost* getNextEventBy(int authorId, int viewerId) const;
     std::vector<Post*> getLostAndFound(int viewerId) const;
     std::vector<Post*> getExplorePosts(int viewerId) const;   // F2: public posts
     std::vector<Post*> getPostsBy(int authorId, int viewerId) const;   // R1
     std::vector<Post*> getGroupPosts(int groupId, int viewerId) const; // X6
     std::vector<Post*> getPostsWithTag(const std::string& tag, int viewerId) const;   // Q2
     std::vector<Post*> searchPosts(const std::string& text, int viewerId) const;      // Q2
-    std::vector<std::string> findTags(const std::string& text) const;                 // Q2
-    int countPostsWithTag(const std::string& tag) const;
+    // Q2: tags containing "text" that have at least one post THIS viewer may
+    // discover (the visibility rule decides: a private study group's tags are
+    // only for its members, a private account's for approved followers, ...).
+    std::vector<std::string> findTags(const std::string& text, int viewerId) const;
+    // How many posts with this tag the viewer may discover (popular tags).
+    int countPostsWithTag(const std::string& tag, int viewerId) const;
     std::vector<Comment*> getVisibleComments(const Post& post, int viewerId) const;   // top level
 
     // F4: sorts a list with any FeedOrder functor (newest, most liked, ...).
@@ -94,6 +107,19 @@ public:
     bool toggleCommentLike(int postId, int commentId, int accountId);                       // I3
     void editCaption(int postId, int byAccountId, const std::string& newCaption);           // P5
     bool claimItem(int postId, int byAccountId);                 // X4
+
+    // --- P9: archive and pin to the profile ---
+    // The RULES live here, once for every screen: only the author, never a
+    // study-group post or a notice, and at most MAX_PROFILE_PINS pinned posts
+    // per author. A broken rule throws ValidationException with the reason.
+    static const int MAX_PROFILE_PINS = 3;
+    void archivePost(int postId, int byAccountId);
+    void unarchivePost(int postId, int byAccountId);
+    void pinToProfile(int postId, int byAccountId);
+    void unpinFromProfile(int postId, int byAccountId);
+    int countProfilePins(int authorId) const;
+    // The owner's Archived view: only the owner gets anything back.
+    std::vector<Post*> getArchivedPosts(int ownerId, int viewerId) const;
 
     // --- Deleting (P5, I7) ---
     // Takes the post out and returns an action that can undo it. The caller
@@ -114,6 +140,7 @@ public:
 
 private:
     void rebuildTagIndex();
+    void removeArchivedFromTagIndex();   // P9
     void publishMentions(const std::string& text, int authorId, int postId);
     void removeEverythingOf(int accountId);
 

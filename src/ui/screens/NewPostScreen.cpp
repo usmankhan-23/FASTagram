@@ -8,6 +8,7 @@
 #include "core/Theme.h"
 #include "core/ValidationException.h"
 #include "models/CarouselPost.h"
+#include "models/EventPost.h"
 #include "models/LostFoundPost.h"
 #include "models/NoticePost.h"
 #include "models/PollPost.h"
@@ -69,13 +70,16 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
       lostOrFound(0),
       itemBox("What is it? (e.g. Blue water bottle)"),
       placeBox("Where? (e.g. Library, 2nd floor)"),
+      eventTitleBox("Event title (e.g. Robotics workshop)"),
+      eventWhenBox("Date and time, e.g. 2026-12-01 15:00"),
+      eventVenueBox("Venue (e.g. Lab 3)"),
       shareButton("Share", Button::PRIMARY),
       contentX(0.0f), kindTitleY(0.0f), sectionTitleY(0.0f), zoomLabelY(0.0f), filterTitleY(0.0f),
       strengthLabelY(0.0f), thumbnailsY(0.0f)
 {
     previewTexture = Texture2D{ 0, 0, 0, 0, 0 };
 
-    const char* kindNames[KIND_COUNT] = { "Photo", "Text", "Carousel", "Poll", "Notice", "Lost & Found" };
+    const char* kindNames[KIND_COUNT] = { "Photo", "Text", "Carousel", "Poll", "Notice", "Lost & Found", "Event" };
     for (int i = 0; i < KIND_COUNT; i++)
     {
         kindChips[i] = Button(kindNames[i], Button::CHIP);
@@ -110,6 +114,9 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
     noticeBodyBox.setShowCounter(true);
     itemBox.setMaxLength(LostFoundPost::MAX_NAME_LENGTH);
     placeBox.setMaxLength(LostFoundPost::MAX_NAME_LENGTH);
+    eventTitleBox.setMaxLength(EventPost::MAX_TITLE_LENGTH);
+    eventWhenBox.setMaxLength(16);
+    eventVenueBox.setMaxLength(EventPost::MAX_VENUE_LENGTH);
     zoomSlider.setValue(0.0f);
     strengthSlider.setValue(filterStrength[0]);
 
@@ -487,6 +494,20 @@ float NewPostScreen::layoutLostFoundSection(float x, float y, float width)
     return y;
 }
 
+// X3: title, date and time, venue, and the details (the caption box).
+float NewPostScreen::layoutEventSection(float x, float y, float width)
+{
+    eventTitleBox.setBounds({ x, y, width, FIELD_HEIGHT });
+    y += FIELD_HEIGHT + FIELD_GAP;
+    eventWhenBox.setBounds({ x, y, width, FIELD_HEIGHT });
+    y += FIELD_HEIGHT + FIELD_GAP;
+    eventVenueBox.setBounds({ x, y, width, FIELD_HEIGHT });
+    y += FIELD_HEIGHT + FIELD_GAP;
+    captionBox.setBounds({ x, y, width, FIELD_HEIGHT });
+    y += FIELD_HEIGHT + FIELD_GAP;
+    return y;
+}
+
 // ---------------------------------------------------------------------------
 // Publishing
 // ---------------------------------------------------------------------------
@@ -518,6 +539,9 @@ void NewPostScreen::resetForm()
     optionCount = 2;
     itemBox.setText("");
     placeBox.setText("");
+    eventTitleBox.setText("");
+    eventWhenBox.setText("");
+    eventVenueBox.setText("");
     noticeTitleBox.setText("");
     noticeBodyBox.setText("");
     scroll.scrollToTop();
@@ -553,6 +577,14 @@ void NewPostScreen::share()
         draft.title = itemBox.getText();
         draft.place = placeBox.getText();
         draft.lost = lostOrFound == 0;
+    }
+    else if (kind == PostDraft::EVENT)
+    {
+        // X3: the factory checks the date text; the EventPost checks the rest.
+        draft.title = eventTitleBox.getText();
+        draft.when = eventWhenBox.getText();
+        draft.place = eventVenueBox.getText();
+        draft.caption = captionBox.getText();
     }
     // Pictures saved by THIS share. If publishing fails after saving, they
     // are removed again, so a failed Share leaves no unused files.
@@ -682,6 +714,10 @@ void NewPostScreen::update(Rectangle area)
     {
         y = layoutLostFoundSection(x, y, width);
     }
+    else if (kind == PostDraft::EVENT)
+    {
+        y = layoutEventSection(x, y, width);
+    }
 
     shareButton.setBounds({ x, y, width, static_cast<float>(Theme::BUTTON_HEIGHT) });
     y += Theme::BUTTON_HEIGHT + Theme::SPACE_XL;
@@ -750,6 +786,13 @@ void NewPostScreen::update(Rectangle area)
         lostFoundChips[1].update();
         itemBox.update();
         placeBox.update();
+        captionBox.update();
+    }
+    else if (kind == PostDraft::EVENT)
+    {
+        eventTitleBox.update();
+        eventWhenBox.update();
+        eventVenueBox.update();
         captionBox.update();
     }
     shareButton.update();
@@ -1027,6 +1070,14 @@ void NewPostScreen::draw(Rectangle area) const
         lostFoundChips[1].draw();
         itemBox.draw();
         placeBox.draw();
+        captionBox.draw();
+    }
+    else if (kind == PostDraft::EVENT)
+    {
+        drawSectionTitle("EVENT", contentX, sectionTitleY);
+        eventTitleBox.draw();
+        eventWhenBox.draw();
+        eventVenueBox.draw();
         captionBox.draw();
     }
 

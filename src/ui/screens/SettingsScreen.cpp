@@ -1,7 +1,9 @@
 #include "ui/screens/SettingsScreen.h"
 
+#include "core/FileException.h"
 #include "core/Theme.h"
 #include "ui/screens/ProfileScreen.h"
+#include "ui/screens/RestoreBackupScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SwitchAccountScreen.h"
 #include "ui/widgets/Fonts.h"
@@ -11,17 +13,31 @@ static const float ROW_HEIGHT = 56.0f;
 static const float SECTION_GAP = 26.0f;
 static const float TITLE_HEIGHT = 24.0f;
 
+// T5: the usage reminder choices, in minutes (0 = off).
+static const int USAGE_MINUTES[] = { 0, 15, 30, 60 };
+
 SettingsScreen::SettingsScreen(ScreenManager& screenManager)
     : Screen(screenManager),
       switchAccountRow("", Button::TEXT),
       exportRow("", Button::TEXT),
       logOutRow("", Button::TEXT),
       deleteRow("", Button::TEXT),
+      backupRow("", Button::TEXT),
+      restoreRow("", Button::TEXT),
       contentX(0.0f), contentWidth(0.0f),
-      appearanceTitleY(0.0f), windowTitleY(0.0f), accountTitleY(0.0f), aboutTitleY(0.0f),
+      appearanceTitleY(0.0f), windowTitleY(0.0f), usageTitleY(0.0f), accountTitleY(0.0f), dataTitleY(0.0f), aboutTitleY(0.0f),
       darkRow({ 0, 0, 0, 0 }), fullScreenRow({ 0, 0, 0, 0 }), overlayRow({ 0, 0, 0, 0 }),
-      privateRow({ 0, 0, 0, 0 }), windowInfoY(0.0f)
+      privateRow({ 0, 0, 0, 0 }), usageRow({ 0, 0, 0, 0 }), windowInfoY(0.0f)
 {
+    for (int i = 0; i < USAGE_CHOICE_COUNT; i++)
+    {
+        std::string text = "Off";
+        if (USAGE_MINUTES[i] > 0)
+        {
+            text = std::to_string(USAGE_MINUTES[i]) + " min";
+        }
+        usageChips[i] = Button(text, Button::CHIP);
+    }
     darkThemeToggle.setOn(Theme::isDarkMode());
     fullScreenToggle.setOn(IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE));
     overlayToggle.setOn(Widget::isLayoutOverlayOn());
@@ -106,6 +122,22 @@ void SettingsScreen::update(Rectangle area)
     windowInfoY = y;
     y += 34.0f + SECTION_GAP;   // room for two lines of hint text
 
+    // T5: the usage reminder, chips on the right of one row.
+    usageTitleY = y;
+    y += TITLE_HEIGHT;
+    usageRow = { x, y, width, ROW_HEIGHT };
+    float chipX = x + width - Theme::SPACE_M;
+    for (int i = USAGE_CHOICE_COUNT - 1; i >= 0; i--)
+    {
+        float chipWidth = Fonts::measureWidth(usageChips[i].getText(), Theme::FONT_CAPTION + 1) + 22.0f;
+        chipX -= chipWidth;
+        usageChips[i].setBounds({ chipX, y + (ROW_HEIGHT - Theme::BUTTON_HEIGHT_SMALL) / 2.0f, chipWidth,
+                                  static_cast<float>(Theme::BUTTON_HEIGHT_SMALL) });
+        chipX -= Theme::SPACE_XS;
+        usageChips[i].setSelected(USAGE_MINUTES[i] == services().usageClock.getLimitMinutes());
+    }
+    y += ROW_HEIGHT + SECTION_GAP;
+
     accountTitleY = y;
     y += TITLE_HEIGHT;
     privateRow = { x, y, width, ROW_HEIGHT };
@@ -118,6 +150,14 @@ void SettingsScreen::update(Rectangle area)
     logOutRow.setBounds({ x, y, width, ROW_HEIGHT });
     y += ROW_HEIGHT;
     deleteRow.setBounds({ x, y, width, ROW_HEIGHT });
+    y += ROW_HEIGHT + SECTION_GAP;
+
+    // D4: backup and restore
+    dataTitleY = y;
+    y += TITLE_HEIGHT;
+    backupRow.setBounds({ x, y, width, ROW_HEIGHT });
+    y += ROW_HEIGHT;
+    restoreRow.setBounds({ x, y, width, ROW_HEIGHT });
     y += ROW_HEIGHT + SECTION_GAP;
 
     aboutTitleY = y;
@@ -133,10 +173,16 @@ void SettingsScreen::update(Rectangle area)
     fullScreenToggle.update();
     overlayToggle.update();
     privateToggle.update();
+    for (int i = 0; i < USAGE_CHOICE_COUNT; i++)
+    {
+        usageChips[i].update();
+    }
     switchAccountRow.update();
     exportRow.update();
     logOutRow.update();
     deleteRow.update();
+    backupRow.update();
+    restoreRow.update();
     scroll.endInput();
 
     // Feature T1: one static Theme for the whole program. Switching it here
@@ -175,6 +221,23 @@ void SettingsScreen::update(Rectangle area)
             manager.showToast("Your account is now public.");
         }
     }
+    // T5: the chosen time is kept by the UsageClock; the Application saves it
+    // in config.txt (usage_limit_minutes).
+    for (int i = 0; i < USAGE_CHOICE_COUNT; i++)
+    {
+        if (usageChips[i].wasClicked() && USAGE_MINUTES[i] != services().usageClock.getLimitMinutes())
+        {
+            services().usageClock.setLimitMinutes(USAGE_MINUTES[i]);
+            if (USAGE_MINUTES[i] == 0)
+            {
+                manager.showToast("Usage reminder is off.");
+            }
+            else
+            {
+                manager.showToast("You will be reminded after " + std::to_string(USAGE_MINUTES[i]) + " minutes.");
+            }
+        }
+    }
     if (switchAccountRow.wasClicked())
     {
         manager.push(new SwitchAccountScreen(manager));
@@ -182,6 +245,23 @@ void SettingsScreen::update(Rectangle area)
     if (exportRow.wasClicked())
     {
         ProfileScreen::exportSummary(manager, services().me());
+    }
+    // D4: the Application saves everything and the FileManager copies it.
+    if (backupRow.wasClicked())
+    {
+        try
+        {
+            std::string name = services().backups.makeBackup();
+            manager.showToast("Backup saved: " + RestoreBackupScreen::describeBackup(name));
+        }
+        catch (const FileException& problem)
+        {
+            manager.showToast(std::string("Backup failed: ") + problem.what());
+        }
+    }
+    if (restoreRow.wasClicked())
+    {
+        manager.push(new RestoreBackupScreen(manager));
     }
     if (logOutRow.wasClicked())
     {
@@ -254,12 +334,25 @@ void SettingsScreen::draw(Rectangle area) const
                         Widget::toRaylib(theme.getTextMuted()));
     }
 
+    drawSectionTitle("USAGE REMINDER", contentX, usageTitleY);
+    Widget::drawRoundedRect(usageRow, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
+    Fonts::drawText("Remind me after", usageRow.x + Theme::SPACE_L, usageRow.y + (ROW_HEIGHT - Theme::FONT_BODY) / 2.0f,
+                    Theme::FONT_BODY, Widget::toRaylib(theme.getTextMain()));
+    for (int i = 0; i < USAGE_CHOICE_COUNT; i++)
+    {
+        usageChips[i].draw();
+    }
+
     drawSectionTitle("ACCOUNT", contentX, accountTitleY);
     drawToggleRow(privateRow, "Private account", "Only approved followers see your posts", privateToggle);
     drawLinkRow(switchAccountRow, "Switch account", false);
     drawLinkRow(exportRow, "Export profile summary", false);
     drawLinkRow(logOutRow, "Log out", false);
     drawLinkRow(deleteRow, "Delete account", true);
+
+    drawSectionTitle("DATA", contentX, dataTitleY);
+    drawLinkRow(backupRow, "Back up data now", false);
+    drawLinkRow(restoreRow, "Restore a backup", false);
 
     drawSectionTitle("ABOUT", contentX, aboutTitleY);
     Fonts::drawText("FASTagram - Object-Oriented Programming semester project", contentX + 4.0f,

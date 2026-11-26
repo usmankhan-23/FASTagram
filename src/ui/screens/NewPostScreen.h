@@ -46,7 +46,7 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    static const int KIND_COUNT = 6;     // in the order of PostDraft::Kind
+    static const int KIND_COUNT = 7;     // in the order of PostDraft::Kind
     static const int FILTER_COUNT = 4;   // Grayscale, Brightness, Contrast, Blur
     static const int MAX_POLL_OPTIONS = 4;
 
@@ -64,6 +64,7 @@ private:
     float layoutPictureSection(float x, float y, float width);
     float layoutPollSection(float x, float y, float width);
     float layoutLostFoundSection(float x, float y, float width);
+    float layoutEventSection(float x, float y, float width);   // X3
     void share();
     void resetForm();
     void drawPictureSection() const;
@@ -125,6 +126,11 @@ private:
     int lostOrFound;          // 0 = Lost, 1 = Found
     TextBox itemBox;
     TextBox placeBox;
+
+    // Event (feature X3)
+    TextBox eventTitleBox;
+    TextBox eventWhenBox;      // "2026-12-01 15:00"
+    TextBox eventVenueBox;
 
     Button shareButton;
 

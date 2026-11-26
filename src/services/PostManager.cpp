@@ -45,22 +45,32 @@ bool PostManager::loadPosts(const FileManager& files)
     {
         throw FileException("Could not open posts.dat.");
     }
-    int count = files.readHeader(in);
+    std::int32_t version = 0;
+    int count = files.readHeader(in, POSTS_FILE_VERSION, version);
+    // P9: every post reads its record in the layout of this file's version.
+    Post::setLoadingVersion(version);
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
-        std::string bytes = files.readRecordBytes(in, tag);
-        Post* post = PostFactory::createEmpty(tag);   // the factory resolves the tag
+        Post* post = nullptr;
         try
         {
+            std::string bytes = files.readRecordBytes(in, tag);
+            post = PostFactory::createEmpty(tag);   // the factory resolves the tag
             files.readRecordInto(bytes, *post, "posts.dat");
         }
         catch (const FileException&)
         {
             delete post;
+            Post::setLoadingVersion(Post::RECORD_VERSION);
             throw;
         }
         posts.push_back(post);
+    }
+    Post::setLoadingVersion(Post::RECORD_VERSION);
+    if (version < POSTS_FILE_VERSION)
+    {
+        postsChanged = true;   // an old file: save it again in the new layout
     }
     return true;
 }
@@ -124,7 +134,7 @@ bool PostManager::loadComments(const FileManager& files)
 void PostManager::savePosts(const FileManager& files)
 {
     std::ofstream out(files.getTempFilePath("posts.dat"), std::ios::binary);
-    files.writeHeader(out, static_cast<std::int32_t>(posts.size()));
+    files.writeHeader(out, static_cast<std::int32_t>(posts.size()), POSTS_FILE_VERSION);
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         files.writeRecord(out, posts[i]->getTypeTag(), *posts[i]);
@@ -180,6 +190,7 @@ bool PostManager::loadTags(const TextStore& textStore)
     {
         if (textStore.loadTags(tagIndex))
         {
+            removeArchivedFromTagIndex();   // P9: an older tags.txt may still list them
             return true;
         }
     }
@@ -189,6 +200,35 @@ bool PostManager::loadTags(const TextStore& textStore)
     }
     rebuildTagIndex();
     return false;
+}
+
+// P9: drops the Ids of archived posts from the tag index (and tags that
+// are left without posts). Marks tags.txt for saving if anything changed.
+void PostManager::removeArchivedFromTagIndex()
+{
+    std::map<std::string, std::vector<int>> cleaned;
+    bool removedSomething = false;
+    std::map<std::string, std::vector<int>>::const_iterator item;
+    for (item = tagIndex.begin(); item != tagIndex.end(); ++item)
+    {
+        for (std::size_t i = 0; i < item->second.size(); i++)
+        {
+            Post* post = findPost(item->second[i]);
+            if (post != nullptr && post->isArchived())
+            {
+                removedSomething = true;
+            }
+            else
+            {
+                cleaned[item->first].push_back(item->second[i]);
+            }
+        }
+    }
+    if (removedSomething)
+    {
+        tagIndex = cleaned;
+        tagsChanged = true;
+    }
 }
 
 void PostManager::saveTags(const TextStore& textStore)
@@ -217,6 +257,12 @@ void PostManager::rebuildTagIndex()
     tagIndex.clear();
     for (std::size_t i = 0; i < posts.size(); i++)
     {
+        // P9: an archived post is hidden everywhere, so its tags are not in
+        // the index either (no tag suggestion, no popular-tag count).
+        if (posts[i]->isArchived())
+        {
+            continue;
+        }
         // The ONE text parser (P6) finds the tags.
         std::vector<std::string> tags = TextParser::findTags(posts[i]->getSearchText());
         for (std::size_t t = 0; t < tags.size(); t++)
@@ -359,12 +405,77 @@ std::vector<Post*> PostManager::getNotices(int viewerId) const
     return list;
 }
 
+std::vector<EventPost*> PostManager::getEvents(int viewerId) const
+{
+    Time now = Time::now();
+    std::vector<EventPost*> upcoming;
+    std::vector<EventPost*> started;
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        // Only posts with the event tag are events, so the cast is safe.
+        if (posts[i]->getTypeTag() == Post::TAG_EVENT && !posts[i]->isArchived() &&
+            visibility.canSeePost(viewerId, *posts[i]))
+        {
+            EventPost* event = static_cast<EventPost*>(posts[i]);
+            if (event->hasStarted(now))
+            {
+                started.push_back(event);
+            }
+            else
+            {
+                upcoming.push_back(event);
+            }
+        }
+    }
+    // Insertion sort by start time: upcoming soonest first, started latest first.
+    for (std::size_t i = 1; i < upcoming.size(); i++)
+    {
+        for (std::size_t j = i; j > 0 && upcoming[j]->getStartsAt() < upcoming[j - 1]->getStartsAt(); j--)
+        {
+            EventPost* swapEvent = upcoming[j];
+            upcoming[j] = upcoming[j - 1];
+            upcoming[j - 1] = swapEvent;
+        }
+    }
+    for (std::size_t i = 1; i < started.size(); i++)
+    {
+        for (std::size_t j = i; j > 0 && started[j - 1]->getStartsAt() < started[j]->getStartsAt(); j--)
+        {
+            EventPost* swapEvent = started[j];
+            started[j] = started[j - 1];
+            started[j - 1] = swapEvent;
+        }
+    }
+    for (std::size_t i = 0; i < started.size(); i++)
+    {
+        upcoming.push_back(started[i]);
+    }
+    return upcoming;
+}
+
+EventPost* PostManager::getNextEventBy(int authorId, int viewerId) const
+{
+    std::vector<EventPost*> list = getEvents(viewerId);
+    Time now = Time::now();
+    for (std::size_t i = 0; i < list.size(); i++)
+    {
+        // The list starts with the upcoming events, soonest first.
+        if (list[i]->getAuthorId() == authorId && !list[i]->hasStarted(now) &&
+            list[i]->getGroupId() == Post::NO_GROUP)
+        {
+            return list[i];
+        }
+    }
+    return nullptr;
+}
+
 std::vector<Post*> PostManager::getLostAndFound(int viewerId) const
 {
     std::vector<Post*> list;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        if (posts[i]->getTypeTag() == Post::TAG_LOST_FOUND && visibility.canSeePost(viewerId, *posts[i]))
+        if (posts[i]->getTypeTag() == Post::TAG_LOST_FOUND && !posts[i]->isArchived() &&
+            visibility.canSeePost(viewerId, *posts[i]))
         {
             list.push_back(posts[i]);
         }
@@ -404,13 +515,32 @@ std::vector<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
     }
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        if (posts[i]->getAuthorId() == authorId && posts[i]->getGroupId() == Post::NO_GROUP)
+        // P9: archived posts only appear in the owner's Archived view.
+        if (posts[i]->getAuthorId() == authorId && posts[i]->getGroupId() == Post::NO_GROUP &&
+            !posts[i]->isArchived())
         {
             list.push_back(posts[i]);
         }
     }
     sortPosts(list, NewestFirstOrder());
-    return list;
+
+    // P9: the posts pinned to the profile come first (each part stays newest first).
+    std::vector<Post*> pinnedFirst;
+    for (std::size_t i = 0; i < list.size(); i++)
+    {
+        if (list[i]->isPinnedToProfile())
+        {
+            pinnedFirst.push_back(list[i]);
+        }
+    }
+    for (std::size_t i = 0; i < list.size(); i++)
+    {
+        if (!list[i]->isPinnedToProfile())
+        {
+            pinnedFirst.push_back(list[i]);
+        }
+    }
+    return pinnedFirst;
 }
 
 std::vector<Post*> PostManager::getGroupPosts(int groupId, int viewerId) const
@@ -473,7 +603,7 @@ std::vector<Post*> PostManager::searchPosts(const std::string& text, int viewerI
     return list;
 }
 
-std::vector<std::string> PostManager::findTags(const std::string& text) const
+std::vector<std::string> PostManager::findTags(const std::string& text, int viewerId) const
 {
     std::string wanted = TextParser::toLowercase(text);
     if (!wanted.empty() && wanted[0] == '#')
@@ -484,7 +614,8 @@ std::vector<std::string> PostManager::findTags(const std::string& text) const
     std::map<std::string, std::vector<int>>::const_iterator item;
     for (item = tagIndex.begin(); item != tagIndex.end(); ++item)
     {
-        if (item->first.find(wanted) != std::string::npos && !item->second.empty())
+        // Only a tag the viewer can see a post of (no hints about hidden posts).
+        if (item->first.find(wanted) != std::string::npos && countPostsWithTag(item->first, viewerId) > 0)
         {
             result.push_back(item->first);
         }
@@ -492,14 +623,25 @@ std::vector<std::string> PostManager::findTags(const std::string& text) const
     return result;
 }
 
-int PostManager::countPostsWithTag(const std::string& tag) const
+int PostManager::countPostsWithTag(const std::string& tag, int viewerId) const
 {
     std::map<std::string, std::vector<int>>::const_iterator found = tagIndex.find(TextParser::toLowercase(tag));
     if (found == tagIndex.end())
     {
         return 0;
     }
-    return static_cast<int>(found->second.size());
+    // The same rule as the tag page (getPostsWithTag): only posts this viewer
+    // may discover are counted.
+    int count = 0;
+    for (std::size_t i = 0; i < found->second.size(); i++)
+    {
+        Post* post = findPost(found->second[i]);
+        if (post != nullptr && visibility.showsInDiscovery(viewerId, *post))
+        {
+            count++;
+        }
+    }
+    return count;
 }
 
 std::vector<Comment*> PostManager::getVisibleComments(const Post& post, int viewerId) const
@@ -649,6 +791,109 @@ void PostManager::editCaption(int postId, int byAccountId, const std::string& ne
     events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, ""));
 }
 
+// ---------------------------------------------------------------------------
+// P9: archive and pin to the profile
+// ---------------------------------------------------------------------------
+
+// The checks every P9 step shares. Returns the post, or throws.
+static Post* checkOwnProfilePost(Post* post, int byAccountId)
+{
+    if (post == nullptr)
+    {
+        throw ValidationException("This post no longer exists.");
+    }
+    if (post->getAuthorId() != byAccountId)
+    {
+        throw ValidationException("Only the author can archive or pin this post.");
+    }
+    if (post->getGroupId() != Post::NO_GROUP)
+    {
+        throw ValidationException("Study-group posts cannot be archived or pinned.");
+    }
+    if (post->isPinned())
+    {
+        throw ValidationException("Notices cannot be archived or pinned.");
+    }
+    return post;
+}
+
+void PostManager::archivePost(int postId, int byAccountId)
+{
+    Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    post->archive();   // the defined step (also unpins)
+    postsChanged = true;
+    rebuildTagIndex();
+    events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, "archived"));
+}
+
+void PostManager::unarchivePost(int postId, int byAccountId)
+{
+    Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    post->unarchive();
+    postsChanged = true;
+    rebuildTagIndex();
+    events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, "restored from the archive"));
+}
+
+int PostManager::countProfilePins(int authorId) const
+{
+    int count = 0;
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        if (posts[i]->getAuthorId() == authorId && posts[i]->isPinnedToProfile())
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
+void PostManager::pinToProfile(int postId, int byAccountId)
+{
+    Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    if (post->isPinnedToProfile())
+    {
+        return;   // already pinned
+    }
+    if (post->isArchived())
+    {
+        throw ValidationException("An archived post cannot be pinned.");
+    }
+    if (countProfilePins(byAccountId) >= MAX_PROFILE_PINS)
+    {
+        throw ValidationException("You can pin at most " + std::to_string(MAX_PROFILE_PINS) + " posts.");
+    }
+    post->pinToProfile();   // the defined step
+    postsChanged = true;
+    events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, "pinned to the profile"));
+}
+
+void PostManager::unpinFromProfile(int postId, int byAccountId)
+{
+    Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    post->unpinFromProfile();
+    postsChanged = true;
+    events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, "unpinned"));
+}
+
+std::vector<Post*> PostManager::getArchivedPosts(int ownerId, int viewerId) const
+{
+    std::vector<Post*> list;
+    if (ownerId != viewerId)
+    {
+        return list;   // nobody else ever sees someone's archive
+    }
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        if (posts[i]->getAuthorId() == ownerId && posts[i]->isArchived())
+        {
+            list.push_back(posts[i]);
+        }
+    }
+    sortPosts(list, NewestFirstOrder());
+    return list;
+}
+
 bool PostManager::claimItem(int postId, int byAccountId)
 {
     Post* item = findPost(postId);
@@ -736,7 +981,8 @@ int PostManager::countPostsBy(int authorId) const
     int count = 0;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        if (posts[i]->getAuthorId() == authorId && posts[i]->getGroupId() == Post::NO_GROUP)
+        if (posts[i]->getAuthorId() == authorId && posts[i]->getGroupId() == Post::NO_GROUP &&
+            !posts[i]->isArchived())   // P9: archived posts are not shown, so not counted
         {
             count++;
         }

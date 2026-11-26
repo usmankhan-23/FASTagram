@@ -93,6 +93,8 @@ private:
     bool menuOpen;
     Button editMenuButton;
     Button deleteMenuButton;
+    Button pinMenuButton;       // P9: "Pin to profile" / "Unpin from profile"
+    Button archiveMenuButton;   // P9: "Archive" / "Restore from archive"
     bool editing;
     TextBox captionEditBox;
     Button saveEditButton;

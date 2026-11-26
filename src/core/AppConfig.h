@@ -30,10 +30,10 @@ public:
     int getWindowHeight() const;
     void setWindowSize(int width, int height);
 
-    // Usage limit in minutes (0 = no limit). Kept because the handbook
-    // lists it in config.txt; the reminder itself (T5) is an Advanced
-    // feature that this project did not choose.
+    // T5: usage limit in minutes (0 = no reminder). The UsageClock uses it;
+    // the Settings screen changes it.
     int getUsageLimitMinutes() const;
+    void setUsageLimitMinutes(int minutes);
 
     // Next free Id for a record kind, e.g. "account", "post".
     // Returns 1 if the kind has never been saved.

@@ -50,6 +50,15 @@ int AppConfig::getUsageLimitMinutes() const
     return usageLimitMinutes;
 }
 
+void AppConfig::setUsageLimitMinutes(int minutes)
+{
+    if (minutes < 0)
+    {
+        minutes = 0;   // 0 = no reminder
+    }
+    usageLimitMinutes = minutes;
+}
+
 int AppConfig::getNextId(const std::string& kind) const
 {
     // map::find returns end() if the key is not in the map.

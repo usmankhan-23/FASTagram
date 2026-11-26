@@ -153,6 +153,90 @@ std::string Time::toDateTimeText() const
     return toDateText() + " " + hourText + ":" + minuteText;
 }
 
+std::string Time::toInputText() const
+{
+    int year = 0;
+    int month = 0;
+    int day = 0;
+    int hour = 0;
+    int minute = 0;
+    toLocalParts(year, month, day, hour, minute);
+    int parts[4] = { month, day, hour, minute };
+    std::string twoDigits[4];
+    for (int i = 0; i < 4; i++)
+    {
+        twoDigits[i] = std::to_string(parts[i]);
+        if (parts[i] < 10)
+        {
+            twoDigits[i] = "0" + twoDigits[i];
+        }
+    }
+    return std::to_string(year) + "-" + twoDigits[0] + "-" + twoDigits[1] + " " + twoDigits[2] + ":" +
+           twoDigits[3];
+}
+
+// Reads the digits text[start] .. text[start + count - 1] as a number,
+// or returns -1 if one of them is not a digit.
+static int readDigits(const std::string& text, std::size_t start, std::size_t count)
+{
+    int value = 0;
+    for (std::size_t i = start; i < start + count; i++)
+    {
+        if (text[i] < '0' || text[i] > '9')
+        {
+            return -1;
+        }
+        value = value * 10 + (text[i] - '0');
+    }
+    return value;
+}
+
+bool Time::parseDateTime(const std::string& text, Time& result)
+{
+    // Exactly "YYYY-MM-DD HH:MM": 16 characters with the separators in place.
+    if (text.size() != 16 || text[4] != '-' || text[7] != '-' || text[10] != ' ' || text[13] != ':')
+    {
+        return false;
+    }
+    int year = readDigits(text, 0, 4);
+    int month = readDigits(text, 5, 2);
+    int day = readDigits(text, 8, 2);
+    int hour = readDigits(text, 11, 2);
+    int minute = readDigits(text, 14, 2);
+    if (year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || hour < 0 || hour > 23 ||
+        minute < 0 || minute > 59)
+    {
+        return false;
+    }
+    // The days of each month; February has 29 in a leap year.
+    int daysInMonth[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    bool leapYear = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    if (leapYear)
+    {
+        daysInMonth[1] = 29;
+    }
+    if (day > daysInMonth[month - 1])
+    {
+        return false;   // e.g. 31 April or 29 February 2027
+    }
+
+    // mktime turns local date parts into seconds since 1970.
+    std::tm parts = {};
+    parts.tm_year = year - 1900;
+    parts.tm_mon = month - 1;
+    parts.tm_mday = day;
+    parts.tm_hour = hour;
+    parts.tm_min = minute;
+    parts.tm_isdst = -1;   // let the system decide about summer time
+    std::time_t value = std::mktime(&parts);
+    if (value == static_cast<std::time_t>(-1))
+    {
+        return false;
+    }
+    result = Time(static_cast<std::int64_t>(value));
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // Non-member friend operators.
 // They are not inside the class, but "friend" (declared in Time.h)

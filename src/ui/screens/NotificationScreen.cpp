@@ -31,6 +31,7 @@ void NotificationScreen::refresh()
     iconNames.clear();
     times.clear();
     unread.clear();
+    postUnavailable.clear();
     rows.clear();
 
     std::vector<Notification*> list = app.notifications.getNotificationsFor(app.me());
@@ -43,6 +44,8 @@ void NotificationScreen::refresh()
         iconNames.push_back(notification->getIconName());  // ... and its own icon
         times.push_back(notification->getCreatedAt().labelSince(Time::now()));
         unread.push_back(!notification->isRead());
+        // -1 = not about a post (e.g. a follow).
+        postUnavailable.push_back(notification->getPostId() != -1 && !canOpenPost(notification->getPostId()));
         rows.push_back(Button("", Button::TEXT));
     }
 }
@@ -88,8 +91,22 @@ void NotificationScreen::onConfirmResult(int requestId, bool confirmed)
 
 // --- NotificationNavigator (called by a notification's own onClick) ---
 
+// The post screen opens only a post that exists and that the visibility rule
+// lets this viewer see (an archived post: its author only, P9).
+bool NotificationScreen::canOpenPost(int postId) const
+{
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    return post != nullptr && app.visibility.canSeePost(app.me(), *post);
+}
+
 void NotificationScreen::openPost(int postId)
 {
+    if (!canOpenPost(postId))
+    {
+        manager.showToast("This post is no longer available.");
+        return;
+    }
     Screen::openPost(postId);
 }
 
@@ -239,7 +256,12 @@ void NotificationScreen::draw(Rectangle area) const
             Fonts::drawText(lines[line], textX, box.y + 14.0f + line * 18.0f, Theme::FONT_CAPTION + 1,
                             Widget::toRaylib(theme.getTextMain()), line == 0 && unread[i]);
         }
-        Fonts::drawText(times[i], textX, box.y + 50.0f, Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
+        std::string timeLine = times[i];
+        if (postUnavailable[i])
+        {
+            timeLine += "  -  Post no longer available";
+        }
+        Fonts::drawText(timeLine, textX, box.y + 50.0f, Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
 
         if (unread[i])
         {

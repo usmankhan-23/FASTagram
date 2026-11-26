@@ -1,7 +1,10 @@
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
+
+#include "core/SearchHistory.h"
 
 #include "models/Account.h"
 #include "services/PostManager.h"
@@ -16,6 +19,10 @@
 //    "i26-1234"). Blocked accounts never appear (R4).
 // Q2 find posts and tags: captions are searched; tags use the same text
 //    parser as P6 and the tag index from tags.txt.
+// Q3 recent searches: one bounded SearchHistory per account, in memory for
+//    this run only (no file).
+// Q4 suggested people: people followed by the people you follow. The
+//    algorithm lives here, not in a screen.
 class SearchEngine
 {
 public:
@@ -24,13 +31,30 @@ public:
 
     std::vector<Account*> findPeople(const std::string& query, int viewerId) const;
     std::vector<Post*> findPosts(const std::string& query, int viewerId) const;
-    std::vector<std::string> findTags(const std::string& query) const;
+    std::vector<std::string> findTags(const std::string& query, int viewerId) const;   // Q2, viewer-aware
 
     // Q1: does this account match the query? (also used by the people lists, R3)
     bool matchesPerson(const Account& account, const std::string& query) const;
+
+    // Q3: recent searches of one account (newest first).
+    void rememberSearch(int accountId, const std::string& query);
+    const std::vector<std::string>& getRecentSearches(int accountId) const;
+    void removeRecentSearch(int accountId, int index);
+    void clearRecentSearches(int accountId);
+
+    // Q4: up to maxCount account Ids, best first. A candidate is followed by
+    // people the viewer follows; the viewer, accounts the viewer already
+    // follows or has asked to follow, deleted accounts and accounts blocked
+    // either way are left out. Ranked by how many of the viewer's followings
+    // follow them; equal counts: the smaller account Id first.
+    std::vector<int> suggestPeople(int viewerId, int maxCount) const;
+
+    // Q4: how many accounts the viewer follows also follow this account.
+    int countFollowedByFollowings(int viewerId, int accountId) const;
 
 private:
     const UserManager& users;
     const PostManager& posts;
     const VisibilityRule& visibility;
+    std::map<int, SearchHistory> histories;   // Q3: account Id -> its recent searches
 };

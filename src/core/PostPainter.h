@@ -43,4 +43,9 @@ public:
     // A lost-and-found item (X4).
     virtual void showLostFound(const std::string& itemName, const std::string& place,
                                bool lost, bool claimed) = 0;
+
+    // An event (X3): title, date and time, venue, the three answer counts,
+    // this viewer's answer (-1 = none) and whether it has already started.
+    virtual void showEvent(const std::string& title, const std::string& when, const std::string& venue,
+                           int going, int maybe, int cannotGo, int myAnswer, bool started) = 0;
 };

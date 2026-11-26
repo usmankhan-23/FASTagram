@@ -36,6 +36,7 @@ class PostCard : public Widget, public PostPainter
 {
 public:
     static const int MAX_POLL_OPTIONS = 4;
+    static const int RSVP_COUNT = 3;   // X3: Going, Maybe, Can't go
 
     PostCard();
 
@@ -58,6 +59,8 @@ public:
     void showNotice(const std::string& title) override;
     void showLostFound(const std::string& itemName, const std::string& place,
                        bool lost, bool claimed) override;
+    void showEvent(const std::string& title, const std::string& when, const std::string& venue,
+                   int going, int maybe, int cannotGo, int myAnswer, bool started) override;
 
     // --- Layout and input ---
     float layoutCard(float x, float y, float width);
@@ -69,7 +72,7 @@ public:
     bool wasAuthorClicked() const;
     bool wasBodyClicked() const;        // e.g. the pinned notice opens the campus board
     bool wasLikeChanged() const;        // the screen calls PostManager::toggleLike
-    int getVoteRequested() const;       // poll option clicked, or -1
+    int getVoteRequested() const;       // poll option or event answer (X3) clicked, or -1
     std::string getClickedLink() const; // "#tag" or "@name", or "" if none
 
     // Draws a small square preview of a post, used by grids (Explore and
@@ -80,7 +83,7 @@ protected:
     int getHoverCursor() const override;   // the card itself is not a button
 
 private:
-    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND };
+    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT };
 
     void toggleLike();
     float layoutCaption(float x, float y, float width, int fontSize);
@@ -108,7 +111,11 @@ private:
     int currentPicture;
     std::vector<std::string> pollOptions;
     std::vector<int> pollVotes;
-    int myVote;               // -1 = not voted yet
+    int myVote;               // -1 = not voted yet (also the viewer's event answer, X3)
+    std::string eventWhen;    // X3
+    int eventCounts[RSVP_COUNT];
+    bool eventStarted;
+    bool profilePinned;       // P9: shown with a pin on the profile grid
     bool showCommentLink;
 
     // Widgets inside the card (composition)
@@ -118,6 +125,7 @@ private:
     Button previousButton;
     Button nextButton;
     Button pollButtons[MAX_POLL_OPTIONS];
+    Button rsvpButtons[RSVP_COUNT];   // X3
 
     // Layout results (worked out in layoutCard, used by update and draw)
     Rectangle avatarArea;

@@ -4,6 +4,7 @@
 #include <istream>
 #include <ostream>
 #include <string>
+#include <vector>
 
 #include "core/Serializable.h"
 
@@ -17,6 +18,8 @@
 //   2. Writing and checking the header at the start of every .dat file.
 //   3. Writing and reading records (type tag + size + the object's bytes).
 //   4. Safe saving: write a temporary file first, then swap it in.
+//   5. D4 backup and restore: copying the data files into a backup folder
+//      and back again. No screen ever touches the files (handbook D4).
 //
 // How a manager saves a file:
 //   std::ofstream out(fileManager.getTempFilePath("posts.dat"), std::ios::binary);
@@ -100,6 +103,45 @@ public:
     // is repaired without keeping a separate list of file names.
     void restoreMissingFilesFromBackups() const;
 
+    // --- D4: backup and restore -----------------------------------------
+    // A backup is a folder inside data/backups, named "<seconds>_backup"
+    // (the time it was made), holding a copy of every data file. A restore
+    // is only SCHEDULED while the program runs (a small marker file); it is
+    // carried out at the next start, before anything is loaded, because
+    // the data in memory would otherwise be saved over it on exit.
+
+    // Copies every data file into a new backup folder and returns its name.
+    // The caller saves all data first. Throws FileException (and removes
+    // the half-made folder) if a copy fails or a required file is missing.
+    std::string createBackup() const;
+
+    // The backup folder names, newest first.
+    std::vector<std::string> listBackups() const;
+
+    // Full path of a backup folder (ends with a slash).
+    std::string getBackupFolderPath(const std::string& backupName) const;
+
+    // Checks a backup WITHOUT changing anything: every required file is
+    // there, and every .dat file has a correct header ("FTG1", a known
+    // version) and complete records with nothing left over. Throws a
+    // FileException that names the problem.
+    void validateBackup(const std::string& backupName) const;
+
+    // The marker for a restore at the next start.
+    void scheduleRestore(const std::string& backupName) const;
+    std::string getScheduledRestore() const;   // "" if none
+    void cancelScheduledRestore() const;
+
+    // Carries out a restore (called at startup, after validateBackup):
+    //   1. the current data is copied to a safety folder ("<seconds>_before-restore");
+    //   2. each file of the backup replaces the current one with the safe
+    //      temp-file-and-rename save above.
+    // If a copy fails, the safety copy is put back and a FileException is
+    // thrown. Returns the safety folder's name. Running it again with the
+    // same backup gives the same result, so an interrupted restore can
+    // simply be repeated at the next start.
+    std::string applyRestore(const std::string& backupName) const;
+
 private:
     // Path of the backup file kept during a save, e.g. "../data/posts.dat.bak".
     std::string getBackupFilePath(const std::string& fileName) const;
@@ -108,6 +150,12 @@ private:
     // a problem while checking (e.g. no permission) becomes a FileException,
     // so every error from this class is the same, easy-to-catch type.
     bool pathExists(const std::string& path) const;
+
+    // D4 helpers
+    std::string getBackupsRoot() const;                       // data/backups/
+    std::string makeNewBackupFolder(const std::string& kind) const;
+    void copyDataFilesInto(const std::string& folderName) const;
+    void copyBackupIntoData(const std::string& folderPath) const;
 
     std::string dataFolder;
 };

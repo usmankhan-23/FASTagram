@@ -129,6 +129,9 @@
     <ClInclude Include="src\core\RollNumber.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
+    <ClInclude Include="src\core\SearchHistory.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
     <ClInclude Include="src\core\Serializable.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
@@ -145,6 +148,12 @@
       <Filter>Header Files\core</Filter>
     </ClInclude>
     <ClInclude Include="src\core\Time.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\UsageClock.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\UsageListener.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
     <ClInclude Include="src\core\ValidationException.h">
@@ -178,6 +187,9 @@
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\DeliveryStatus.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\EventPost.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\FacultyAccount.h">
@@ -276,6 +288,9 @@
     <ClInclude Include="src\services\AppServices.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\BackupController.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\BadgeManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -318,6 +333,9 @@
     <ClInclude Include="src\services\NotificationManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\NotificationObserver.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\PostDraft.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -347,6 +365,9 @@
     </ClInclude>
     <ClInclude Include="src\services\VisibilityRule.h">
       <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ArchivedPostsScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\BackAction.h">
       <Filter>Header Files\ui\screens</Filter>
@@ -397,6 +418,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\ProfileScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\RestoreBackupScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\Screen.h">
@@ -530,6 +554,9 @@
     <ClCompile Include="src\core\RollNumber.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
+    <ClCompile Include="src\core\SearchHistory.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\Session.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
@@ -543,6 +570,9 @@
       <Filter>Source Files\core</Filter>
     </ClCompile>
     <ClCompile Include="src\core\Time.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\UsageClock.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
     <ClCompile Include="src\core\ValidationException.cpp">
@@ -573,6 +603,9 @@
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\DeliveryStatus.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\EventPost.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\FacultyAccount.cpp">
@@ -734,6 +767,9 @@
     <ClCompile Include="src\services\VisibilityRule.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\ArchivedPostsScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\BackAction.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
@@ -783,6 +819,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\Screen.cpp">

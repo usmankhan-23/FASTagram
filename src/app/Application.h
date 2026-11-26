@@ -1,13 +1,16 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "raylib.h"
 #include "core/AppConfig.h"
 #include "core/EventHub.h"
 #include "core/Session.h"
+#include "core/UsageClock.h"
 #include "services/ActivityLog.h"
 #include "services/AppServices.h"
+#include "services/BackupController.h"
 #include "services/BadgeManager.h"
 #include "services/ChatManager.h"
 #include "services/FileManager.h"
@@ -35,10 +38,21 @@
 //
 // The listener arrangement (handbook section 7) is set up here: the managers
 // that react to events are registered on the one EventHub.
-class Application
+//
+// D4: the Application is the BackupController, because only it can save ALL
+// data before a backup and try loading a backup with fresh managers before
+// a restore. The copying itself is done by the FileManager.
+class Application : public BackupController
 {
 public:
     Application();
+
+    // --- D4: BackupController (used by the Settings and Restore screens) ---
+    std::string makeBackup() override;
+    std::vector<std::string> listBackups() const override;
+    void scheduleRestore(const std::string& backupName) override;
+    std::string getScheduledRestore() const override;
+    void cancelScheduledRestore() override;
 
     // Opens the window, runs the main loop and closes everything at the end.
     void run();
@@ -59,6 +73,8 @@ private:
     void updateConfig();         // copies the theme and the next Ids into the config
     void drawFrame() const;      // const: drawing only reads the Application
     void shutDown();
+    void applyScheduledRestore();                                // D4: at startup, before loading
+    void checkBackupLoads(const std::string& backupName) const;  // D4: trial load, throws if bad
 
     // The centred app column for the current window size.
     Rectangle getColumnArea() const;
@@ -79,6 +95,7 @@ private:
     ActivityLog activityLog;
     SearchEngine search;
     BadgeManager badges;
+    UsageClock usageClock;      // T5: counts the time in use, announces the reminder
 
     // The bundle of references handed to the UI.
     AppServices services;
@@ -91,4 +108,5 @@ private:
     // never overwritten.
     std::string startupError;
     bool saveErrorShown;
+    std::string restoreMessage;   // D4: result of a restore at startup (shown once)
 };

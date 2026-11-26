@@ -33,6 +33,12 @@ bool VisibilityRule::canSeePost(int viewerId, const Post& post) const
         return false;
     }
 
+    // P9: an archived post is only for its author (the Archived view).
+    if (post.isArchived() && viewerId != post.getAuthorId())
+    {
+        return false;
+    }
+
     // Study-group posts (X6): members only.
     if (post.getGroupId() != Post::NO_GROUP)
     {
@@ -50,7 +56,7 @@ bool VisibilityRule::canSeePost(int viewerId, const Post& post) const
 
 bool VisibilityRule::showsInDiscovery(int viewerId, const Post& post) const
 {
-    if (!canSeePost(viewerId, post))
+    if (!canSeePost(viewerId, post) || post.isArchived())   // P9: archived posts are never discovered
     {
         return false;
     }

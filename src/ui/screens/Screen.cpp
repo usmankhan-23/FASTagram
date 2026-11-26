@@ -141,7 +141,7 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     {
         if (!app.posts.vote(card.getPostId(), app.me(), card.getVoteRequested()))
         {
-            manager.showToast("You have already voted in this poll.");
+            manager.showToast("Your answer is already counted.");   // poll (P4) or event (X3)
         }
         changed = true;
     }

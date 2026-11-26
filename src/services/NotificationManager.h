@@ -6,6 +6,7 @@
 #include "core/InteractionListener.h"
 #include "models/Notification.h"
 #include "services/FileManager.h"
+#include "services/NotificationObserver.h"
 #include "services/UserManager.h"
 
 // NotificationManager turns events into notifications (N1) and keeps their
@@ -21,6 +22,9 @@
 //
 // OWNERSHIP: every Notification* in "notifications" was created with "new"
 // (by the NotificationFactory) and is deleted by this manager.
+//
+// F6: observers (NotificationObserver, not owned) are told about every
+// change, so the unread badge never has to ask on every frame.
 class NotificationManager : public InteractionListener
 {
 public:
@@ -43,11 +47,16 @@ public:
 
     void onEvent(const InteractionEvent& event) override;
 
+    // F6: the observer hears about every change of the list or a read state.
+    void addObserver(NotificationObserver* observer);
+
 private:
     void add(const InteractionEvent& event, int recipientId);
     void removeWhere(int postId, int accountA, int accountB);
+    void markChanged();   // to be saved (D1) + tell the observers (F6)
 
     const UserManager& users;
     std::vector<Notification*> notifications;
     bool notificationsChanged;
+    std::vector<NotificationObserver*> observers;
 };

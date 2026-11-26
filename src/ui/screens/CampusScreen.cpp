@@ -8,13 +8,14 @@
 
 CampusScreen::CampusScreen(ScreenManager& screenManager)
     : Screen(screenManager),
-      section(0),
+      section(NOTICES),
       studyGroupsRow("", Button::TEXT),
       chipsY(0.0f)
 {
-    sectionChips[0] = Button("Notices", Button::CHIP);
-    sectionChips[1] = Button("Lost & Found", Button::CHIP);
-    sectionChips[0].setSelected(true);
+    sectionChips[NOTICES] = Button("Notices", Button::CHIP);
+    sectionChips[EVENTS] = Button("Events", Button::CHIP);
+    sectionChips[LOST_FOUND] = Button("Lost & Found", Button::CHIP);
+    sectionChips[NOTICES].setSelected(true);
     refresh();
 }
 
@@ -32,6 +33,7 @@ void CampusScreen::refresh()
 {
     AppServices& app = services();
     notices.clear();
+    events.clear();
     items.clear();
     claimButtons.clear();
 
@@ -41,6 +43,15 @@ void CampusScreen::refresh()
         PostCard card;
         fillCard(card, *noticePosts[i]);
         notices.push_back(card);
+    }
+
+    // X3: the PostManager sorts the events (upcoming first).
+    std::vector<EventPost*> eventPosts = app.posts.getEvents(app.me());
+    for (std::size_t i = 0; i < eventPosts.size(); i++)
+    {
+        PostCard card;
+        fillCard(card, *eventPosts[i]);
+        events.push_back(card);
     }
 
     std::vector<Post*> itemPosts = app.posts.getLostAndFound(app.me());
@@ -59,12 +70,12 @@ void CampusScreen::layoutAll(Rectangle area)
     float width = area.width - Theme::SPACE_L * 2.0f;
     float y = scroll.getContentTop() + Theme::SPACE_M;
 
-    // Study groups link (feature X6), then the two section chips.
+    // Study groups link (feature X6), then the section chips.
     studyGroupsRow.setBounds({ x - 8.0f, y, width + 16.0f, 48.0f });
     y += 48.0f + Theme::SPACE_S;
     chipsY = y;
     float chipX = x;
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < SECTION_COUNT; i++)
     {
         float chipWidth = Fonts::measureWidth(sectionChips[i].getText(), Theme::FONT_CAPTION + 1) + 32.0f;
         sectionChips[i].setBounds({ chipX, y, chipWidth, static_cast<float>(Theme::BUTTON_HEIGHT_SMALL) });
@@ -72,11 +83,18 @@ void CampusScreen::layoutAll(Rectangle area)
     }
     y += Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_M;
 
-    if (section == 0)
+    if (section == NOTICES)
     {
         for (std::size_t i = 0; i < notices.size(); i++)
         {
             y += notices[i].layoutCard(area.x, y, area.width) + 8.0f;
+        }
+    }
+    else if (section == EVENTS)
+    {
+        for (std::size_t i = 0; i < events.size(); i++)
+        {
+            y += events[i].layoutCard(area.x, y, area.width) + 8.0f;
         }
     }
     else
@@ -107,13 +125,22 @@ void CampusScreen::update(Rectangle area)
 
     scroll.beginInput();
     studyGroupsRow.update();
-    sectionChips[0].update();
-    sectionChips[1].update();
-    if (section == 0)
+    for (int i = 0; i < SECTION_COUNT; i++)
+    {
+        sectionChips[i].update();
+    }
+    if (section == NOTICES)
     {
         for (std::size_t i = 0; i < notices.size(); i++)
         {
             notices[i].update();
+        }
+    }
+    else if (section == EVENTS)
+    {
+        for (std::size_t i = 0; i < events.size(); i++)
+        {
+            events[i].update();
         }
     }
     else
@@ -130,23 +157,36 @@ void CampusScreen::update(Rectangle area)
     {
         manager.push(new StudyGroupScreen(manager, -1));
     }
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < SECTION_COUNT; i++)
     {
         if (sectionChips[i].wasClicked())
         {
             section = i;
-            sectionChips[0].setSelected(i == 0);
-            sectionChips[1].setSelected(i == 1);
+            for (int j = 0; j < SECTION_COUNT; j++)
+            {
+                sectionChips[j].setSelected(j == i);
+            }
             scroll.scrollToTop();
         }
     }
 
     bool changed = false;
-    if (section == 0)
+    if (section == NOTICES)
     {
         for (std::size_t i = 0; i < notices.size(); i++)
         {
             if (handleCard(notices[i]))
+            {
+                changed = true;
+            }
+        }
+    }
+    else if (section == EVENTS)
+    {
+        // X3: an RSVP click goes to PostManager::vote, like a poll vote.
+        for (std::size_t i = 0; i < events.size(); i++)
+        {
+            if (handleCard(events[i]))
             {
                 changed = true;
             }
@@ -192,11 +232,25 @@ void CampusScreen::draw(Rectangle area) const
     Fonts::drawText(">", row.x + row.width - 22.0f, row.y + 15.0f, Theme::FONT_BODY,
                     Widget::toRaylib(theme.getTextMuted()), true);
 
-    sectionChips[0].draw();
-    sectionChips[1].draw();
+    for (int i = 0; i < SECTION_COUNT; i++)
+    {
+        sectionChips[i].draw();
+    }
 
     float emptyY = chipsY + Theme::BUTTON_HEIGHT_SMALL + Theme::SPACE_L;
-    if (section == 0)
+    if (section == EVENTS)
+    {
+        for (std::size_t i = 0; i < events.size(); i++)
+        {
+            events[i].draw();
+        }
+        if (events.empty())
+        {
+            Fonts::drawText("No events yet.", area.x + Theme::SPACE_L, emptyY, Theme::FONT_BODY,
+                            Widget::toRaylib(theme.getTextMuted()));
+        }
+    }
+    else if (section == NOTICES)
     {
         for (std::size_t i = 0; i < notices.size(); i++)
         {

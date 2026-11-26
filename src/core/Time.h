@@ -64,6 +64,13 @@ public:
     std::string toDateText() const;
     std::string toDateTimeText() const;
 
+    // X3 (event posts): the text form people type, "2026-12-01 15:00"
+    // (local time), and back. parseDateTime() checks every part (month
+    // 1-12, a day that exists in that month, hour 0-23, minute 0-59) and
+    // returns false for anything else, leaving "result" unchanged.
+    std::string toInputText() const;
+    static bool parseDateTime(const std::string& text, Time& result);
+
     friend bool operator==(const Time& left, const Time& right);
     friend bool operator!=(const Time& left, const Time& right);
     friend bool operator<(const Time& left, const Time& right);

@@ -11,16 +11,17 @@
 class PostDraft
 {
 public:
-    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND };
+    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT };
 
     PostDraft();
 
     Kind kind;
     int groupId;                          // -1 = a normal post
-    std::string caption;                  // also: text post text, poll question, notice body, item details
+    std::string caption;                  // also: text post text, poll question, notice body, item/event details
     std::vector<std::string> imageNames;  // photo (1) or carousel (2-5)
     std::vector<std::string> pollOptions;
-    std::string title;                    // notice title or lost-and-found item name
-    std::string place;                    // lost-and-found place
+    std::string title;                    // notice title, lost-and-found item name or event title
+    std::string place;                    // lost-and-found place or event venue
+    std::string when;                     // X3: event date and time as typed, "2026-12-01 15:00"
     bool lost;                            // lost-and-found: lost (true) or found (false)
 };

@@ -1,6 +1,7 @@
 #include "services/SampleDataSeeder.h"
 
 #include "core/Time.h"
+#include "models/EventPost.h"
 #include "models/Post.h"
 #include "services/PostDraft.h"
 
@@ -110,6 +111,17 @@ void SampleDataSeeder::seed(AppServices& services)
     services.posts.vote(poll->getId(), sara->getId(), 0);
     services.posts.vote(poll->getId(), zainab->getId(), 0);
     services.posts.vote(poll->getId(), hamza->getId(), 2);
+
+    // --- An event (X3): five days from now, so it is always upcoming on a fresh start ---
+    draft = PostDraft();
+    draft.kind = PostDraft::EVENT;
+    draft.title = "Line-follower robot workshop";
+    draft.when = Time(Time::now().getSeconds() + 5 * Time::SECONDS_PER_DAY).toInputText();
+    draft.place = "CS Lab 3";
+    draft.caption = "Bring a laptop; kits are provided. #robotics #acm";
+    Post* event = addPost(services, acm->getId(), draft, 3);
+    services.posts.vote(event->getId(), sara->getId(), EventPost::GOING);
+    services.posts.vote(event->getId(), ali->getId(), EventPost::MAYBE);
 
     draft = photo("Sunset over the ground #fastlife", "art/sunset_ground.png");
     addPost(services, sara->getId(), draft, 1);

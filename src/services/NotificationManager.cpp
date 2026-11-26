@@ -47,6 +47,11 @@ bool NotificationManager::loadNotifications(const FileManager& files)
         }
         notifications.push_back(notification);
     }
+    // F6: the badge shows the loaded state (nothing needs saving yet).
+    for (std::size_t i = 0; i < observers.size(); i++)
+    {
+        observers[i]->onNotificationsChanged();
+    }
     return true;
 }
 
@@ -109,7 +114,7 @@ void NotificationManager::markRead(int notificationId)
         if (notifications[i]->getId() == notificationId && !notifications[i]->isRead())
         {
             notifications[i]->markRead();
-            notificationsChanged = true;
+            markChanged();
         }
     }
 }
@@ -121,7 +126,7 @@ void NotificationManager::markAllRead(int recipientId)
         if (notifications[i]->getRecipientId() == recipientId && !notifications[i]->isRead())
         {
             notifications[i]->markRead();
-            notificationsChanged = true;
+            markChanged();
         }
     }
 }
@@ -134,7 +139,7 @@ void NotificationManager::clearAll(int recipientId)
         {
             delete notifications[i];
             notifications.erase(notifications.begin() + i);
-            notificationsChanged = true;
+            markChanged();
         }
         else
         {
@@ -160,7 +165,7 @@ void NotificationManager::add(const InteractionEvent& event, int recipientId)
     if (notification != nullptr)
     {
         notifications.push_back(notification);
-        notificationsChanged = true;
+        markChanged();
     }
 }
 
@@ -195,6 +200,23 @@ void NotificationManager::onEvent(const InteractionEvent& event)
     }
 }
 
+void NotificationManager::addObserver(NotificationObserver* observer)
+{
+    if (observer != nullptr)
+    {
+        observers.push_back(observer);
+    }
+}
+
+void NotificationManager::markChanged()
+{
+    notificationsChanged = true;
+    for (std::size_t i = 0; i < observers.size(); i++)
+    {
+        observers[i]->onNotificationsChanged();
+    }
+}
+
 // Removes notifications about a post (postId != -1), involving one account
 // (accountA, accountB == -1), or between two accounts (both given).
 void NotificationManager::removeWhere(int postId, int accountA, int accountB)
@@ -221,7 +243,7 @@ void NotificationManager::removeWhere(int postId, int accountA, int accountB)
         {
             delete n;
             notifications.erase(notifications.begin() + i);
-            notificationsChanged = true;
+            markChanged();
         }
         else
         {

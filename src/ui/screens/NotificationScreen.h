@@ -16,6 +16,11 @@
 //   - N2: unread rows are highlighted; "Mark all" marks everything as read
 //     and "Clear" empties the list. The manager changes the list and the
 //     unread count together.
+//   - A notification about a post this viewer can no longer see (archived
+//     with P9, or hidden by the visibility rule) stays in the list - an
+//     archived post can be restored - but is marked "Post no longer
+//     available", and clicking it shows a message instead of an empty
+//     post screen.
 //
 // MULTIPLE INHERITANCE: the screen IS a Screen and IS the
 // NotificationNavigator (an interface) that a clicked notification uses to
@@ -42,6 +47,7 @@ private:
     static const int CLEAR_REQUEST = 1;
 
     void refresh();
+    bool canOpenPost(int postId) const;   // the same rule as the post screen
     static Icons::Type iconFor(const std::string& iconName);
 
     // One entry per notification shown (copies for drawing; Id to act on).
@@ -51,6 +57,7 @@ private:
     std::vector<std::string> iconNames;
     std::vector<std::string> times;
     std::vector<bool> unread;
+    std::vector<bool> postUnavailable;   // about a post this viewer cannot open now
     std::vector<Button> rows;
 
     ScrollView scroll;

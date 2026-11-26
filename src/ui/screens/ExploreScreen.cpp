@@ -1,6 +1,7 @@
 #include "ui/screens/ExploreScreen.h"
 
 #include "core/Theme.h"
+#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/widgets/Avatar.h"
@@ -10,6 +11,8 @@
 
 static const float SEARCH_AREA_HEIGHT = 68.0f;
 static const float ROW_HEIGHT = 60.0f;
+static const float RECENT_ROW_HEIGHT = 40.0f;   // Q3
+static const int SUGGESTION_COUNT = 5;          // Q4
 static const float TILE_GAP = 2.0f;
 static const int POPULAR_TAG_COUNT = 8;
 
@@ -18,6 +21,9 @@ ExploreScreen::ExploreScreen(ScreenManager& screenManager)
       searchBox("Search people, posts and #tags"),
       lastQuery(""),
       tagsTitleY(0.0f), gridTitleY(0.0f),
+      clearRecentButton("Clear all", Button::TEXT),
+      recentTitleY(0.0f),
+      suggestTitleY(0.0f),
       peopleTitleY(0.0f), tagsResultTitleY(0.0f), postsTitleY(0.0f)
 {
     searchBox.setMaxLength(40);
@@ -39,17 +45,31 @@ void ExploreScreen::onShow()
 void ExploreScreen::loadBrowse()
 {
     AppServices& app = services();
+    rebuildRecentRows();   // Q3
+
+    // Q4: the SearchEngine chooses the suggestions; the screen only shows them.
+    suggestedIds = app.search.suggestPeople(app.me(), SUGGESTION_COUNT);
+    suggestedCounts.clear();
+    suggestionRows.clear();
+    suggestionFollowButtons.clear();
+    for (std::size_t i = 0; i < suggestedIds.size(); i++)
+    {
+        suggestedCounts.push_back(app.search.countFollowedByFollowings(app.me(), suggestedIds[i]));
+        suggestionRows.push_back(Button("", Button::TEXT));
+        suggestionFollowButtons.push_back(Button("Follow", Button::PRIMARY));
+    }
 
     // Popular tags: the tags with the most posts (simple selection: pick the
     // biggest remaining one, eight times).
-    std::vector<std::string> allTags = app.search.findTags("");
+    // Only tags this viewer can see posts of (private groups, private accounts, ...).
+    std::vector<std::string> allTags = app.search.findTags("", app.me());
     popularTags.clear();
     while (static_cast<int>(popularTags.size()) < POPULAR_TAG_COUNT && !allTags.empty())
     {
         std::size_t best = 0;
         for (std::size_t i = 1; i < allTags.size(); i++)
         {
-            if (app.posts.countPostsWithTag(allTags[i]) > app.posts.countPostsWithTag(allTags[best]))
+            if (app.posts.countPostsWithTag(allTags[i], app.me()) > app.posts.countPostsWithTag(allTags[best], app.me()))
             {
                 best = i;
             }
@@ -76,6 +96,58 @@ void ExploreScreen::loadBrowse()
     }
 }
 
+// Q3: the rows are rebuilt only when the history changes (a Button keeps
+// its hover and click state, so it must not be made new on every frame).
+void ExploreScreen::rebuildRecentRows()
+{
+    AppServices& app = services();
+    recentSearches = app.search.getRecentSearches(app.me());
+    recentRows.clear();
+    recentRemoveButtons.clear();
+    for (std::size_t i = 0; i < recentSearches.size(); i++)
+    {
+        recentRows.push_back(Button("", Button::TEXT));
+        Button remove("", Button::ICON);
+        remove.setIcon(Icons::CLOSE);
+        remove.setTooltip("Remove");
+        recentRemoveButtons.push_back(remove);
+    }
+}
+
+// Q4: follow (or ask to follow a private account). The row stays until the
+// screen is shown again, with its button showing the new state.
+void ExploreScreen::followSuggestion(int index)
+{
+    AppServices& app = services();
+    int id = suggestedIds[index];
+    try
+    {
+        if (app.users.follow(app.me(), id))
+        {
+            suggestionFollowButtons[index].setText("Following");
+            manager.showToast("You now follow " + app.users.getDisplayName(id) + ".");
+        }
+        else
+        {
+            suggestionFollowButtons[index].setText("Requested");   // A5 + R6: a private account
+            manager.showToast("Follow request sent.");
+        }
+        suggestionFollowButtons[index].setEnabled(false);
+    }
+    catch (const ValidationException& problem)
+    {
+        manager.showToast(problem.what());
+    }
+}
+
+// Q3: a search counts when it is submitted or one of its results is opened.
+void ExploreScreen::rememberCurrentSearch()
+{
+    AppServices& app = services();
+    app.search.rememberSearch(app.me(), lastQuery);
+    rebuildRecentRows();
+}
+
 // Features Q1/Q2: the SearchEngine finds the matching people, tags and posts.
 void ExploreScreen::findMatches()
 {
@@ -99,7 +171,7 @@ void ExploreScreen::findMatches()
         personRows.push_back(Button("", Button::TEXT));
     }
 
-    matchingTags = app.search.findTags(query);
+    matchingTags = app.search.findTags(query, app.me());
     for (std::size_t i = 0; i < matchingTags.size(); i++)
     {
         resultTagChips.push_back(Button("#" + matchingTags[i], Button::CHIP));
@@ -119,6 +191,36 @@ void ExploreScreen::layoutBrowse(Rectangle area, float y)
 {
     float x = area.x + Theme::SPACE_L;
     float right = area.x + area.width - Theme::SPACE_L;
+    float width = right - x;
+
+    // Q3: recent searches, each with an x to remove it.
+    recentTitleY = y;
+    if (!recentRows.empty())
+    {
+        clearRecentButton.setBounds({ right - 72.0f, y - 6.0f, 72.0f, 26.0f });
+        y += 22.0f;
+        for (std::size_t i = 0; i < recentRows.size(); i++)
+        {
+            recentRows[i].setBounds({ x - 8.0f, y, width - 32.0f, RECENT_ROW_HEIGHT });
+            recentRemoveButtons[i].setBounds({ right - 34.0f, y + 4.0f, 32.0f, 32.0f });
+            y += RECENT_ROW_HEIGHT;
+        }
+        y += Theme::SPACE_M;
+    }
+
+    // Q4: suggested people, a Follow button on the right of each row.
+    suggestTitleY = y;
+    if (!suggestionRows.empty())
+    {
+        y += 22.0f;
+        for (std::size_t i = 0; i < suggestionRows.size(); i++)
+        {
+            suggestionRows[i].setBounds({ x - 8.0f, y, width - 96.0f, ROW_HEIGHT });
+            suggestionFollowButtons[i].setBounds({ right - 96.0f, y + 14.0f, 96.0f, 32.0f });
+            y += ROW_HEIGHT;
+        }
+        y += Theme::SPACE_M;
+    }
 
     // Tag chips, moving to a new row when the current row is full.
     tagsTitleY = y;
@@ -220,6 +322,11 @@ void ExploreScreen::update(Rectangle area)
         findMatches();
         scroll.scrollToTop();
     }
+    // Q3: Enter remembers the search.
+    if (searchBox.wasSubmitted() && !lastQuery.empty())
+    {
+        rememberCurrentSearch();
+    }
     bool searching = !lastQuery.empty();
 
     Rectangle listArea = { area.x, area.y + SEARCH_AREA_HEIGHT, area.width, area.height - SEARCH_AREA_HEIGHT };
@@ -254,6 +361,20 @@ void ExploreScreen::update(Rectangle area)
     }
     else
     {
+        if (!recentRows.empty())
+        {
+            clearRecentButton.update();
+        }
+        for (std::size_t i = 0; i < recentRows.size(); i++)
+        {
+            recentRows[i].update();
+            recentRemoveButtons[i].update();
+        }
+        for (std::size_t i = 0; i < suggestionRows.size(); i++)
+        {
+            suggestionRows[i].update();
+            suggestionFollowButtons[i].update();
+        }
         for (std::size_t i = 0; i < tagChips.size(); i++)
         {
             tagChips[i].update();
@@ -273,6 +394,7 @@ void ExploreScreen::update(Rectangle area)
         {
             if (personRows[i].wasClicked())
             {
+                rememberCurrentSearch();   // Q3: a result was opened
                 openProfile(matchingPeople[i]);
             }
         }
@@ -280,6 +402,7 @@ void ExploreScreen::update(Rectangle area)
         {
             if (resultTagChips[i].wasClicked())
             {
+                rememberCurrentSearch();
                 manager.push(new TagScreen(manager, "#" + matchingTags[i]));
             }
         }
@@ -287,12 +410,48 @@ void ExploreScreen::update(Rectangle area)
         {
             if (postRows[i].wasClicked())
             {
+                rememberCurrentSearch();
                 openPost(matchingPosts[i].getPostId());
             }
         }
     }
     else
     {
+        // Q3: search again, remove one, or clear all. The rows are rebuilt
+        // after a change, so the loop stops there ("break").
+        if (!recentRows.empty() && clearRecentButton.wasClicked())
+        {
+            services().search.clearRecentSearches(services().me());
+            rebuildRecentRows();
+        }
+        for (std::size_t i = 0; i < recentRows.size(); i++)
+        {
+            if (recentRemoveButtons[i].wasClicked())
+            {
+                services().search.removeRecentSearch(services().me(), static_cast<int>(i));
+                rebuildRecentRows();
+                break;
+            }
+            if (recentRows[i].wasClicked())
+            {
+                std::string query = recentSearches[i];
+                searchBox.setText(query);   // the results appear on the next frame
+                services().search.rememberSearch(services().me(), query);   // moves it to the top
+                rebuildRecentRows();
+                break;
+            }
+        }
+        for (std::size_t i = 0; i < suggestionRows.size(); i++)
+        {
+            if (suggestionFollowButtons[i].wasClicked())
+            {
+                followSuggestion(static_cast<int>(i));
+            }
+            else if (suggestionRows[i].wasClicked())
+            {
+                openProfile(suggestedIds[i]);
+            }
+        }
         for (std::size_t i = 0; i < tagChips.size(); i++)
         {
             if (tagChips[i].wasClicked())
@@ -321,6 +480,50 @@ void ExploreScreen::draw(Rectangle area) const
     scroll.beginDraw();
     if (lastQuery.empty())
     {
+        // Q3: recent searches
+        if (!recentRows.empty())
+        {
+            drawSectionTitle("RECENT SEARCHES", x, recentTitleY);
+            clearRecentButton.draw();
+            for (std::size_t i = 0; i < recentRows.size(); i++)
+            {
+                const Button& row = recentRows[i];
+                row.draw();   // hover background
+                Rectangle rowArea = row.getBounds();
+                Icons::draw(Icons::SEARCH, { rowArea.x + 18.0f, rowArea.y + rowArea.height / 2.0f }, 14.0f, textMuted);
+                Fonts::drawText(Fonts::fitText(recentSearches[i], rowArea.width - 44.0f, Theme::FONT_BODY),
+                                rowArea.x + 36.0f, rowArea.y + (rowArea.height - Theme::FONT_BODY) / 2.0f,
+                                Theme::FONT_BODY, textMain);
+                recentRemoveButtons[i].draw();
+            }
+        }
+        // Q4: suggested people
+        if (!suggestionRows.empty())
+        {
+            drawSectionTitle("SUGGESTED FOR YOU", x, suggestTitleY);
+            for (std::size_t i = 0; i < suggestionRows.size(); i++)
+            {
+                Account* person = app.users.findAccount(suggestedIds[i]);
+                if (person == nullptr)
+                {
+                    continue;
+                }
+                const Button& row = suggestionRows[i];
+                row.draw();
+                Rectangle rowArea = row.getBounds();
+                Avatar avatar(person->getDisplayName());
+                avatar.setImage(person->getAvatarName());
+                avatar.setBounds({ rowArea.x + 8.0f, rowArea.y + 10.0f, 40.0f, 40.0f });
+                avatar.draw();
+                Fonts::drawText(Fonts::fitText(person->getDisplayName(), rowArea.width - 68.0f, Theme::FONT_BODY, true),
+                                rowArea.x + 60.0f, rowArea.y + 12.0f, Theme::FONT_BODY, textMain, true);
+                std::string reason = "Followed by " + std::to_string(suggestedCounts[i]) + " you follow";
+                Fonts::drawText(Fonts::fitText("@" + person->getUsername() + "  -  " + reason, rowArea.width - 68.0f,
+                                               Theme::FONT_CAPTION),
+                                rowArea.x + 60.0f, rowArea.y + 33.0f, Theme::FONT_CAPTION, textMuted);
+                suggestionFollowButtons[i].draw();
+            }
+        }
         drawSectionTitle("POPULAR TAGS", x, tagsTitleY);
         for (std::size_t i = 0; i < tagChips.size(); i++)
         {

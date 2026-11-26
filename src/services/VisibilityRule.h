@@ -24,11 +24,13 @@ public:
     // A5: may the viewer see this account's posts? (public, own, or approved follower)
     bool canSeePostsOf(int viewerId, int ownerId) const;
 
-    // A single post: the rules above, plus study-group posts for members only.
+    // A single post: the rules above, plus study-group posts for members only,
+    // and an archived post (P9) for its author only.
     bool canSeePost(int viewerId, const Post& post) const;
 
     // R4 mute: the post-discovery lists (Home feed, Explore, tag pages and
-    // post search) also hide MUTED accounts. A profile does NOT ask this:
+    // post search) also hide MUTED accounts and ARCHIVED posts (P9, even the
+    // viewer's own). A profile does NOT ask this:
     // visiting it on purpose still shows the posts (and the Unmute button).
     bool showsInDiscovery(int viewerId, const Post& post) const;
 

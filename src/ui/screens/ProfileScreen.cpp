@@ -8,6 +8,7 @@
 #include "ui/screens/EditProfileScreen.h"
 #include "ui/screens/FollowRequestsScreen.h"
 #include "ui/screens/PeopleListScreen.h"
+#include "ui/screens/ArchivedPostsScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SettingsScreen.h"
 #include "ui/screens/SocietyScreen.h"
@@ -33,6 +34,7 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, b
       messageButton("Message", Button::SECONDARY),
       requestsRow("", Button::TEXT),
       groupsRow("", Button::TEXT),
+      archivedRow("", Button::TEXT),
       streakDays(0),
       menuOpen(false),
       blockButton("Block", Button::TEXT),
@@ -328,6 +330,14 @@ void ProfileScreen::layout(Rectangle area)
         y += 48.0f;
     }
 
+    // Archived posts row (own profile, feature P9).
+    archivedRow.setVisible(isOwnProfile());
+    if (archivedRow.isVisible())
+    {
+        archivedRow.setBounds({ x - 8.0f, y, width + 16.0f, 48.0f });
+        y += 48.0f;
+    }
+
     // Follow requests row (own private account, feature R6).
     requestsRow.setVisible(isOwnProfile() && account->isPrivate());
     if (requestsRow.isVisible())
@@ -504,6 +514,7 @@ void ProfileScreen::update(Rectangle area)
         exportButton.update();
         requestsRow.update();
         groupsRow.update();
+        archivedRow.update();
     }
     else
     {
@@ -544,6 +555,10 @@ void ProfileScreen::update(Rectangle area)
     if (requestsRow.isVisible() && requestsRow.wasClicked())
     {
         manager.push(new FollowRequestsScreen(manager));
+    }
+    if (archivedRow.isVisible() && archivedRow.wasClicked())
+    {
+        manager.push(new ArchivedPostsScreen(manager));
     }
     if (groupsRow.isVisible() && groupsRow.wasClicked())
     {
@@ -663,6 +678,16 @@ void ProfileScreen::draw(Rectangle area) const
         Rectangle row = groupsRow.getBounds();
         Icons::draw(Icons::USERS, { row.x + 20.0f, row.y + 24.0f }, 20.0f, Widget::toRaylib(theme.getPrimary()));
         Fonts::drawText("Study groups", row.x + 40.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
+        Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
+    }
+    if (archivedRow.isVisible())
+    {
+        archivedRow.draw();
+        Rectangle row = archivedRow.getBounds();
+        Icons::draw(Icons::BOOKMARK, { row.x + 20.0f, row.y + 24.0f }, 18.0f, Widget::toRaylib(theme.getPrimary()));
+        int archivedCount = static_cast<int>(services().posts.getArchivedPosts(accountId, services().me()).size());
+        Fonts::drawText("Archived posts (" + std::to_string(archivedCount) + ")", row.x + 40.0f, row.y + 14.0f,
+                        Theme::FONT_BODY, textMain, true);
         Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
     }
 

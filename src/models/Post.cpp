@@ -5,12 +5,15 @@
 #include "core/ValidationException.h"
 
 int Post::nextId = 1;
+int Post::loadingVersion = Post::RECORD_VERSION;
 
 Post::Post(int author, int group, const std::string& text)
     : id(0),
       authorId(author),
       groupId(group),
-      createdAt(Time::now())
+      createdAt(Time::now()),
+      archived(false),
+      pinnedToProfile(false)
 {
     setCaption(text);   // validated
     // The Id is NOT taken here: the derived class still has its own checks.
@@ -28,7 +31,9 @@ Post::Post()
     : id(0),
       authorId(0),
       groupId(NO_GROUP),
-      createdAt(Time::now())
+      createdAt(Time::now()),
+      archived(false),
+      pinnedToProfile(false)
 {
 }
 
@@ -236,6 +241,9 @@ void Post::write(std::ostream& out) const
     BinaryIO::writeInt64(out, createdAt.getSeconds());
     BinaryIO::writeString(out, caption);
     writeLikes(out);
+    // Version 2 (P9): one byte each, 0 or 1 (a bool converts to 0 or 1).
+    BinaryIO::writeUInt8(out, static_cast<std::uint8_t>(archived));
+    BinaryIO::writeUInt8(out, static_cast<std::uint8_t>(pinnedToProfile));
 }
 
 void Post::read(std::istream& in)
@@ -247,6 +255,22 @@ void Post::read(std::istream& in)
     std::string loadedCaption = BinaryIO::readString(in);
     readLikes(in);
 
+    // P9: a version-1 record has no states (the post was never archived or
+    // pinned); a version-2 record has two bytes that must be 0 or 1.
+    archived = false;
+    pinnedToProfile = false;
+    if (loadingVersion >= 2)
+    {
+        std::uint8_t archivedByte = BinaryIO::readUInt8(in);
+        std::uint8_t pinnedByte = BinaryIO::readUInt8(in);
+        if (archivedByte > 1 || pinnedByte > 1 || (archivedByte == 1 && pinnedByte == 1))
+        {
+            throw FileException("posts.dat: a post has damaged archive/pin states.");
+        }
+        archived = archivedByte == 1;
+        pinnedToProfile = pinnedByte == 1;
+    }
+
     if (id <= 0 || authorId <= 0 || static_cast<int>(loadedCaption.size()) > MAX_CAPTION_LENGTH)
     {
         throw FileException("posts.dat: a post record is damaged.");
@@ -256,6 +280,51 @@ void Post::read(std::istream& in)
     {
         nextId = id + 1;
     }
+}
+
+// ---------------------------------------------------------------------------
+// P9: archive and pin to the profile (defined steps only)
+// ---------------------------------------------------------------------------
+
+bool Post::isArchived() const
+{
+    return archived;
+}
+
+bool Post::isPinnedToProfile() const
+{
+    return pinnedToProfile;
+}
+
+void Post::archive()
+{
+    archived = true;
+    pinnedToProfile = false;   // a hidden post cannot stay pinned
+}
+
+void Post::unarchive()
+{
+    archived = false;
+}
+
+bool Post::pinToProfile()
+{
+    if (archived)
+    {
+        return false;
+    }
+    pinnedToProfile = true;
+    return true;
+}
+
+void Post::unpinFromProfile()
+{
+    pinnedToProfile = false;
+}
+
+void Post::setLoadingVersion(int version)
+{
+    loadingVersion = version;
 }
 
 int Post::getNextId()

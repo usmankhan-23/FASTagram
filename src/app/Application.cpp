@@ -35,7 +35,7 @@ Application::Application()
       search(users, posts, visibility),
       badges(posts),
       services(session, events, users, posts, groups, chats, notifications, search,
-               imageStore, textStore, visibility, badges),
+               imageStore, textStore, visibility, badges, usageClock, *this),
       screenManager(services),
       startupError(""),
       saveErrorShown(false)
@@ -51,6 +51,12 @@ Application::Application()
     // Pictures are only deleted when neither posts nor messages use them.
     imageStore.addImageUser(&posts);
     imageStore.addImageUser(&chats);
+
+    // T5: the clock announces the usage reminder; the ScreenManager shows it.
+    usageClock.addListener(&screenManager);
+
+    // F6: the bottom bar's unread badge hears about every notification change.
+    notifications.addObserver(&screenManager);
 }
 
 void Application::run()
@@ -67,6 +73,12 @@ void Application::run()
 
         // 2. Time-based work: the practice bot answers (M6).
         chats.update(Time::now());
+
+        // T5: time in use counts only while the window is not minimised.
+        if (!IsWindowMinimized())
+        {
+            usageClock.tick(GetFrameTime());
+        }
 
         // 3. Save whatever changed this frame (D1).
         saveChangedData();
@@ -114,6 +126,8 @@ void Application::startUp()
         fileManager.prepareDataFolder();
         // Repair any save that was interrupted last time BEFORE loading.
         fileManager.restoreMissingFilesFromBackups();
+        // D4: a restore scheduled last time is carried out now, BEFORE loading.
+        applyScheduledRestore();
         loadAllData();
         std::cout << "[FASTagram] Data loaded from " << fileManager.getFilePath("") << std::endl;
     }
@@ -125,6 +139,10 @@ void Application::startUp()
         std::cout << "[FASTagram] Startup problem: " << problem.what() << std::endl;
     }
     screenManager.setStartupError(startupError);
+    if (!restoreMessage.empty())
+    {
+        screenManager.showToast(restoreMessage, "OK", nullptr, 0, 12.0f);
+    }
 }
 
 void Application::loadAllData()
@@ -132,6 +150,7 @@ void Application::loadAllData()
     // 1. config.txt is read before anything else (theme, window, next Ids).
     textStore.loadConfig(config);
     Theme::setDarkMode(config.isDarkMode());
+    usageClock.setLimitMinutes(config.getUsageLimitMinutes());   // T5
     SetWindowSize(config.getWindowWidth(), config.getWindowHeight());
     Account::setNextId(config.getNextId("account"));
     Post::setNextId(config.getNextId("post"));
@@ -199,6 +218,7 @@ void Application::loadDataFiles(std::string& fileName)
 void Application::updateConfig()
 {
     config.setDarkMode(Theme::isDarkMode());
+    config.setUsageLimitMinutes(usageClock.getLimitMinutes());   // T5
     config.setNextId("account", Account::getNextId());
     config.setNextId("post", Post::getNextId());
     config.setNextId("comment", Comment::getNextId());
@@ -261,9 +281,10 @@ void Application::saveChangedData()
             savedSomething = true;
         }
 
-        // New records use up Ids, and the theme may have been switched (T1):
-        // config.txt is written whenever either changed.
-        if (savedSomething || config.isDarkMode() != Theme::isDarkMode())
+        // New records use up Ids, and the theme (T1) or the usage reminder (T5)
+        // may have been changed: config.txt is written whenever one changed.
+        if (savedSomething || config.isDarkMode() != Theme::isDarkMode() ||
+            config.getUsageLimitMinutes() != usageClock.getLimitMinutes())
         {
             updateConfig();
             textStore.saveConfig(config);
@@ -355,4 +376,113 @@ void Application::shutDown()
     TextureCache::unloadAll();   // textures live in graphics memory
     Fonts::unload();
     CloseWindow();
+}
+
+// ---------------------------------------------------------------------------
+// D4: backup and restore (the BackupController interface)
+// ---------------------------------------------------------------------------
+
+std::string Application::makeBackup()
+{
+    if (!startupError.empty())
+    {
+        throw FileException("The data could not be loaded, so it cannot be backed up.");
+    }
+    saveAllData();                       // the backup holds everything, saved just now
+    return fileManager.createBackup();   // the FileManager does the copying
+}
+
+std::vector<std::string> Application::listBackups() const
+{
+    return fileManager.listBackups();
+}
+
+void Application::scheduleRestore(const std::string& backupName)
+{
+    fileManager.validateBackup(backupName);   // files, headers and records
+    checkBackupLoads(backupName);              // and the objects themselves
+    fileManager.scheduleRestore(backupName);
+}
+
+std::string Application::getScheduledRestore() const
+{
+    return fileManager.getScheduledRestore();
+}
+
+void Application::cancelScheduledRestore()
+{
+    fileManager.cancelScheduledRestore();
+}
+
+// A trial load: the backup is read by FRESH managers that are thrown away
+// afterwards, so a backup whose records cannot be loaded is refused before
+// any current data is touched. (Loading never writes a file.)
+void Application::checkBackupLoads(const std::string& backupName) const
+{
+    FileManager backupFiles(fileManager.getBackupFolderPath(backupName));
+    TextStore backupText(backupFiles);
+    AppConfig backupConfig;
+    EventHub trialEvents;
+    UserManager trialUsers(trialEvents);
+    GroupManager trialGroups(trialEvents);
+    VisibilityRule trialVisibility(trialUsers, trialGroups);
+    ImageStore trialImages;
+    PostManager trialPosts(trialEvents, trialUsers, trialGroups, trialVisibility, trialImages);
+    ChatManager trialChats(trialEvents, trialUsers, trialImages);
+    NotificationManager trialNotifications(trialUsers);
+
+    std::string fileName = "config.txt";
+    try
+    {
+        backupText.loadConfig(backupConfig);
+        fileName = "users.dat";
+        if (!trialUsers.loadAccounts(backupFiles))
+        {
+            throw FileException("the file is missing.");
+        }
+        fileName = "follows.dat";
+        trialUsers.loadRelations(backupFiles);
+        fileName = "groups.dat";
+        trialGroups.loadGroups(backupFiles);
+        fileName = "posts.dat";
+        trialPosts.loadPosts(backupFiles);
+        fileName = "comments.dat";
+        trialPosts.loadComments(backupFiles);
+        fileName = "messages.dat";
+        trialChats.loadMessages(backupFiles);
+        fileName = "notifications.dat";
+        trialNotifications.loadNotifications(backupFiles);
+    }
+    catch (const FileException& problem)
+    {
+        throw FileException("The backup's " + fileName + " cannot be loaded: " + problem.what());
+    }
+}
+
+// Called at startup, before loading. A restore that fails leaves the current
+// data as it was (the FileManager puts its safety copy back).
+void Application::applyScheduledRestore()
+{
+    std::string backupName = fileManager.getScheduledRestore();
+    if (backupName.empty())
+    {
+        return;
+    }
+    try
+    {
+        fileManager.validateBackup(backupName);
+        checkBackupLoads(backupName);
+        std::string safetyName = fileManager.applyRestore(backupName);
+        fileManager.cancelScheduledRestore();   // only removed once the restore is complete
+        restoreMessage = "Backup restored. The data you had before is kept as a safety copy (" + safetyName + ").";
+        std::cout << "[FASTagram] Restored backup " << backupName << "; safety copy " << safetyName << std::endl;
+    }
+    catch (const FileException& problem)
+    {
+        // The backup was refused or the restore failed: the current data is
+        // kept, and the restore is not tried again.
+        fileManager.cancelScheduledRestore();
+        restoreMessage = std::string("The backup was not restored: ") + problem.what();
+        std::cout << "[FASTagram] Restore of " << backupName << " failed: " << problem.what() << std::endl;
+    }
 }

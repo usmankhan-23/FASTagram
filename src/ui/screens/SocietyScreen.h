@@ -36,6 +36,14 @@ private:
     Avatar avatar;
     Button joinButton;
     Button membersButton;
+
+    // X3: the society's next event (opens the event post), if it has one.
+    Button nextEventRow;
+    int nextEventId;             // -1 = no upcoming event
+    std::string nextEventTitle;
+    std::string nextEventLine;   // date, time and venue
+    int nextEventGoing;
+    float nextEventTitleY;
     std::vector<PostCard> posts;
     std::vector<int> memberIds;
 

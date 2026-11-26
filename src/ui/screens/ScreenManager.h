@@ -4,6 +4,8 @@
 #include <vector>
 
 #include "raylib.h"
+#include "core/UsageListener.h"
+#include "services/NotificationObserver.h"
 #include "services/AppServices.h"
 #include "ui/screens/Screen.h"
 #include "ui/screens/ScreenAction.h"
@@ -48,7 +50,15 @@
 // the middle of its own update(), the request is only written down. It is
 // carried out after all updates of the frame are finished, so a screen is
 // never deleted while its own code is still running.
-class ScreenManager
+//
+// T5: the ScreenManager is a UsageListener. The UsageClock announces when the
+// chosen time in the program has passed, and the shared Toast shows the
+// reminder (the clock never knows who listens).
+//
+// F6: the ScreenManager is also a NotificationObserver. When notifications
+// change, it asks for the signed-in account's unread count once and gives
+// it to the bottom bar (also when the account changes).
+class ScreenManager : public UsageListener, public NotificationObserver
 {
 public:
     // Tab positions in the bottom bar.
@@ -96,6 +106,10 @@ public:
     // --- Shared toast and dialog (T4) ---
     // Simple message without an action.
     void showToast(const std::string& message);
+    // T5: called by the UsageClock when the chosen time has passed.
+    void onUsageLimitReached(int minutesUsed) override;
+    // F6: called by the NotificationManager after every change.
+    void onNotificationsChanged() override;
     // Message with an action button (e.g. "Undo"). When it is clicked,
     // owner->onToastAction(actionId) is called (if the owner still exists).
     void showToast(const std::string& message, const std::string& actionText,
@@ -112,6 +126,7 @@ private:
     Screen* getActiveScreen() const;
     bool isBottomBarVisible() const;
     void createTabs();
+    void refreshUnreadBadge();   // F6
     void deleteTabs();
 
     // The three areas of the window for the current screen.

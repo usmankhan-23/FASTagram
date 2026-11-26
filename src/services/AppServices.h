@@ -2,6 +2,8 @@
 
 #include "core/EventHub.h"
 #include "core/Session.h"
+#include "core/UsageClock.h"
+#include "services/BackupController.h"
 #include "services/BadgeManager.h"
 #include "services/ChatManager.h"
 #include "services/GroupManager.h"
@@ -31,7 +33,8 @@ public:
     AppServices(Session& session, EventHub& events, UserManager& users, PostManager& posts,
                 GroupManager& groups, ChatManager& chats, NotificationManager& notifications,
                 SearchEngine& search, ImageStore& images, TextStore& text,
-                const VisibilityRule& visibility, const BadgeManager& badges);
+                const VisibilityRule& visibility, const BadgeManager& badges,
+                UsageClock& usageClock, BackupController& backups);
 
     Session& session;
     EventHub& events;
@@ -45,6 +48,8 @@ public:
     TextStore& text;
     const VisibilityRule& visibility;
     const BadgeManager& badges;
+    UsageClock& usageClock;     // T5: the Settings screen changes the reminder time
+    BackupController& backups;  // D4: backup and restore (the Application)
 
     // The signed-in account's Id (a shortcut for session.getCurrentAccountId()).
     int me() const;
