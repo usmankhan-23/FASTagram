@@ -1,6 +1,7 @@
 #include "ui/widgets/TopBar.h"
 
 #include "core/Theme.h"
+#include "ui/widgets/AppMark.h"
 #include "ui/widgets/Fonts.h"
 
 static const float ICON_BUTTON_SIZE = 40.0f;
@@ -171,9 +172,9 @@ void TopBar::draw() const
     if (showLogo)
     {
         // App mark + the word "FASTagram".
-        Icons::drawAppMark({ textX + 13.0f, centreY }, 26.0f, toRaylib(theme.getPrimary()));
-        Fonts::drawText("FASTagram", textX + 32.0f, centreY - Theme::FONT_TITLE / 2.0f - 1.0f,
-                        Theme::FONT_TITLE + 2, toRaylib(theme.getPrimaryDark()), true);
+        AppMark::draw({ textX + 13.0f, centreY }, 26.0f);
+        Fonts::drawTitle("FASTagram", textX + 32.0f, centreY - Theme::FONT_TITLE / 2.0f - 1.0f,
+                         Theme::FONT_TITLE + 2, toRaylib(theme.getTextMain()));
     }
     else
     {

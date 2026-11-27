@@ -428,6 +428,7 @@
     <ClInclude Include="src\ui\screens\SwitchAccountScreen.h" />
     <ClInclude Include="src\ui\screens\TagScreen.h" />
     <ClInclude Include="src\ui\widgets\AnimatedValue.h" />
+    <ClInclude Include="src\ui\widgets\AppMark.h" />
     <ClInclude Include="src\ui\widgets\Avatar.h" />
     <ClInclude Include="src\ui\widgets\BottomBar.h" />
     <ClInclude Include="src\ui\widgets\BubblePainter.h" />
@@ -565,6 +566,7 @@
     <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp" />
     <ClCompile Include="src\ui\screens\TagScreen.cpp" />
     <ClCompile Include="src\ui\widgets\AnimatedValue.cpp" />
+    <ClCompile Include="src\ui\widgets\AppMark.cpp" />
     <ClCompile Include="src\ui\widgets\Avatar.cpp" />
     <ClCompile Include="src\ui\widgets\BottomBar.cpp" />
     <ClCompile Include="src\ui\widgets\BubblePainter.cpp" />
@@ -588,6 +590,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="resources\fonts\.gitkeep" />
+    <None Include="resources\fonts\Inter-Bold.ttf" />
     <None Include="resources\fonts\Inter-LICENSE.txt" />
     <None Include="resources\fonts\Inter-Regular.ttf" />
     <None Include="resources\fonts\Inter-SemiBold.ttf" />
@@ -600,6 +603,8 @@
     <ResourceCompile Include="src\application.rc" />
   </ItemGroup>
   <ItemGroup>
+    <Image Include="resources\images\app_icon.png" />
+    <Image Include="resources\images\app_mark_mono.png" />
     <Image Include="resources\images\art\cafe.png" />
     <Image Include="resources\images\art\campus_gate.png" />
     <Image Include="resources\images\art\code_night.png" />

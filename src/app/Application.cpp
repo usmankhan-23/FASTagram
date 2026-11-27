@@ -113,6 +113,16 @@ void Application::startUp()
     bool resourcesFound = SearchAndSetResourceDir("resources");
     Fonts::load();
 
+    // Window and taskbar icon: our own app mark. raylib copies the picture,
+    // so it can be freed straight away. If the file is missing, the window
+    // simply keeps the icon built into the .exe.
+    Image windowIcon = LoadImage("images/app_icon.png");
+    if (IsImageValid(windowIcon))
+    {
+        SetWindowIcon(windowIcon);
+        UnloadImage(windowIcon);
+    }
+
     if (!resourcesFound)
     {
         startupError = "Could not find the resources folder.";

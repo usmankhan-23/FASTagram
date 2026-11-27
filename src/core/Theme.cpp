@@ -1,11 +1,10 @@
 #include "core/Theme.h"
 
-// The colours that are the same in both themes ("same accents").
+// The colours that are the same in both themes.
 // They are defined BEFORE the palettes below, because C++ creates static
 // objects in one file from top to bottom and the palettes use these.
 static const ThemeColour LIKE_PINK(0xFE, 0x01, 0x69);     // #FE0169
 static const ThemeColour LINK_BLUE(0x1D, 0xA1, 0xF2);     // #1DA1F2
-static const ThemeColour ACCENT(0x7C, 0x5C, 0xFF);        // #7C5CFF violet (follows the app mark)
 
 // ---------------------------------------------------------------------------
 // Static members: created once when the program starts.
@@ -44,7 +43,10 @@ Theme Theme::createDarkTheme()
     theme.textFaint   = ThemeColour(0xFF, 0xFF, 0xFF, 77);     // 30% white
     theme.like        = LIKE_PINK;
     theme.link        = LINK_BLUE;
-    theme.accent      = ACCENT;
+    theme.accent      = ThemeColour(0xFF, 0x8A, 0x3D);         // the mark's orange
+    theme.markStem    = ThemeColour(0xFF, 0x8A, 0x3D);         // #FF8A3D orange
+    theme.markTop     = ThemeColour(0xFF, 0x4F, 0x9A);         // #FF4F9A pink
+    theme.markMiddle  = ThemeColour(0xFF, 0xD2, 0x3F);         // #FFD23F yellow
     theme.danger      = LIKE_PINK;
     theme.success     = ThemeColour(0x3D, 0xD6, 0x8C);         // #3DD68C
     theme.warning     = ThemeColour(0xF5, 0xB0, 0x41);         // #F5B041
@@ -73,7 +75,10 @@ Theme Theme::createLightTheme()
     theme.textFaint   = ThemeColour(0x0A, 0x0A, 0x0A, 82);     // 32%
     theme.like        = LIKE_PINK;
     theme.link        = ThemeColour(0x0C, 0x8B, 0xD9);         // slightly deeper blue, readable on white
-    theme.accent      = ACCENT;
+    theme.accent      = ThemeColour(0xE0, 0x66, 0x1C);         // the mark's deeper orange
+    theme.markStem    = ThemeColour(0xE0, 0x66, 0x1C);         // #E0661C orange
+    theme.markTop     = ThemeColour(0xE0, 0x33, 0x7F);         // #E0337F pink
+    theme.markMiddle  = ThemeColour(0xE0, 0xAE, 0x00);         // #E0AE00 yellow
     theme.danger      = LIKE_PINK;
     theme.success     = ThemeColour(0x1A, 0x9E, 0x5C);         // #1A9E5C
     theme.warning     = ThemeColour(0xC9, 0x7E, 0x0A);         // #C97E0A
@@ -181,6 +186,9 @@ Theme Theme::mix(const Theme& from, const Theme& to, float amount)
     result.like        = mixColour(from.like, to.like, amount);
     result.link        = mixColour(from.link, to.link, amount);
     result.accent      = mixColour(from.accent, to.accent, amount);
+    result.markStem    = mixColour(from.markStem, to.markStem, amount);
+    result.markTop     = mixColour(from.markTop, to.markTop, amount);
+    result.markMiddle  = mixColour(from.markMiddle, to.markMiddle, amount);
     result.danger      = mixColour(from.danger, to.danger, amount);
     result.success     = mixColour(from.success, to.success, amount);
     result.warning     = mixColour(from.warning, to.warning, amount);
@@ -209,6 +217,9 @@ ThemeColour Theme::getTextFaint() const   { return textFaint; }
 ThemeColour Theme::getLike() const        { return like; }
 ThemeColour Theme::getLink() const        { return link; }
 ThemeColour Theme::getAccent() const      { return accent; }
+ThemeColour Theme::getMarkStem() const    { return markStem; }
+ThemeColour Theme::getMarkTop() const     { return markTop; }
+ThemeColour Theme::getMarkMiddle() const  { return markMiddle; }
 ThemeColour Theme::getDanger() const      { return danger; }
 ThemeColour Theme::getSuccess() const     { return success; }
 ThemeColour Theme::getWarning() const     { return warning; }

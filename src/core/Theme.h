@@ -52,7 +52,11 @@ public:
     ThemeColour getTextFaint() const;    // very quiet text and disabled items
     ThemeColour getLike() const;         // liked heart, unread badge
     ThemeColour getLink() const;         // #tags, @mentions, links
-    ThemeColour getAccent() const;       // app-mark accent, small highlights
+    ThemeColour getAccent() const;       // brand accent (the mark's orange), small highlights
+    // The three parts of the FASTagram mark (brighter on dark, deeper on light).
+    ThemeColour getMarkStem() const;     // orange: the F's stem
+    ThemeColour getMarkTop() const;      // pink: the top bar
+    ThemeColour getMarkMiddle() const;   // yellow: the middle bar
     ThemeColour getDanger() const;       // delete actions, error messages
     ThemeColour getSuccess() const;      // success messages, "Claimed"
     ThemeColour getWarning() const;      // pinned notices
@@ -128,6 +132,9 @@ private:
     ThemeColour like;
     ThemeColour link;
     ThemeColour accent;
+    ThemeColour markStem;
+    ThemeColour markTop;
+    ThemeColour markMiddle;
     ThemeColour danger;
     ThemeColour success;
     ThemeColour warning;

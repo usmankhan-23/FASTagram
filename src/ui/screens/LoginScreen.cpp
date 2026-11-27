@@ -4,6 +4,7 @@
 #include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SignUpScreen.h"
+#include "ui/widgets/AppMark.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
@@ -176,11 +177,12 @@ void LoginScreen::draw(Rectangle area) const
     float centreX = area.x + area.width / 2.0f;
 
     // App mark, name and tagline.
-    Icons::drawAppMark({ centreX, markY + 36.0f }, 72.0f, Widget::toRaylib(theme.getPrimary()));
+    AppMark::draw({ centreX, markY + 36.0f }, 72.0f);
     float y = markY + 72.0f + 12.0f;
     std::string name = "FASTagram";
-    Fonts::drawText(name, centreX - Fonts::measureWidth(name, 30, true) / 2.0f, y, 30,
-                    Widget::toRaylib(theme.getPrimaryDark()), true);
+    // The wordmark uses Inter Bold, the same font as screen titles.
+    Fonts::drawTitle(name, centreX - Fonts::measureTitleWidth(name, 30) / 2.0f, y, 30,
+                     Widget::toRaylib(theme.getTextMain()));
     y += 30.0f + 6.0f;
 
     std::string tagline = "Campus life, shared.";

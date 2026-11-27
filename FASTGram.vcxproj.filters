@@ -453,6 +453,9 @@
     <ClInclude Include="src\ui\widgets\AnimatedValue.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\widgets\AppMark.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\widgets\Avatar.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
@@ -860,6 +863,9 @@
     <ClCompile Include="src\ui\widgets\AnimatedValue.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\widgets\AppMark.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\widgets\Avatar.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
@@ -925,6 +931,9 @@
     <None Include="resources\fonts\.gitkeep">
       <Filter>Game Resource Files\fonts</Filter>
     </None>
+    <None Include="resources\fonts\Inter-Bold.ttf">
+      <Filter>Game Resource Files\fonts</Filter>
+    </None>
     <None Include="resources\fonts\Inter-LICENSE.txt">
       <Filter>Game Resource Files\fonts</Filter>
     </None>
@@ -953,6 +962,12 @@
     </ResourceCompile>
   </ItemGroup>
   <ItemGroup>
+    <Image Include="resources\images\app_icon.png">
+      <Filter>Game Resource Files\images</Filter>
+    </Image>
+    <Image Include="resources\images\app_mark_mono.png">
+      <Filter>Game Resource Files\images</Filter>
+    </Image>
     <Image Include="resources\images\art\cafe.png">
       <Filter>Game Resource Files\images\art</Filter>
     </Image>
