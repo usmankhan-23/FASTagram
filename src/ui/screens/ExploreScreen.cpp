@@ -7,6 +7,7 @@
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float SEARCH_AREA_HEIGHT = 68.0f;
@@ -15,6 +16,7 @@ static const float RECENT_ROW_HEIGHT = 40.0f;   // Q3
 static const int SUGGESTION_COUNT = 5;          // Q4
 static const float TILE_GAP = 2.0f;
 static const int POPULAR_TAG_COUNT = 8;
+static const float RESULT_THUMB_SIZE = 44.0f;   // small picture of a post in the search results
 
 ExploreScreen::ExploreScreen(ScreenManager& screenManager)
     : Screen(screenManager),
@@ -490,7 +492,8 @@ void ExploreScreen::draw(Rectangle area) const
                 const Button& row = recentRows[i];
                 row.draw();   // hover background
                 Rectangle rowArea = row.getBounds();
-                Icons::draw(Icons::SEARCH, { rowArea.x + 18.0f, rowArea.y + rowArea.height / 2.0f }, 14.0f, textMuted);
+                Icons::draw(Icons::SEARCH, { rowArea.x + 18.0f, rowArea.y + rowArea.height / 2.0f }, 14.0f,
+                            Widget::toRaylib(theme.getTextFaint()));
                 Fonts::drawText(Fonts::fitText(recentSearches[i], rowArea.width - 44.0f, Theme::FONT_BODY),
                                 rowArea.x + 36.0f, rowArea.y + (rowArea.height - Theme::FONT_BODY) / 2.0f,
                                 Theme::FONT_BODY, textMain);
@@ -519,8 +522,8 @@ void ExploreScreen::draw(Rectangle area) const
                                 rowArea.x + 60.0f, rowArea.y + 12.0f, Theme::FONT_BODY, textMain, true);
                 std::string reason = "Followed by " + std::to_string(suggestedCounts[i]) + " you follow";
                 Fonts::drawText(Fonts::fitText("@" + person->getUsername() + "  -  " + reason, rowArea.width - 68.0f,
-                                               Theme::FONT_CAPTION),
-                                rowArea.x + 60.0f, rowArea.y + 33.0f, Theme::FONT_CAPTION, textMuted);
+                                               Theme::FONT_META),
+                                rowArea.x + 60.0f, rowArea.y + 33.0f, Theme::FONT_META, textMuted);
                 suggestionFollowButtons[i].draw();
             }
         }
@@ -561,8 +564,9 @@ void ExploreScreen::draw(Rectangle area) const
                 avatar.draw();
                 Fonts::drawText(person->getDisplayName(), rowArea.x + 60.0f, rowArea.y + 12.0f,
                                 Theme::FONT_BODY, textMain, true);
-                Fonts::drawText("@" + person->getUsername() + "  -  " + person->getDetailLine(),
-                                rowArea.x + 60.0f, rowArea.y + 33.0f, Theme::FONT_CAPTION, textMuted);
+                Fonts::drawText(Fonts::fitText("@" + person->getUsername() + "  -  " + person->getDetailLine(),
+                                               rowArea.width - 68.0f, Theme::FONT_META),
+                                rowArea.x + 60.0f, rowArea.y + 33.0f, Theme::FONT_META, textMuted);
             }
         }
         if (!resultTagChips.empty())
@@ -586,17 +590,27 @@ void ExploreScreen::draw(Rectangle area) const
                 {
                     continue;
                 }
-                Fonts::drawText(app.users.getDisplayName(post->getAuthorId()), rowArea.x + 8.0f, rowArea.y + 10.0f,
+                // A small square for the post (its picture, or an icon for its
+                // kind), then the author and a short piece of the text.
+                Rectangle thumb = { rowArea.x + 8.0f, rowArea.y + (rowArea.height - RESULT_THUMB_SIZE) / 2.0f,
+                                    RESULT_THUMB_SIZE, RESULT_THUMB_SIZE };
+                PostCard::drawThumb(thumb, matchingPosts[i]);
+                float textX = thumb.x + RESULT_THUMB_SIZE + Theme::SPACE_M;
+                float textWidth = rowArea.x + rowArea.width - 8.0f - textX;
+                Fonts::drawText(app.users.getDisplayName(post->getAuthorId()), textX, rowArea.y + 11.0f,
                                 Theme::FONT_BODY, textMain, true);
-                Fonts::drawText(Fonts::fitText(post->getShortText(), rowArea.width - 16.0f, Theme::FONT_CAPTION + 1),
-                                rowArea.x + 8.0f, rowArea.y + 32.0f, Theme::FONT_CAPTION + 1, textMuted);
+                Fonts::drawText(Fonts::fitText(post->getShortText(), textWidth, Theme::FONT_META),
+                                textX, rowArea.y + 33.0f, Theme::FONT_META, textMuted);
             }
         }
     }
     scroll.endDraw();
     scroll.draw();
 
-    // The search box is drawn last so it stays above the list.
+    // The search box is drawn last so it stays above the list, with a hairline
+    // under the search area.
+    DrawRectangleRec({ area.x, area.y, area.width, SEARCH_AREA_HEIGHT - 1.0f }, Widget::toRaylib(theme.getBackground()));
+    UiDraw::hairline(area.x, area.y + SEARCH_AREA_HEIGHT - 1.0f, area.width);
     searchBox.draw();
     if (searchBox.getText().empty() && !searchBox.isFocused())
     {

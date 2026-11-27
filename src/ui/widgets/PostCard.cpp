@@ -989,7 +989,7 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
             label = "EVENT";
             text = post.title + " - " + post.eventWhen;
         }
-        Fonts::drawText(label, tile.x + padding, tile.y + padding, 11, toRaylib(theme.getPrimary()), true);
+        Fonts::drawText(label, tile.x + padding, tile.y + padding, 11, toRaylib(theme.getTextMuted()), true);
         std::vector<std::string> lines = Fonts::wrapText(text, tile.width - padding * 2.0f, Theme::FONT_CAPTION + 1);
         for (std::size_t i = 0; i < lines.size() && i < 4; i++)
         {
@@ -1007,9 +1007,44 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
         Icons::draw(Icons::PIN, { badge.x + 12.0f, badge.y + 12.0f }, 13.0f, toRaylib(theme.getOnPrimary()));
     }
 
-    // A light layer while the mouse is over the tile.
+    // A soft layer while the mouse is over the tile, in the text colour so
+    // it shows on both themes (light on dark, dark on light).
     if (hovered)
     {
-        DrawRectangleRec(tile, Color{ 255, 255, 255, 60 });
+        DrawRectangleRec(tile, toRaylib(theme.getTextMain(), 0.12f));
     }
+}
+
+void PostCard::drawThumb(Rectangle square, const PostCard& post)
+{
+    const Theme& theme = Theme::current();
+    float radius = 8.0f;
+
+    if ((post.kind == PHOTO || post.kind == CAROUSEL) && !post.pictures.empty())
+    {
+        TextureCache::drawPicture(post.pictures[0], square);
+        return;
+    }
+
+    // Which icon stands for this kind of post.
+    Icons::Type icon = Icons::COMMENT;   // a text post
+    if (post.kind == POLL)
+    {
+        icon = Icons::CHECK;
+    }
+    else if (post.kind == NOTICE)
+    {
+        icon = Icons::MEGAPHONE;
+    }
+    else if (post.kind == LOST_FOUND)
+    {
+        icon = Icons::PIN;
+    }
+    else if (post.kind == EVENT)
+    {
+        icon = Icons::CALENDAR;
+    }
+    drawRoundedRect(square, radius, toRaylib(theme.getPrimarySoft()));
+    Vector2 centre = { square.x + square.width / 2.0f, square.y + square.height / 2.0f };
+    Icons::draw(icon, centre, square.width * 0.45f, toRaylib(theme.getTextMuted()));
 }

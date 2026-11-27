@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "raylib.h"
 #include "models/Post.h"
@@ -79,6 +80,11 @@ protected:
     // "ignoredLink" is a link that should do nothing (e.g. the tag page's own
     // tag); "openOnRequest" is false on the post's own detail screen.
     bool handleCard(PostCard& card, const std::string& ignoredLink = "", bool openOnRequest = true);
+
+    // After a screen rebuilds its post cards (e.g. after a like), each new
+    // card continues the animations of the old card for the same post (the
+    // heart pop, the like-count tick). Changes nothing else.
+    static void keepCardMotion(std::vector<PostCard>& newCards, const std::vector<PostCard>& oldCards);
 
     // Small drawing helpers shared by all screens.
     static void drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,

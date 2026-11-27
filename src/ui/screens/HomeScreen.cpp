@@ -138,17 +138,7 @@ void HomeScreen::refresh()
         cards.push_back(card);
     }
 
-    for (std::size_t i = 0; i < cards.size(); i++)
-    {
-        for (std::size_t j = 0; j < oldCards.size(); j++)
-        {
-            if (oldCards[j].getPostId() == cards[i].getPostId())
-            {
-                cards[i].copyMotionFrom(oldCards[j]);
-                break;
-            }
-        }
-    }
+    keepCardMotion(cards, oldCards);   // continue running animations (see Screen.h)
 }
 
 void HomeScreen::layoutAll(Rectangle area)

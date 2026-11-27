@@ -4,6 +4,7 @@
 #include "core/Theme.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 TagScreen::TagScreen(ScreenManager& screenManager, const std::string& hashtag)
@@ -32,6 +33,10 @@ void TagScreen::refresh()
 {
     AppServices& app = services();
     std::vector<Post*> posts = app.posts.getPostsWithTag(tag, app.me());
+
+    // Keep the old cards for a moment so the new ones can continue their
+    // animations (the heart pop after a like). Only when the list is rebuilt.
+    std::vector<PostCard> oldCards = cards;
     cards.clear();
     for (std::size_t i = 0; i < posts.size(); i++)
     {
@@ -39,6 +44,7 @@ void TagScreen::refresh()
         fillCard(card, *posts[i]);
         cards.push_back(card);
     }
+    keepCardMotion(cards, oldCards);
 }
 
 void TagScreen::layoutAll(Rectangle area)
@@ -48,7 +54,7 @@ void TagScreen::layoutAll(Rectangle area)
     y += Theme::FONT_HEADING + 8.0f + Theme::FONT_BODY + Theme::SPACE_L;
     for (std::size_t i = 0; i < cards.size(); i++)
     {
-        y += cards[i].layoutCard(area.x, y, area.width) + 8.0f;
+        y += cards[i].layoutCard(area.x, y, area.width);   // hairlines separate the posts (as on Home)
     }
     scroll.setContentHeight(y - scroll.getContentTop());
 }
@@ -87,8 +93,9 @@ void TagScreen::draw(Rectangle area) const
     const Theme& theme = Theme::current();
     scroll.beginDraw();
 
-    Fonts::drawText(tag, area.x + Theme::SPACE_L, headerY, Theme::FONT_HEADING,
-                    Widget::toRaylib(theme.getPrimary()), true);
+    // The tag as the page heading (Inter Bold), the number of posts under it.
+    Fonts::drawTitle(tag, area.x + Theme::SPACE_L, headerY, Theme::FONT_HEADING,
+                     Widget::toRaylib(theme.getTextMain()));
     std::string count = std::to_string(cards.size()) + " posts";
     if (cards.size() == 1)
     {
@@ -96,6 +103,7 @@ void TagScreen::draw(Rectangle area) const
     }
     Fonts::drawText(count, area.x + Theme::SPACE_L, headerY + Theme::FONT_HEADING + 8.0f,
                     Theme::FONT_BODY, Widget::toRaylib(theme.getTextMuted()));
+    UiDraw::hairline(area.x, headerY + Theme::FONT_HEADING + 8.0f + Theme::FONT_BODY + Theme::SPACE_L - 1.0f, area.width);
 
     for (std::size_t i = 0; i < cards.size(); i++)
     {

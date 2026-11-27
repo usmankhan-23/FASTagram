@@ -161,6 +161,22 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     return changed;
 }
 
+// Used after a screen rebuilds its cards: for every new card, find the old
+// card of the same post and let the new one continue its animations.
+void Screen::keepCardMotion(std::vector<PostCard>& newCards, const std::vector<PostCard>& oldCards)
+{
+    for (std::size_t i = 0; i < newCards.size(); i++)
+    {
+        for (std::size_t j = 0; j < oldCards.size(); j++)
+        {
+            if (oldCards[j].getPostId() == newCards[i].getPostId())
+            {
+                newCards[i].copyMotionFrom(oldCards[j]);
+                break;
+            }
+        }
+    }
+}
 void Screen::drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,
                             const std::string& message)
 {

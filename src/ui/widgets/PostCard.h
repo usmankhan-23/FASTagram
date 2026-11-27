@@ -92,6 +92,11 @@ public:
     // Profile). The card must have been filled with showPost() first.
     static void drawTile(Rectangle tile, const PostCard& post, bool hovered);
 
+    // A small square version for lists (search results): the picture of a
+    // photo post, otherwise a soft square with an icon for the post's kind
+    // (text, poll, notice, lost-and-found, event) - no words, so it fits.
+    static void drawThumb(Rectangle square, const PostCard& post);
+
 protected:
     int getHoverCursor() const override;   // the card itself is not a button
 
