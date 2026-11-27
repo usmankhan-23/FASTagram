@@ -108,7 +108,7 @@ void FollowRequestsScreen::draw(Rectangle area) const
         Fonts::drawText(person->getDisplayName(), rowX + 52.0f, y + 18.0f, Theme::FONT_BODY,
                         Widget::toRaylib(theme.getTextMain()), true);
         Fonts::drawText("@" + person->getUsername(), rowX + 52.0f, y + 39.0f,
-                        Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMuted()));
 
         if (states[i] == PENDING)
         {

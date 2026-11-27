@@ -152,7 +152,7 @@ void PeopleListScreen::draw(Rectangle area) const
         Fonts::drawText(account->getDisplayName(), row.x + 60.0f, row.y + 12.0f, Theme::FONT_BODY,
                         Widget::toRaylib(theme.getTextMain()), true);
         Fonts::drawText("@" + account->getUsername() + "  -  " + account->getTypeName(), row.x + 60.0f, row.y + 33.0f,
-                        Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMuted()));
         followButtons[i].draw();
     }
     scroll.endDraw();

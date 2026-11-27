@@ -16,6 +16,7 @@
 #include "ui/screens/SwitchAccountScreen.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float AVATAR_SIZE = 88.0f;
@@ -398,10 +399,13 @@ void ProfileScreen::update(Rectangle area)
         bool restricted = app.users.hasRestricted(app.me(), accountId);
 
         // Each menu entry shows what clicking it will do now.
+        // "Block" is shown in pink (a strong action); "Unblock" in the normal colour.
         blockButton.setText("Block");
+        blockButton.setStyle(Button::DANGER_TEXT);
         if (blocked)
         {
             blockButton.setText("Unblock");
+            blockButton.setStyle(Button::TEXT);
         }
         muteButton.setText("Mute");
         if (muted)
@@ -616,19 +620,19 @@ void ProfileScreen::draw(Rectangle area) const
     for (int i = 0; i < 3; i++)
     {
         Rectangle column = { statsX + columnWidth * i, headerY + 20.0f, columnWidth, 24.0f };
-        Fonts::drawTextCentred(std::to_string(counts[i]), column, Theme::FONT_TITLE, textMain, true);
+        Fonts::drawTitleCentred(std::to_string(counts[i]), column, Theme::FONT_TITLE, textMain);
         Rectangle label = { column.x, column.y + 28.0f, columnWidth, 16.0f };
-        Fonts::drawTextCentred(labels[i], label, Theme::FONT_CAPTION, textMuted);
+        Fonts::drawTextCentred(labels[i], label, Theme::FONT_META, textMuted);
     }
 
     // Name with account badge (A3) and "Private" mark (A5), username and bio.
     std::string name = account->getDisplayName();
-    Fonts::drawText(name, x, nameY, 18, textMain, true);
-    float badgeX = x + Fonts::measureWidth(name, 18, true) + Theme::SPACE_S;
+    Fonts::drawTitle(name, x, nameY, 18, textMain);   // Inter Bold
+    float badgeX = x + Fonts::measureTitleWidth(name, 18) + Theme::SPACE_S;
     std::string type = account->getTypeName();
     Rectangle typeChip = { badgeX, nameY + 1.0f, Fonts::measureWidth(type, 11, true) + 14.0f, 20.0f };
     Widget::drawRoundedRect(typeChip, 10.0f, Widget::toRaylib(theme.getPrimarySoft()));
-    Fonts::drawTextCentred(type, typeChip, 11, Widget::toRaylib(theme.getPrimary()), true);
+    Fonts::drawTextCentred(type, typeChip, 11, textMuted, true);
     if (account->isPrivate())
     {
         Rectangle privateChip = { typeChip.x + typeChip.width + 6.0f, typeChip.y,
@@ -641,7 +645,7 @@ void ProfileScreen::draw(Rectangle area) const
     {
         handle += "  -  " + account->getRollNumberText();
     }
-    Fonts::drawText(handle, x, nameY + 26.0f, Theme::FONT_CAPTION + 1, textMuted);
+    Fonts::drawText(handle, x, nameY + 26.0f, Theme::FONT_META, textMuted);
     std::vector<std::string> bioLines = Fonts::wrapText(account->getBio(), area.width - Theme::SPACE_L * 2.0f,
                                                         Theme::FONT_BODY);
     for (std::size_t i = 0; i < bioLines.size(); i++)
@@ -652,13 +656,27 @@ void ProfileScreen::draw(Rectangle area) const
     // Streak and badges (X8).
     drawSectionTitle("BADGES", x, badgesTitleY);
     std::string streak = std::to_string(streakDays) + "-day posting streak";
-    float streakWidth = Fonts::measureWidth(streak, Theme::FONT_CAPTION + 1, true);
+    // The streak in the brand orange (the colour of the app mark's stem).
+    Color accent = Widget::toRaylib(theme.getAccent());
+    float streakWidth = Fonts::measureWidth(streak, Theme::FONT_META, true);
     float streakX = area.x + area.width - Theme::SPACE_L - streakWidth;
-    Icons::draw(Icons::CALENDAR, { streakX - 12.0f, badgesTitleY + 7.0f }, 14.0f, Widget::toRaylib(theme.getWarning()));
-    Fonts::drawText(streak, streakX, badgesTitleY, Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getWarning()), true);
+    Icons::draw(Icons::CALENDAR, { streakX - 12.0f, badgesTitleY + 7.0f }, 14.0f, accent);
+    Fonts::drawText(streak, streakX, badgesTitleY, Theme::FONT_META, accent, true);
     for (std::size_t i = 0; i < badgeChips.size(); i++)
     {
-        badgeChips[i].draw();
+        if (badgeChips[i].isEnabled())
+        {
+            badgeChips[i].draw();   // earned: a filled chip
+        }
+        else
+        {
+            // Not earned yet: a quiet outlined chip with readable muted text
+            // (instead of the whole chip at 40% opacity, which was hard to read).
+            // The chip stays disabled, so its tooltip still explains it.
+            Rectangle chip = badgeChips[i].getBounds();
+            Widget::drawRoundedOutline(chip, chip.height / 2.0f, 1.0f, Widget::toRaylib(theme.getHairline()));
+            Fonts::drawTextCentred(badgeChips[i].getText(), chip, Theme::FONT_META, textMuted);
+        }
     }
 
     if (isOwnProfile())
@@ -676,7 +694,7 @@ void ProfileScreen::draw(Rectangle area) const
     {
         groupsRow.draw();
         Rectangle row = groupsRow.getBounds();
-        Icons::draw(Icons::USERS, { row.x + 20.0f, row.y + 24.0f }, 20.0f, Widget::toRaylib(theme.getPrimary()));
+        Icons::draw(Icons::USERS, { row.x + 20.0f, row.y + 24.0f }, 20.0f, textMain);
         Fonts::drawText("Study groups", row.x + 40.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
         Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
     }
@@ -684,7 +702,7 @@ void ProfileScreen::draw(Rectangle area) const
     {
         archivedRow.draw();
         Rectangle row = archivedRow.getBounds();
-        Icons::draw(Icons::BOOKMARK, { row.x + 20.0f, row.y + 24.0f }, 18.0f, Widget::toRaylib(theme.getPrimary()));
+        Icons::draw(Icons::BOOKMARK, { row.x + 20.0f, row.y + 24.0f }, 18.0f, textMain);
         int archivedCount = static_cast<int>(services().posts.getArchivedPosts(accountId, services().me()).size());
         Fonts::drawText("Archived posts (" + std::to_string(archivedCount) + ")", row.x + 40.0f, row.y + 14.0f,
                         Theme::FONT_BODY, textMain, true);
@@ -695,15 +713,16 @@ void ProfileScreen::draw(Rectangle area) const
     {
         requestsRow.draw();
         Rectangle row = requestsRow.getBounds();
-        Icons::draw(Icons::USER, { row.x + 20.0f, row.y + 24.0f }, 20.0f, Widget::toRaylib(theme.getPrimary()));
+        Icons::draw(Icons::USER, { row.x + 20.0f, row.y + 24.0f }, 20.0f, textMain);
         Fonts::drawText("Follow requests", row.x + 40.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
         int pending = static_cast<int>(app.users.getRequesterIds(accountId).size());
         if (pending > 0)
         {
             std::string countText = std::to_string(pending);
             Rectangle countPill = { row.x + row.width - 52.0f, row.y + 12.0f, 26.0f, 24.0f };
-            Widget::drawRoundedRect(countPill, 12.0f, Widget::toRaylib(theme.getPrimary()));
-            Fonts::drawTextCentred(countText, countPill, Theme::FONT_CAPTION, Widget::toRaylib(theme.getOnPrimary()), true);
+            // Waiting requests: a pink count, like the unread badge on the bell.
+            Widget::drawRoundedRect(countPill, 12.0f, Widget::toRaylib(theme.getLike()));
+            Fonts::drawTextCentred(countText, countPill, Theme::FONT_FINE, WHITE, true);
         }
         Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
     }
@@ -718,7 +737,8 @@ void ProfileScreen::draw(Rectangle area) const
         }
         if (tiles.empty())
         {
-            Fonts::drawText("No posts yet.", x, postsTitleY + 30.0f, Theme::FONT_BODY, textMuted);
+            Icons::draw(Icons::PLUS, { x + 9.0f, postsTitleY + 40.0f }, 18.0f, Widget::toRaylib(theme.getTextFaint()));
+            Fonts::drawText("No posts yet.", x + 26.0f, postsTitleY + 32.0f, Theme::FONT_BODY, textMuted);
         }
     }
     else
@@ -736,10 +756,11 @@ void ProfileScreen::draw(Rectangle area) const
             message = "You cannot see this account's posts.";
         }
         Rectangle panel = { area.x + Theme::SPACE_L, lockedY, area.width - Theme::SPACE_L * 2.0f, 130.0f };
-        Widget::drawRoundedRect(panel, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
-        Icons::draw(Icons::USER, { panel.x + panel.width / 2.0f, panel.y + 34.0f }, 30.0f, textMuted);
+        UiDraw::card(panel, static_cast<float>(Theme::RADIUS_CARD));
+        DrawCircleV({ panel.x + panel.width / 2.0f, panel.y + 34.0f }, 22.0f, Widget::toRaylib(theme.getPrimarySoft()));
+        Icons::draw(Icons::USER, { panel.x + panel.width / 2.0f, panel.y + 34.0f }, 24.0f, textMuted);
         Fonts::drawTextCentred(title, { panel.x, panel.y + 62.0f, panel.width, 22.0f }, Theme::FONT_EMPHASIS, textMain, true);
-        Fonts::drawTextCentred(message, { panel.x, panel.y + 90.0f, panel.width, 20.0f }, Theme::FONT_CAPTION + 1, textMuted);
+        Fonts::drawTextCentred(message, { panel.x, panel.y + 90.0f, panel.width, 20.0f }, Theme::FONT_META, textMuted);
     }
 
     scroll.endDraw();
@@ -749,10 +770,7 @@ void ProfileScreen::draw(Rectangle area) const
     if (menuOpen)
     {
         Rectangle panel = { area.x + area.width - 200.0f, area.y + 6.0f, 188.0f, 136.0f };
-        Widget::drawRoundedRect({ panel.x, panel.y + 2.0f, panel.width, panel.height }, 12.0f,
-                                Widget::toRaylib(theme.getOverlay(), 0.5f));
-        Widget::drawRoundedRect(panel, 12.0f, Widget::toRaylib(theme.getSurface()));
-        Widget::drawRoundedOutline(panel, 12.0f, 1.0f, Widget::toRaylib(theme.getBorder()));
+        UiDraw::raisedCard(panel, static_cast<float>(Theme::RADIUS_CARD));   // soft shadow + hairline
         blockButton.draw();
         muteButton.draw();
         restrictButton.draw();
