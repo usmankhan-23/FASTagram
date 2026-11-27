@@ -137,6 +137,11 @@ private:
     void configureTopBar();
     void handleShortcuts();
     void applyPendingChanges();
+
+    // Screen transitions (drawing only; see ScreenTransition.h).
+    void startTransitionIfNeeded(Rectangle column);   // just before applyPendingChanges()
+    void finishTransitionCheck();                      // just after it
+    void drawScene(Rectangle column) const;           // background + screen + bars
     void deleteScreen(Screen* screen);
     void drawStartupError(Rectangle column) const;
 
@@ -171,4 +176,8 @@ private:
     int toastActionId;
 
     std::string startupError;
+
+    // The screen shown when a transition picture was taken (only compared,
+    // never used to call the screen; nullptr outside that moment).
+    Screen* screenBeforeTransition;
 };

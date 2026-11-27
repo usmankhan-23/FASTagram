@@ -2,6 +2,11 @@
 
 #include "core/Theme.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
+
+// Motion settings.
+static const float HOVER_FADE_SECONDS = 0.15f;
+static const float PRESSED_SCALE = 0.97f;
 
 Button::Button()
     : Button("", PRIMARY)   // delegating constructor: reuse the one below
@@ -14,7 +19,9 @@ Button::Button(const std::string& buttonText, Style buttonStyle)
       style(buttonStyle),
       hasIcon(false),
       icon(Icons::HOME),
-      selected(false)
+      selected(false),
+      hoverAmount(0.0f),
+      pressScale(1.0f)
 {
 }
 
@@ -49,6 +56,37 @@ bool Button::isSelected() const
     return selected;
 }
 
+void Button::update()
+{
+    Widget::update();   // hover, press and click detection - unchanged
+
+    // Start a new animation only when the wanted value CHANGES
+    // (starting it again every frame would keep restarting it).
+    float wantedHover = 0.0f;
+    if (hovered)
+    {
+        wantedHover = 1.0f;
+    }
+    if (hoverAmount.getTarget() != wantedHover)
+    {
+        hoverAmount.animateTo(wantedHover, HOVER_FADE_SECONDS);
+    }
+
+    float wantedScale = 1.0f;
+    if (pressed)
+    {
+        wantedScale = PRESSED_SCALE;
+    }
+    if (pressScale.getTarget() != wantedScale)
+    {
+        pressScale.springTo(wantedScale);   // a spring gives a tiny bounce on release
+    }
+
+    float seconds = GetFrameTime();
+    hoverAmount.update(seconds);
+    pressScale.update(seconds);
+}
+
 void Button::draw() const
 {
     if (!visible)
@@ -64,47 +102,42 @@ void Button::draw() const
     {
         opacity = 0.4f;
     }
+    float hover = hoverAmount.get();
+
+    // The drawn shape is scaled around its centre while pressed; the click
+    // area (bounds) stays the same.
+    Rectangle shape = UiDraw::scaleAroundCentre(bounds, pressScale.get());
 
     // Step 1: choose the colours for this style and state.
     Color fill = BLANK;          // BLANK = fully transparent (no background)
     Color outline = BLANK;
-    Color content = toRaylib(theme.getPrimary(), opacity);   // text and icon
+    Color content = toRaylib(theme.getTextMain(), opacity);   // text and icon
     bool bold = true;
-    float radius = bounds.height / 2.0f;                     // pill shape by default
+    float radius = shape.height / 2.0f;                       // pill shape by default
+    Color hoverLayer = toRaylib(theme.getPrimarySoft(), opacity * hover);
 
     if (style == PRIMARY)
     {
-        fill = toRaylib(theme.getPrimary(), opacity);
-        if (pressed || hovered)
-        {
-            fill = toRaylib(theme.getPrimaryDark(), opacity);
-        }
+        // Filled pill; it dims slightly towards the "pressed" colour on hover.
+        fill = UiDraw::mixColours(toRaylib(theme.getPrimary(), opacity),
+                                  toRaylib(theme.getPrimaryDark(), opacity), hover);
         content = toRaylib(theme.getOnPrimary(), opacity);
     }
     else if (style == SECONDARY)
     {
-        fill = toRaylib(theme.getSurface(), opacity);
-        if (hovered)
-        {
-            fill = toRaylib(theme.getPrimarySoft(), opacity);
-        }
-        outline = toRaylib(theme.getPrimary(), opacity);
+        // Outlined pill: a quiet border that gets stronger on hover.
+        fill = hoverLayer;
+        outline = UiDraw::mixColours(toRaylib(theme.getBorder(), opacity),
+                                     toRaylib(theme.getTextMuted(), opacity), hover);
     }
     else if (style == TEXT)
     {
-        radius = static_cast<float>(Theme::RADIUS_CARD);
-        if (hovered)
-        {
-            fill = toRaylib(theme.getPrimarySoft(), opacity);
-        }
+        radius = static_cast<float>(Theme::RADIUS_FIELD);
+        fill = hoverLayer;
     }
     else if (style == DANGER)
     {
-        fill = toRaylib(theme.getDanger(), opacity);
-        if (pressed || hovered)
-        {
-            fill = toRaylib(theme.getDanger(), opacity * 0.85f);
-        }
+        fill = UiDraw::fade(toRaylib(theme.getDanger(), opacity), 1.0f - 0.15f * hover);
         // White text on the pink fill reads well in both themes.
         content = toRaylib(ThemeColour(0xFF, 0xFF, 0xFF), opacity);
     }
@@ -115,49 +148,41 @@ void Button::draw() const
         {
             fill = toRaylib(theme.getPrimary(), opacity);
             content = toRaylib(theme.getOnPrimary(), opacity);
+            bold = true;
         }
         else
         {
-            fill = toRaylib(theme.getSurface(), opacity);
-            if (hovered)
-            {
-                fill = toRaylib(theme.getPrimarySoft(), opacity);
-            }
+            fill = hoverLayer;
             outline = toRaylib(theme.getBorder(), opacity);
-            content = toRaylib(theme.getTextMain(), opacity);
         }
     }
     else if (style == ICON)
     {
-        content = toRaylib(theme.getTextMain(), opacity);
-        if (selected)
-        {
-            content = toRaylib(theme.getPrimary(), opacity);
-        }
-        if (hovered)
-        {
-            fill = toRaylib(theme.getPrimarySoft(), opacity);
-        }
+        // Icon buttons have no background until hovered (a soft circle).
+        fill = hoverLayer;
     }
 
     // Step 2: background and outline.
-    drawRoundedRect(bounds, radius, fill);
+    if (fill.a > 0)
+    {
+        drawRoundedRect(shape, radius, fill);
+    }
     if (outline.a > 0)
     {
-        drawRoundedOutline(bounds, radius, 1.5f, outline);
+        drawRoundedOutline(shape, radius, 1.0f, outline);
     }
 
     // Step 3: icon and/or text, centred together inside the button.
     int fontSize = Theme::FONT_BODY;
     if (style == CHIP)
     {
-        fontSize = Theme::FONT_CAPTION + 1;
+        fontSize = Theme::FONT_META;
     }
 
     if (style == ICON)
     {
-        float iconSize = bounds.height * 0.55f;
-        Vector2 centre = { bounds.x + bounds.width / 2.0f, bounds.y + bounds.height / 2.0f };
+        float iconSize = shape.height * 0.55f;
+        Vector2 centre = { shape.x + shape.width / 2.0f, shape.y + shape.height / 2.0f };
         Icons::draw(icon, centre, iconSize, content, selected);
         return;
     }
@@ -171,8 +196,8 @@ void Button::draw() const
         totalWidth = iconSize + gap + textWidth;
     }
 
-    float startX = bounds.x + (bounds.width - totalWidth) / 2.0f;
-    float centreY = bounds.y + bounds.height / 2.0f;
+    float startX = shape.x + (shape.width - totalWidth) / 2.0f;
+    float centreY = shape.y + shape.height / 2.0f;
 
     if (hasIcon)
     {

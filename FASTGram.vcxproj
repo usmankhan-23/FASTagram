@@ -421,6 +421,7 @@
     <ClInclude Include="src\ui\screens\Screen.h" />
     <ClInclude Include="src\ui\screens\ScreenAction.h" />
     <ClInclude Include="src\ui\screens\ScreenManager.h" />
+    <ClInclude Include="src\ui\screens\ScreenTransition.h" />
     <ClInclude Include="src\ui\screens\SettingsScreen.h" />
     <ClInclude Include="src\ui\screens\SignUpScreen.h" />
     <ClInclude Include="src\ui\screens\SocietyScreen.h" />
@@ -439,6 +440,7 @@
     <ClInclude Include="src\ui\widgets\LinkText.h" />
     <ClInclude Include="src\ui\widgets\Modal.h" />
     <ClInclude Include="src\ui\widgets\NativeFilePicker.h" />
+    <ClInclude Include="src\ui\widgets\ParticleBurst.h" />
     <ClInclude Include="src\ui\widgets\PostCard.h" />
     <ClInclude Include="src\ui\widgets\ScrollView.h" />
     <ClInclude Include="src\ui\widgets\Slider.h" />
@@ -559,6 +561,7 @@
     <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp" />
     <ClCompile Include="src\ui\screens\Screen.cpp" />
     <ClCompile Include="src\ui\screens\ScreenManager.cpp" />
+    <ClCompile Include="src\ui\screens\ScreenTransition.cpp" />
     <ClCompile Include="src\ui\screens\SettingsScreen.cpp" />
     <ClCompile Include="src\ui\screens\SignUpScreen.cpp" />
     <ClCompile Include="src\ui\screens\SocietyScreen.cpp" />
@@ -577,6 +580,7 @@
     <ClCompile Include="src\ui\widgets\LinkText.cpp" />
     <ClCompile Include="src\ui\widgets\Modal.cpp" />
     <ClCompile Include="src\ui\widgets\NativeFilePicker.cpp" />
+    <ClCompile Include="src\ui\widgets\ParticleBurst.cpp" />
     <ClCompile Include="src\ui\widgets\PostCard.cpp" />
     <ClCompile Include="src\ui\widgets\ScrollView.cpp" />
     <ClCompile Include="src\ui\widgets\Slider.cpp" />

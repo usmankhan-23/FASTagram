@@ -3,10 +3,17 @@
 #include <vector>
 
 #include "core/Theme.h"
+#include "ui/widgets/Easing.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 
 static const float CARD_PADDING = 20.0f;
 static const float MAX_CARD_WIDTH = 360.0f;
+
+// Opening motion: the background dims and the card grows from 92% to 100%
+// with a small overshoot (easeOutBack) in this time.
+static const float OPEN_SECONDS = 0.22f;
+static const float START_SCALE = 0.92f;
 
 Modal::Modal()
     : Widget(),
@@ -16,7 +23,8 @@ Modal::Modal()
       cancelButton("Cancel", Button::SECONDARY),
       openNow(false),
       confirmed(false),
-      cancelled(false)
+      cancelled(false),
+      openSeconds(0.0f)
 {
 }
 
@@ -41,6 +49,7 @@ void Modal::open(const std::string& titleText, const std::string& messageText,
     openNow = true;
     confirmed = false;
     cancelled = false;
+    openSeconds = 0.0f;   // start the opening motion
 }
 
 void Modal::close()
@@ -82,7 +91,11 @@ Rectangle Modal::getCardRect() const
     Rectangle card = { bounds.x + (bounds.width - width) / 2.0f,
                        bounds.y + (bounds.height - height) / 2.0f,
                        width, height };
-    return card;
+
+    // While opening, the card is drawn (and its buttons placed) slightly smaller.
+    float grow = Easing::easeOutBack(openSeconds / OPEN_SECONDS);
+    float scale = START_SCALE + (1.0f - START_SCALE) * grow;
+    return UiDraw::scaleAroundCentre(card, scale);
 }
 
 void Modal::update()
@@ -93,6 +106,7 @@ void Modal::update()
     {
         return;
     }
+    openSeconds += GetFrameTime();
 
     // Place the two buttons side by side at the bottom of the card.
     Rectangle card = getCardRect();
@@ -130,14 +144,16 @@ void Modal::draw() const
     const Theme& theme = Theme::current();
 
     // Dark see-through layer over the WHOLE window, not just the column.
-    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), toRaylib(theme.getOverlay()));
+    // It fades in while the dialog opens.
+    float dim = Easing::easeOutCubic(openSeconds / OPEN_SECONDS);
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), toRaylib(theme.getOverlay(), dim));
 
     Rectangle card = getCardRect();
-    drawRoundedRect(card, 14.0f, toRaylib(theme.getSurface()));
+    UiDraw::raisedCard(card, static_cast<float>(Theme::RADIUS_CARD + 4));
 
     float x = card.x + CARD_PADDING;
     float y = card.y + CARD_PADDING;
-    Fonts::drawText(title, x, y, Theme::FONT_TITLE, toRaylib(theme.getTextMain()), true);
+    Fonts::drawTitle(title, x, y, Theme::FONT_TITLE, toRaylib(theme.getTextMain()));
     y += Theme::FONT_TITLE + 12.0f;
 
     // The message, wrapped onto as many lines as it needs.

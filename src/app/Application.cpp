@@ -16,6 +16,7 @@
 #include "models/Relation.h"
 #include "services/SampleDataSeeder.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/screens/ScreenTransition.h"
 #include "ui/widgets/TextureCache.h"
 #include "ui/widgets/Widget.h"
 
@@ -386,6 +387,7 @@ void Application::shutDown()
     }
 
     TextureCache::unloadAll();   // textures live in graphics memory
+    ScreenTransition::unloadTextures();   // render textures live in graphics memory
     Fonts::unload();
     CloseWindow();
 }

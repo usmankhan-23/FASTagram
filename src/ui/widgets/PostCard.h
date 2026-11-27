@@ -5,8 +5,10 @@
 
 #include "core/PostPainter.h"
 #include "models/Post.h"
+#include "ui/widgets/AnimatedValue.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Button.h"
+#include "ui/widgets/ParticleBurst.h"
 #include "ui/widgets/Widget.h"
 
 // PostCard is the VIEW that draws one post in a feed, grid or detail screen.
@@ -32,6 +34,13 @@
 //   float height = card.layoutCard(x, y, width);    // positions everything
 //   card.update();                                   // mouse input
 //   card.draw();
+//
+// MOTION (drawing only - the like logic is unchanged):
+//   - the heart turns pink and "pops" (springs past full size and back),
+//   - a double-click on the picture shows a big heart with a small burst,
+//   - the like count slides to its new number.
+// Screens rebuild their cards after a change; copyMotionFrom() lets a new
+// card continue the animations of the old card for the same post.
 class PostCard : public Widget, public PostPainter
 {
 public:
@@ -47,6 +56,10 @@ public:
 
     int getPostId() const;
     int getAuthorId() const;
+
+    // Continues the running animations of an older card of the SAME post
+    // (used after a screen rebuilds its cards). Changes nothing else.
+    void copyMotionFrom(const PostCard& older);
     bool isOpenItem() const;   // a lost-and-found item that is not claimed yet (X4)
     void setShowCommentLink(bool show);
 
@@ -146,7 +159,16 @@ private:
     int voteRequested;
     std::string clickedLink;
 
-    // Double-click detection and the little "pop" when liking
+    // Double-click detection and the big heart after a double-click like
     float secondsSincePictureClick;
-    float likePopSeconds;
+    float likePopSeconds;      // counts DOWN from BIG_HEART_SECONDS while the big heart shows
+
+    // Motion
+    AnimatedValue heartScale;  // the small heart's pop
+    AnimatedValue countTick;   // 0 -> 1 while the like count slides to its new number
+    int tickFromCount;         // the number shown before the change
+    ParticleBurst burst;       // around the big heart
+
+    void drawHeart() const;
+    void drawLikeCount(float x, float y) const;
 };

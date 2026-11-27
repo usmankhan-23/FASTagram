@@ -1,15 +1,25 @@
 #include "ui/widgets/ScrollView.h"
 
+#include <cmath>
+
 #include "core/Theme.h"
 
-// How many pixels one notch of the mouse wheel scrolls.
+// How many pixels one notch of the mouse wheel scrolls (unchanged).
 static const float WHEEL_STEP = 48.0f;
+
+// SMOOTH SCROLLING: the wheel moves a TARGET offset at once; the offset that
+// is drawn glides towards it. Each frame it closes this share of the gap per
+// second (exponential smoothing), so it starts fast and settles gently - the
+// same at any frame rate. Dragging the scrollbar and scrollToTop/Bottom jump
+// straight to the new position, as before.
+static const float SMOOTHING_PER_SECOND = 14.0f;
 static const float SCROLLBAR_WIDTH = 6.0f;
 
 ScrollView::ScrollView()
     : Widget(),
       contentHeight(0.0f),
       offset(0.0f),
+      targetOffset(0.0f),
       draggingThumb(false),
       dragStartMouseY(0.0f),
       dragStartOffset(0.0f)
@@ -35,11 +45,13 @@ float ScrollView::getOffset() const
 void ScrollView::scrollToTop()
 {
     offset = 0.0f;
+    targetOffset = 0.0f;
 }
 
 void ScrollView::scrollToBottom()
 {
     offset = getMaxOffset();
+    targetOffset = offset;
 }
 
 int ScrollView::getHoverCursor() const
@@ -59,13 +71,23 @@ float ScrollView::getMaxOffset() const
 
 void ScrollView::limitOffset()
 {
-    if (offset > getMaxOffset())
+    // Both the drawn offset and the target stay inside the same limits as before.
+    float maxOffset = getMaxOffset();
+    if (offset > maxOffset)
     {
-        offset = getMaxOffset();
+        offset = maxOffset;
     }
     if (offset < 0.0f)
     {
         offset = 0.0f;
+    }
+    if (targetOffset > maxOffset)
+    {
+        targetOffset = maxOffset;
+    }
+    if (targetOffset < 0.0f)
+    {
+        targetOffset = 0.0f;
     }
 }
 
@@ -100,7 +122,7 @@ void ScrollView::update()
     if (hovered)
     {
         float wheel = GetMouseWheelMove();
-        offset -= wheel * WHEEL_STEP;
+        targetOffset -= wheel * WHEEL_STEP;
     }
 
     // Dragging the scrollbar thumb.
@@ -114,7 +136,7 @@ void ScrollView::update()
         {
             draggingThumb = true;
             dragStartMouseY = mouse.y;
-            dragStartOffset = offset;
+            dragStartOffset = targetOffset;
         }
         if (draggingThumb)
         {
@@ -123,7 +145,8 @@ void ScrollView::update()
             if (trackSpace > 0.0f)
             {
                 float moved = mouse.y - dragStartMouseY;
-                offset = dragStartOffset + moved / trackSpace * getMaxOffset();
+                targetOffset = dragStartOffset + moved / trackSpace * getMaxOffset();
+                offset = targetOffset;   // the thumb follows the mouse exactly
             }
         }
     }
@@ -133,6 +156,14 @@ void ScrollView::update()
     }
 
     limitOffset();
+
+    // Glide the drawn offset towards the target (see SMOOTHING_PER_SECOND).
+    float share = 1.0f - std::exp(-SMOOTHING_PER_SECOND * GetFrameTime());
+    offset += (targetOffset - offset) * share;
+    if (std::fabs(targetOffset - offset) < 0.5f)
+    {
+        offset = targetOffset;   // close enough: stop exactly on the target
+    }
 }
 
 void ScrollView::beginInput() const
@@ -173,5 +204,5 @@ void ScrollView::draw() const
     {
         opacity = 0.8f;
     }
-    drawRoundedRect(thumb, SCROLLBAR_WIDTH / 2.0f, toRaylib(theme.getTextMuted(), opacity));
+    drawRoundedRect(thumb, SCROLLBAR_WIDTH / 2.0f, toRaylib(theme.getTextFaint(), opacity));
 }

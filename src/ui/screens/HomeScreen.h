@@ -50,4 +50,11 @@ private:
     bool hasPinnedNotice;
 
     float sortTitleY;
+
+    // Entrance motion: on the first load (and after choosing another order)
+    // the posts fade in and rise a little, one after another. -1 = not playing.
+    void startEntrance();
+    float entranceProgress(std::size_t cardIndex) const;   // 0..1 for one card
+    float entranceSeconds;
+    bool entrancePlayed;
 };

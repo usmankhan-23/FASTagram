@@ -8,7 +8,8 @@
 // Modal is the "Are you sure?" dialog (feature T4). The whole program will
 // share ONE Modal, so every confirmation looks and behaves the same.
 //
-// While it is open it covers the screen with a dark see-through layer, and
+// When it opens, the dark layer fades in and the card grows into place
+// (about 0.2 s). While it is open it covers the screen with that layer, and
 // the owner (the screen manager) stops updating everything underneath, so
 // only the dialog can be used.
 //
@@ -50,4 +51,5 @@ private:
     bool openNow;
     bool confirmed;
     bool cancelled;
+    float openSeconds;   // time since open(): drives the dim + scale-in motion
 };

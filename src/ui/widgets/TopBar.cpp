@@ -3,6 +3,7 @@
 #include "core/Theme.h"
 #include "ui/widgets/AppMark.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 
 static const float ICON_BUTTON_SIZE = 40.0f;
 static const float TEXT_BUTTON_HEIGHT = 32.0f;
@@ -155,11 +156,9 @@ void TopBar::draw() const
 {
     const Theme& theme = Theme::current();
 
-    // Background and a thin line along the bottom edge.
-    DrawRectangleRec(bounds, toRaylib(theme.getSurface()));
-    DrawLineEx({ bounds.x, bounds.y + bounds.height - 0.5f },
-               { bounds.x + bounds.width, bounds.y + bounds.height - 0.5f },
-               1.0f, toRaylib(theme.getBorder()));
+    // Same colour as the page, with a hairline along the bottom edge.
+    DrawRectangleRec(bounds, toRaylib(theme.getBackground()));
+    UiDraw::hairline(bounds.x, bounds.y + bounds.height - 1.0f, bounds.width);
 
     float textX = bounds.x + Theme::SPACE_L;
     if (showBack)
@@ -179,10 +178,20 @@ void TopBar::draw() const
     else
     {
         // Leave room for the actions on the right so a long title never overlaps them.
+        // Screen titles: Inter Bold, 20 px.
         float maxWidth = bounds.width - (textX - bounds.x) - 110.0f;
-        Fonts::drawText(Fonts::fitText(title, maxWidth, Theme::FONT_TITLE, true),
-                        textX, centreY - Theme::FONT_TITLE / 2.0f, Theme::FONT_TITLE,
-                        toRaylib(theme.getTextMain()), true);
+        std::string shown = title;
+        if (Fonts::measureTitleWidth(shown, Theme::FONT_TITLE) > maxWidth)
+        {
+            // Shorten with "..." until it fits (measured in the title font).
+            while (!shown.empty() && Fonts::measureTitleWidth(shown + "...", Theme::FONT_TITLE) > maxWidth)
+            {
+                shown.pop_back();
+            }
+            shown += "...";
+        }
+        Fonts::drawTitle(shown, textX, centreY - Theme::FONT_TITLE / 2.0f - 1.0f, Theme::FONT_TITLE,
+                         toRaylib(theme.getTextMain()));
     }
 
     for (int i = 0; i < MAX_ACTIONS; i++)

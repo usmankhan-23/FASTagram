@@ -1,10 +1,13 @@
 #include "ui/widgets/Toast.h"
 
 #include "core/Theme.h"
+#include "ui/widgets/Easing.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 
 static const float TOAST_HEIGHT = 44.0f;
 static const float FADE_SECONDS = 0.25f;
+static const float SLIDE_DISTANCE = 18.0f;   // the toast rises this far while it appears
 
 Toast::Toast()
     : Widget(),
@@ -43,8 +46,15 @@ bool Toast::wasActionClicked() const
 Rectangle Toast::getBoxRect() const
 {
     float margin = static_cast<float>(Theme::SPACE_L);
+
+    // While appearing, the toast slides up from SLIDE_DISTANCE lower (eased).
+    // The action's click area moves with it, so what you see is what you click.
+    float shownFor = totalSeconds - secondsLeft;
+    float rise = Easing::easeOutCubic(shownFor / FADE_SECONDS);
+    float slide = (1.0f - rise) * SLIDE_DISTANCE;
+
     Rectangle box = { bounds.x + margin,
-                      bounds.y + bounds.height - margin - TOAST_HEIGHT,
+                      bounds.y + bounds.height - margin - TOAST_HEIGHT + slide,
                       bounds.width - margin * 2.0f,
                       TOAST_HEIGHT };
     return box;
@@ -121,8 +131,9 @@ void Toast::draw() const
     float opacity = getOpacity();
     Rectangle box = getBoxRect();
 
-    // Dark green pill with light text: stands out in both themes.
-    drawRoundedRect(box, 12.0f, toRaylib(theme.getPrimaryDark(), opacity));
+    // A pill in the opposite colour of the theme (light on dark, dark on
+    // light), so it stands out from the content in both themes.
+    drawRoundedRect(box, box.height / 2.0f, toRaylib(theme.getTextMain(), opacity));
 
     float textY = box.y + (box.height - Theme::FONT_BODY) / 2.0f;
     float actionWidth = 0.0f;
@@ -130,7 +141,7 @@ void Toast::draw() const
     {
         Rectangle actionArea = getActionRect();
         actionWidth = actionArea.width;
-        Color actionColour = toRaylib(theme.getPrimarySoft(), opacity);
+        Color actionColour = toRaylib(theme.getAccent(), opacity);   // the brand orange marks the action
         Fonts::drawTextCentred(action, actionArea, Theme::FONT_BODY, actionColour, true);
 
         // Underline while hovered, to show it can be clicked.
@@ -145,6 +156,6 @@ void Toast::draw() const
 
     float maxTextWidth = box.width - Theme::SPACE_L * 2.0f - actionWidth;
     std::string shown = Fonts::fitText(message, maxTextWidth, Theme::FONT_BODY);
-    Fonts::drawText(shown, box.x + Theme::SPACE_L, textY, Theme::FONT_BODY,
-                    toRaylib(theme.getSurface(), opacity));
+    Fonts::drawText(shown, box.x + Theme::SPACE_L + 4.0f, textY, Theme::FONT_BODY,
+                    toRaylib(theme.getBackground(), opacity));
 }

@@ -7,17 +7,27 @@
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/ChatListScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/widgets/Easing.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
-static const float CARD_GAP = 8.0f;
+static const float CARD_GAP = 0.0f;           // posts are separated by a hairline, not a gap
+
+// Entrance motion (see startEntrance).
+static const float ENTRANCE_SECONDS = 0.35f;  // one card's fade and rise
+static const float ENTRANCE_STAGGER = 0.06f;  // delay between one card and the next
+static const float ENTRANCE_RISE = 18.0f;     // pixels each card rises
+static const std::size_t ENTRANCE_MAX_CARDS = 6;   // later cards are off-screen anyway
 
 HomeScreen::HomeScreen(ScreenManager& screenManager)
     : Screen(screenManager),
       selectedOrder(0),
       hasPinnedNotice(false),
-      sortTitleY(0.0f)
+      sortTitleY(0.0f),
+      entranceSeconds(-1.0f),
+      entrancePlayed(false)
 {
     // F4: the orders are small functor objects; the feed holds whichever
     // one is chosen and gives it to the PostManager.
@@ -69,11 +79,44 @@ void HomeScreen::onShow()
 {
     refresh();
     scroll.scrollToTop();
+
+    // The entrance plays on the first load only, not every time you come back.
+    if (!entrancePlayed)
+    {
+        startEntrance();
+        entrancePlayed = true;
+    }
+}
+
+void HomeScreen::startEntrance()
+{
+    entranceSeconds = 0.0f;
+}
+
+// How far card number cardIndex is in its entrance (1 = finished).
+float HomeScreen::entranceProgress(std::size_t cardIndex) const
+{
+    if (entranceSeconds < 0.0f)
+    {
+        return 1.0f;
+    }
+    std::size_t place = cardIndex;
+    if (place > ENTRANCE_MAX_CARDS)
+    {
+        place = ENTRANCE_MAX_CARDS;
+    }
+    float ownTime = entranceSeconds - place * ENTRANCE_STAGGER;
+    return Easing::easeOutCubic(ownTime / ENTRANCE_SECONDS);
 }
 
 void HomeScreen::refresh()
 {
     AppServices& app = services();
+
+    // Keep the old cards for a moment, so the new ones can continue their
+    // animations (e.g. the heart pop after a like). This copy is made only
+    // when the feed is rebuilt, never every frame.
+    std::vector<PostCard> oldCards = cards;
     cards.clear();
 
     // X2: the newest notice is pinned above the feed.
@@ -94,6 +137,18 @@ void HomeScreen::refresh()
         fillCard(card, *feed[i]);
         cards.push_back(card);
     }
+
+    for (std::size_t i = 0; i < cards.size(); i++)
+    {
+        for (std::size_t j = 0; j < oldCards.size(); j++)
+        {
+            if (oldCards[j].getPostId() == cards[i].getPostId())
+            {
+                cards[i].copyMotionFrom(oldCards[j]);
+                break;
+            }
+        }
+    }
 }
 
 void HomeScreen::layoutAll(Rectangle area)
@@ -113,7 +168,9 @@ void HomeScreen::layoutAll(Rectangle area)
 
     for (std::size_t i = 0; i < cards.size(); i++)
     {
-        float height = cards[i].layoutCard(area.x, y, area.width);
+        // During the entrance a card starts a little lower and rises into place.
+        float rise = (1.0f - entranceProgress(i)) * ENTRANCE_RISE;
+        float height = cards[i].layoutCard(area.x, y + rise, area.width);
         y += height + CARD_GAP;
     }
     scroll.setContentHeight(y - scroll.getContentTop());
@@ -121,6 +178,16 @@ void HomeScreen::layoutAll(Rectangle area)
 
 void HomeScreen::update(Rectangle area)
 {
+    if (entranceSeconds >= 0.0f)
+    {
+        entranceSeconds += GetFrameTime();
+        float total = ENTRANCE_SECONDS + ENTRANCE_MAX_CARDS * ENTRANCE_STAGGER;
+        if (entranceSeconds > total)
+        {
+            entranceSeconds = -1.0f;   // finished
+        }
+    }
+
     scroll.setBounds(area);
     scroll.update();
     layoutAll(area);
@@ -148,6 +215,7 @@ void HomeScreen::update(Rectangle area)
             }
             refresh();
             scroll.scrollToTop();
+            startEntrance();   // the newly ordered feed comes in like on first load
             layoutAll(area);
             return;
         }
@@ -191,6 +259,14 @@ void HomeScreen::draw(Rectangle area) const
         if (cardArea.y + cardArea.height >= area.y && cardArea.y <= area.y + area.height)
         {
             cards[i].draw();
+
+            // Fade-in: a layer in the page colour on top of the card that
+            // becomes fully transparent as the card's entrance finishes.
+            float shown = entranceProgress(i);
+            if (shown < 1.0f)
+            {
+                DrawRectangleRec(cardArea, Widget::toRaylib(Theme::current().getBackground(), 1.0f - shown));
+            }
         }
     }
 

@@ -3,13 +3,21 @@
 #include <cctype>
 
 #include "core/Theme.h"
+#include "ui/widgets/Easing.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/TextureCache.h"
+#include "ui/widgets/UiDraw.h"
 
 static const float HEADER_HEIGHT = 56.0f;
 static const float ACTIONS_HEIGHT = 44.0f;
 static const float DOUBLE_CLICK_SECONDS = 0.35f;
+
+// Motion settings.
+static const float BIG_HEART_SECONDS = 0.8f;    // how long the double-click heart stays
+static const float BIG_HEART_GROW = 0.25f;      // ... of which it grows in (with overshoot)
+static const float COUNT_TICK_SECONDS = 0.22f;  // the like number sliding to its new value
+static const float HEART_ICON_SIZE = 24.0f;
 
 PostCard::PostCard()
     : Widget(),
@@ -27,7 +35,8 @@ PostCard::PostCard()
       captionFontSize(Theme::FONT_BODY),
       openRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false),
       voteRequested(-1), clickedLink(""),
-      secondsSincePictureClick(10.0f), likePopSeconds(0.0f)
+      secondsSincePictureClick(10.0f), likePopSeconds(0.0f),
+      heartScale(1.0f), countTick(1.0f), tickFromCount(0)
 {
     likeButton.setIcon(Icons::HEART);
     likeButton.setTooltip("Like");
@@ -93,6 +102,21 @@ void PostCard::showPost(const Post& post, const std::string& name, const std::st
 }
 
 int PostCard::getPostId() const { return postId; }
+
+// The screen made a fresh card for the same post (after a like, for
+// example): keep the animations that were running on the old one.
+void PostCard::copyMotionFrom(const PostCard& older)
+{
+    if (older.postId != postId)
+    {
+        return;
+    }
+    heartScale = older.heartScale;
+    countTick = older.countTick;
+    tickFromCount = older.tickFromCount;
+    likePopSeconds = older.likePopSeconds;
+    burst = older.burst;
+}
 int PostCard::getAuthorId() const { return authorId; }
 bool PostCard::isOpenItem() const { return kind == LOST_FOUND && !claimed; }
 int PostCard::getViewerId() const { return viewerId; }
@@ -179,15 +203,24 @@ int PostCard::getHoverCursor() const
 // real count back from the post.
 void PostCard::toggleLike()
 {
+    // The like count slides from the old number to the new one.
+    tickFromCount = likeCount;
+    countTick.snapTo(0.0f);
+    countTick.animateTo(1.0f, COUNT_TICK_SECONDS);
+
     liked = !liked;
     if (liked)
     {
         likeCount++;
-        likePopSeconds = 0.35f;
+        // Pop: start small and let a spring pull the heart past full size and back.
+        heartScale.snapTo(0.6f);
+        heartScale.springTo(1.0f, 600.0f, 14.0f);
     }
     else
     {
         likeCount--;
+        heartScale.snapTo(0.85f);
+        heartScale.springTo(1.0f);
     }
     likeChanged = true;
 }
@@ -227,9 +260,8 @@ float PostCard::layoutCaption(float x, float y, float width, int fontSize)
             continue;
         }
 
-        // Links are drawn in bold, so measure them the same way.
-        bool isLink = (word[0] == '#' || word[0] == '@');
-        float wordWidth = Fonts::measureWidth(word, fontSize, isLink);
+        // Links are drawn in the link colour, in the same (regular) weight.
+        float wordWidth = Fonts::measureWidth(word, fontSize);
         if (cursorX + wordWidth > x + width && cursorX > x)
         {
             cursorX = x;
@@ -381,6 +413,9 @@ void PostCard::update()
     {
         likePopSeconds -= frameTime;
     }
+    heartScale.update(frameTime);
+    countTick.update(frameTime);
+    burst.update(frameTime);
 
     // Heart and comment buttons.
     likeButton.setSelected(liked);
@@ -530,10 +565,10 @@ void PostCard::update()
             {
                 toggleLike();
             }
-            else
-            {
-                likePopSeconds = 0.35f;
-            }
+            // The big heart and its burst appear whether or not it was liked before.
+            likePopSeconds = BIG_HEART_SECONDS;
+            Vector2 centre = { pictureArea.x + pictureArea.width / 2.0f, pictureArea.y + pictureArea.height / 2.0f };
+            burst.start(centre, 60.0f);
             secondsSincePictureClick = 10.0f;
         }
         else
@@ -561,11 +596,11 @@ void PostCard::drawHeader() const
         float badgeX = authorNameArea.x + authorNameArea.width + 8.0f;
         float badgeWidth = Fonts::measureWidth(accountType, 11, true) + 12.0f;
         Rectangle badge = { badgeX, authorNameArea.y + 1.0f, badgeWidth, 16.0f };
-        drawRoundedRect(badge, 8.0f, toRaylib(theme.getPrimarySoft()));
-        Fonts::drawTextCentred(accountType, badge, 11, toRaylib(theme.getPrimary()), true);
+        drawRoundedRect(badge, 8.0f, toRaylib(theme.getPrimarySoft()));   // a soft grey chip in both themes
+        Fonts::drawTextCentred(accountType, badge, 11, toRaylib(theme.getTextMuted()), true);
     }
 
-    Fonts::drawText(timeLabel, authorNameArea.x, authorNameArea.y + 21.0f, Theme::FONT_CAPTION,
+    Fonts::drawText(timeLabel, authorNameArea.x, authorNameArea.y + 21.0f, Theme::FONT_META,
                     toRaylib(theme.getTextMuted()));
 }
 
@@ -579,9 +614,9 @@ void PostCard::drawCaption() const
         Color colour = toRaylib(theme.getTextMain());
         if (isLink)
         {
-            colour = toRaylib(theme.getPrimary());
+            colour = toRaylib(theme.getLink());   // #tags and @names in the link blue
         }
-        Fonts::drawText(word, captionWordAreas[i].x, captionWordAreas[i].y, captionFontSize, colour, isLink);
+        Fonts::drawText(word, captionWordAreas[i].x, captionWordAreas[i].y, captionFontSize, colour);
     }
 }
 
@@ -607,13 +642,31 @@ void PostCard::drawBody() const
             drawRoundedRect(pill, 11.0f, Color{ 0, 0, 0, 120 });
             Fonts::drawTextCentred(counter, pill, Theme::FONT_CAPTION, WHITE, true);
 
-            if (currentPicture > 0)
+            // The arrow buttons are drawn as dark circles with white arrows, so
+            // they stay visible on any picture (the buttons still do the clicking).
+            const char* arrowText[2] = { "<", ">" };
+            bool arrowShown[2] = { currentPicture > 0, currentPicture < pictureCount - 1 };
+            for (int a = 0; a < 2; a++)
             {
-                previousButton.draw();
-            }
-            if (currentPicture < pictureCount - 1)
-            {
-                nextButton.draw();
+                if (!arrowShown[a])
+                {
+                    continue;
+                }
+                Rectangle arrowArea = previousButton.getBounds();
+                bool arrowHovered = previousButton.isHovered();
+                if (a == 1)
+                {
+                    arrowArea = nextButton.getBounds();
+                    arrowHovered = nextButton.isHovered();
+                }
+                unsigned char backing = 110;
+                if (arrowHovered)
+                {
+                    backing = 170;
+                }
+                Vector2 middle = { arrowArea.x + arrowArea.width / 2.0f, arrowArea.y + arrowArea.height / 2.0f };
+                DrawCircleV(middle, arrowArea.width / 2.0f, Color{ 0, 0, 0, backing });
+                Fonts::drawTextCentred(arrowText[a], arrowArea, Theme::FONT_BODY, WHITE, true);
             }
 
             float dotsWidth = pictureCount * 12.0f;
@@ -630,18 +683,27 @@ void PostCard::drawBody() const
             }
         }
 
-        // The heart that pops up after a double-click like.
+        // The big heart after a double-click like: it grows in with a small
+        // overshoot, stays, then fades out; the burst flies out around it.
         if (likePopSeconds > 0.0f)
         {
-            float progress = likePopSeconds / 0.35f;
+            float age = BIG_HEART_SECONDS - likePopSeconds;
+            float grow = Easing::easeOutBack(age / BIG_HEART_GROW);
+            float fade = 1.0f;
+            if (likePopSeconds < 0.3f)
+            {
+                fade = likePopSeconds / 0.3f;
+            }
             Vector2 centre = { pictureArea.x + pictureArea.width / 2.0f, pictureArea.y + pictureArea.height / 2.0f };
-            Icons::draw(Icons::HEART, centre, 90.0f + 30.0f * (1.0f - progress),
-                        Color{ 255, 255, 255, static_cast<unsigned char>(230 * progress) }, true);
+            // A soft shadow under the heart keeps it visible on light pictures.
+            Icons::draw(Icons::HEART, { centre.x, centre.y + 3.0f }, 100.0f * grow, Color{ 0, 0, 0, static_cast<unsigned char>(60 * fade) }, true);
+            Icons::draw(Icons::HEART, centre, 100.0f * grow, Color{ 255, 255, 255, static_cast<unsigned char>(240 * fade) }, true);
+            burst.draw();   // on top, so the dots are never hidden by the heart
         }
     }
     else if (kind == TEXT)
     {
-        drawRoundedRect(bodyArea, static_cast<float>(Theme::RADIUS_CARD), toRaylib(theme.getPrimarySoft()));
+        UiDraw::card(bodyArea, static_cast<float>(Theme::RADIUS_CARD));
         drawCaption();
     }
     else if (kind == POLL)
@@ -723,7 +785,7 @@ void PostCard::drawBody() const
     else if (kind == EVENT)
     {
         // X3: an event card.
-        drawRoundedRect(bodyArea, static_cast<float>(Theme::RADIUS_CARD), toRaylib(theme.getPrimarySoft()));
+        UiDraw::card(bodyArea, static_cast<float>(Theme::RADIUS_CARD));
         float x = bodyArea.x + 16.0f;
         float y = bodyArea.y + 16.0f;
         std::string chipText = "EVENT";
@@ -756,8 +818,7 @@ void PostCard::drawBody() const
     else if (kind == LOST_FOUND)
     {
         // Lost-and-found item (feature X4): kind, status, item and place.
-        drawRoundedRect(bodyArea, static_cast<float>(Theme::RADIUS_CARD), toRaylib(theme.getSurface()));
-        drawRoundedOutline(bodyArea, static_cast<float>(Theme::RADIUS_CARD), 1.0f, toRaylib(theme.getBorder()));
+        UiDraw::card(bodyArea, static_cast<float>(Theme::RADIUS_CARD));
         float x = bodyArea.x + 16.0f;
         float y = bodyArea.y + 16.0f;
 
@@ -794,20 +855,72 @@ void PostCard::drawBody() const
     }
 }
 
+// The like heart: outline when not liked, solid pink when liked, scaled by
+// the pop animation (and a little smaller while the mouse is held on it).
+void PostCard::drawHeart() const
+{
+    const Theme& theme = Theme::current();
+    Rectangle area = likeButton.getBounds();
+    Vector2 centre = { area.x + area.width / 2.0f, area.y + area.height / 2.0f };
+
+    if (likeButton.isHovered())
+    {
+        DrawCircleV(centre, area.width / 2.0f, toRaylib(theme.getPrimarySoft()));
+    }
+    float scale = heartScale.get();
+    if (likeButton.isPressed())
+    {
+        scale *= 0.9f;
+    }
+    Color colour = toRaylib(theme.getTextMain());
+    if (liked)
+    {
+        colour = toRaylib(theme.getLike());
+    }
+    Icons::draw(Icons::HEART, centre, HEART_ICON_SIZE * scale, colour, liked);
+}
+
+// The like count. Right after a change, the old number slides up and fades
+// out while the new one slides in from below.
+void PostCard::drawLikeCount(float x, float y) const
+{
+    const Theme& theme = Theme::current();
+    Color colour = toRaylib(theme.getTextMain());
+    float t = countTick.get();
+    if (t >= 1.0f || tickFromCount == likeCount)
+    {
+        Fonts::drawText(std::to_string(likeCount), x, y, Theme::FONT_BODY, colour, true);
+        return;
+    }
+    // Going up: numbers move upwards; going down: downwards.
+    float direction = 1.0f;
+    if (likeCount < tickFromCount)
+    {
+        direction = -1.0f;
+    }
+    float distance = 10.0f;
+    Fonts::drawText(std::to_string(tickFromCount), x, y - direction * distance * t, Theme::FONT_BODY,
+                    UiDraw::fade(colour, 1.0f - t), true);
+    Fonts::drawText(std::to_string(likeCount), x, y + direction * distance * (1.0f - t), Theme::FONT_BODY,
+                    UiDraw::fade(colour, t), true);
+}
+
 void PostCard::draw() const
 {
     const Theme& theme = Theme::current();
-    DrawRectangleRec(bounds, toRaylib(theme.getSurface()));
+
+    // Instagram-style feed: posts sit straight on the page, separated by a hairline.
+    DrawRectangleRec(bounds, toRaylib(theme.getBackground()));
+    UiDraw::hairline(bounds.x, bounds.y + bounds.height - 1.0f, bounds.width);
 
     drawHeader();
     drawBody();
 
     // Like and comment counts next to their buttons.
-    likeButton.draw();
+    drawHeart();
     float countY = actionsY + (ACTIONS_HEIGHT - Theme::FONT_BODY) / 2.0f;
     Rectangle likeArea = likeButton.getBounds();
-    Fonts::drawText(std::to_string(likeCount), likeArea.x + likeArea.width, countY, Theme::FONT_BODY,
-                    toRaylib(theme.getTextMain()), true);
+    drawLikeCount(likeArea.x + likeArea.width, countY);
     commentButton.draw();
     Rectangle commentArea = commentButton.getBounds();
     Fonts::drawText(std::to_string(commentCount), commentArea.x + commentArea.width, countY, Theme::FONT_BODY,

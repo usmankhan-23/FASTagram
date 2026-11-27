@@ -13,6 +13,7 @@
 #include "ui/screens/NewPostScreen.h"
 #include "ui/screens/NotificationScreen.h"
 #include "ui/screens/ProfileScreen.h"
+#include "ui/screens/ScreenTransition.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
@@ -29,7 +30,8 @@ ScreenManager::ScreenManager(AppServices& appServices)
       modalRequestId(0),
       toastOwner(nullptr),
       toastActionId(0),
-      startupError("")
+      startupError(""),
+      screenBeforeTransition(nullptr)
 {
     // The tab screens are created when somebody signs in (createTabs).
     for (int i = 0; i < BottomBar::TAB_COUNT; i++)
@@ -436,6 +438,7 @@ void ScreenManager::update(Rectangle column)
     // T1: moves the light/dark crossfade on (only draws differently;
     // the chosen theme itself already changed when it was switched).
     Theme::advanceFade(GetFrameTime());
+    ScreenTransition::update(GetFrameTime());
 
     // D3: with a startup problem, nothing else can be used.
     if (!startupError.empty())
@@ -457,7 +460,9 @@ void ScreenManager::update(Rectangle column)
                 owner->onConfirmResult(modalRequestId, modal.wasConfirmed());
             }
         }
+        startTransitionIfNeeded(column);
         applyPendingChanges();
+        finishTransitionCheck();
         configureTopBar();
         return;
     }
@@ -507,7 +512,9 @@ void ScreenManager::update(Rectangle column)
         active->update(content);
     }
 
+    startTransitionIfNeeded(column);
     applyPendingChanges();
+    finishTransitionCheck();
 
     // The visible screen may have changed: prepare the top bar for drawing.
     configureTopBar();
@@ -516,19 +523,61 @@ void ScreenManager::update(Rectangle column)
     bottomBar.setBounds(getBottomBarArea(column));
 }
 
-void ScreenManager::draw(Rectangle column) const
+// ---------------------------------------------------------------------------
+// Screen transitions (drawing only - see ScreenTransition.h)
+// ---------------------------------------------------------------------------
+
+// Called just BEFORE applyPendingChanges(): if a screen is about to open,
+// close or change, take a picture of the current screen first. The
+// navigation itself is not touched.
+void ScreenManager::startTransitionIfNeeded(Rectangle column)
 {
-    if (!startupError.empty())
+    bool somethingPending = !pendingPush.empty() || pendingBackCount > 0 || pendingTab != -1 || pendingMode != 0;
+    if (!somethingPending)
     {
-        drawStartupError(column);
         return;
     }
 
+    // Which motion fits: back = POP, a new screen = PUSH, anything else = FADE.
+    ScreenTransition::Kind kind = ScreenTransition::FADE;
+    if (pendingMode == 0 && pendingTab == -1)
+    {
+        if (pendingBackCount > 0)
+        {
+            kind = ScreenTransition::POP;
+        }
+        else
+        {
+            kind = ScreenTransition::PUSH;
+        }
+    }
+
+    ScreenTransition::beginCapture();
+    drawScene(column);
+    ScreenTransition::endCapture(kind);
+    screenBeforeTransition = getActiveScreen();
+}
+
+// Called just AFTER applyPendingChanges(): if the visible screen did not
+// change after all (e.g. clicking the tab you are already on), no motion.
+void ScreenManager::finishTransitionCheck()
+{
+    if (ScreenTransition::isRunning() && getActiveScreen() == screenBeforeTransition)
+    {
+        ScreenTransition::cancel();
+    }
+    screenBeforeTransition = nullptr;
+}
+
+// The page itself: column background, the visible screen, then the bars on
+// top (so nothing can cover them). Used for normal drawing and for the
+// transition pictures.
+void ScreenManager::drawScene(Rectangle column) const
+{
     Screen* active = getActiveScreen();
     Rectangle content = getContentArea(column);
 
-    // The screen first, then the bars on top (so nothing can cover them),
-    // then the toast and the dialog above everything.
+    DrawRectangleRec(column, Widget::toRaylib(Theme::current().getBackground()));
     active->draw(content);
 
     if (active->showsTopBar())
@@ -539,7 +588,32 @@ void ScreenManager::draw(Rectangle column) const
     {
         bottomBar.draw();
     }
+}
 
+void ScreenManager::draw(Rectangle column) const
+{
+    if (!startupError.empty())
+    {
+        drawStartupError(column);
+        return;
+    }
+
+    Rectangle content = getContentArea(column);
+
+    // The page - or, during a transition, the old and new pages moving.
+    if (ScreenTransition::isRunning())
+    {
+        ScreenTransition::beginNewFrame();
+        drawScene(column);
+        ScreenTransition::endNewFrame();
+        ScreenTransition::drawComposite(column);
+    }
+    else
+    {
+        drawScene(column);
+    }
+
+    // The toast and the dialog above everything (they do not slide).
     toast.draw();
     modal.draw();
 

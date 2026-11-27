@@ -7,7 +7,7 @@
 //
 // The ScrollView does not own the content. It only:
 //   - remembers how far down the user has scrolled (the "offset"),
-//   - reacts to the mouse wheel and to dragging its scrollbar,
+//   - reacts to the mouse wheel (smoothly) and to dragging its scrollbar,
 //   - hides anything drawn outside its area (raylib "scissor mode"),
 //   - stops hidden content from being clicked.
 //
@@ -53,7 +53,8 @@ private:
     void limitOffset();               // keeps offset between 0 and the maximum
 
     float contentHeight;
-    float offset;
+    float offset;          // where the content is drawn now
+    float targetOffset;    // where the wheel wants it to be (offset glides there)
     bool draggingThumb;
     float dragStartMouseY;
     float dragStartOffset;

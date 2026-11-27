@@ -2,15 +2,16 @@
 
 #include <string>
 
+#include "ui/widgets/AnimatedValue.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/Widget.h"
 
 // Button is a clickable control. One class covers every button in the app;
 // its Style decides how it looks:
-//   PRIMARY   - filled deep green ("Log in", "Share")
-//   SECONDARY - green outline ("Follow", "Edit profile")
-//   TEXT      - just green text ("Forgot password?", "Mark all")
-//   DANGER    - filled red ("Delete account")
+//   PRIMARY   - filled pill, white on dark / black on light ("Log in", "Share")
+//   SECONDARY - outlined pill ("Follow", "Edit profile")
+//   TEXT      - just text ("Forgot password?", "Mark all")
+//   DANGER    - filled pink ("Delete account")
 //   CHIP      - small pill that can be selected ("Newest", "#exams")
 //   ICON      - only an icon, no text (gear, back arrow, heart)
 //
@@ -19,6 +20,11 @@
 //
 // INHERITANCE: Button "is a" Widget, so hover, click detection, the hand
 // cursor and tooltips all come from the Widget base class.
+//
+// MOTION: two AnimatedValues make the button feel alive - it brightens
+// smoothly while hovered and shrinks to 97% while pressed. Only the DRAWING
+// is scaled: the click area (bounds) never changes, so clicks work exactly
+// as before.
 class Button : public Widget
 {
 public:
@@ -40,6 +46,7 @@ public:
     void setSelected(bool isSelected);
     bool isSelected() const;
 
+    void update() override;      // Widget::update() plus the hover/press motion
     void draw() const override;
 
 private:
@@ -48,4 +55,7 @@ private:
     bool hasIcon;
     Icons::Type icon;
     bool selected;
+
+    AnimatedValue hoverAmount;   // 0 = not hovered, 1 = hovered (fades between)
+    AnimatedValue pressScale;    // 1.0 normally, 0.97 while pressed
 };

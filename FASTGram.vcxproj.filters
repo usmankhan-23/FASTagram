@@ -432,6 +432,9 @@
     <ClInclude Include="src\ui\screens\ScreenManager.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\ScreenTransition.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\SettingsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
@@ -484,6 +487,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\NativeFilePicker.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\ParticleBurst.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\PostCard.h">
@@ -842,6 +848,9 @@
     <ClCompile Include="src\ui\screens\ScreenManager.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\ScreenTransition.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\SettingsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
@@ -894,6 +903,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\NativeFilePicker.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\ParticleBurst.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\PostCard.cpp">
