@@ -6,6 +6,7 @@
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float COMPOSER_HEIGHT = 64.0f;
@@ -15,6 +16,8 @@ static const int MAX_VISIBLE_DEPTH = 3;          // deeper replies are not inden
 static const float EDIT_PANEL_HEIGHT = 146.0f;
 static const int COMMENT_FONT = 14;
 static const float UNDO_SECONDS = 5.0f;
+static const int SMALL_ACTION_FONT = 13;          // "Reply", "Delete", "View replies"
+static const float THREAD_LINE_LENGTH = 24.0f;   // the short line before "View replies"
 
 PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId)
     : Screen(screenManager),
@@ -28,7 +31,7 @@ PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId
       replyingTo(-1),
       menuOpen(false),
       editMenuButton("Edit caption", Button::TEXT),
-      deleteMenuButton("Delete post", Button::TEXT),
+      deleteMenuButton("Delete post", Button::DANGER_TEXT),
       pinMenuButton("Pin to profile", Button::TEXT),
       archiveMenuButton("Archive", Button::TEXT),
       editing(false),
@@ -37,7 +40,9 @@ PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId
       cancelEditButton("Cancel", Button::SECONDARY),
       editPanelY(0.0f),
       pendingDelete(nullptr),
-      undoSecondsLeft(0.0f)
+      undoSecondsLeft(0.0f),
+      poppedCommentId(-1),
+      commentHeartPop(1.0f)
 {
     card.setShowCommentLink(false);
     sendButton.setIcon(Icons::SEND);
@@ -315,7 +320,8 @@ float PostDetailScreen::layoutAll(Rectangle area)
                 }
             }
             toggleButtons[i].setText(text);
-            float buttonWidth = Fonts::measureWidth(text, Theme::FONT_BODY, true) + 16.0f;
+            // Room for the short thread line, the gap and the label.
+            float buttonWidth = THREAD_LINE_LENGTH + 12.0f + Fonts::measureWidth(text, SMALL_ACTION_FONT, true) + 16.0f;
             toggleButtons[i].setBounds({ textX - 8.0f, y - 2.0f, buttonWidth, 26.0f });
             y += 28.0f;
         }
@@ -355,6 +361,8 @@ void PostDetailScreen::sendComment()
 
 void PostDetailScreen::update(Rectangle area)
 {
+    commentHeartPop.update(GetFrameTime());
+
     // Deleted: only wait for Undo, then make it final and close the screen.
     if (pendingDelete != nullptr)
     {
@@ -594,6 +602,14 @@ void PostDetailScreen::update(Rectangle area)
         // I3: the comment keeps its own like list and count (Likeable).
         if (likeButtons[i].wasClicked())
         {
+            // Liking (not un-liking): this comment's heart pops. The pop is kept
+            // here by comment Id, because the rows are rebuilt below.
+            if (!likeButtons[i].isSelected())
+            {
+                poppedCommentId = commentId;
+                commentHeartPop.snapTo(0.6f);
+                commentHeartPop.springTo(1.0f, 600.0f, 14.0f);
+            }
             app.posts.toggleCommentLike(postId, commentId, app.me());
             changed = true;
         }
@@ -648,6 +664,58 @@ void PostDetailScreen::update(Rectangle area)
 // Draw
 // ---------------------------------------------------------------------------
 
+// "Reply", "Delete" and "View replies" are quiet labels (no button shape);
+// they brighten while the mouse is on them. The Buttons still do the clicking.
+void PostDetailScreen::drawSmallAction(const Button& button, bool danger) const
+{
+    if (!button.isVisible())
+    {
+        return;
+    }
+    const Theme& theme = Theme::current();
+    Rectangle area = button.getBounds();
+    Color colour = Widget::toRaylib(theme.getTextMuted());
+    if (button.isHovered())
+    {
+        colour = Widget::toRaylib(theme.getTextMain());
+        if (danger)
+        {
+            colour = Widget::toRaylib(theme.getDanger());
+        }
+    }
+    Fonts::drawText(button.getText(), area.x + 8.0f, area.y + (area.height - SMALL_ACTION_FONT) / 2.0f,
+                    SMALL_ACTION_FONT, colour, true);
+}
+
+// The comment's heart (feature I3): outline, or solid pink when liked, with
+// the count under it. The comment that was just liked pops.
+void PostDetailScreen::drawCommentHeart(int row) const
+{
+    const Theme& theme = Theme::current();
+    const Button& button = likeButtons[row];
+    Rectangle heart = button.getBounds();
+    Vector2 centre = { heart.x + heart.width / 2.0f, heart.y + heart.height / 2.0f };
+    if (button.isHovered())
+    {
+        DrawCircleV(centre, heart.width / 2.0f, Widget::toRaylib(theme.getPrimarySoft()));
+    }
+    float scale = 1.0f;
+    if (rowCommentIds[row] == poppedCommentId)
+    {
+        scale = commentHeartPop.get();
+    }
+    Color colour = Widget::toRaylib(theme.getTextMuted());
+    if (button.isSelected())
+    {
+        colour = Widget::toRaylib(theme.getLike());
+    }
+    Icons::draw(Icons::HEART, centre, 16.0f * scale, colour, button.isSelected());
+
+    std::string count = std::to_string(rowLikes[row]);
+    Fonts::drawText(count, heart.x + (heart.width - Fonts::measureWidth(count, Theme::FONT_FINE)) / 2.0f,
+                    heart.y + heart.height, Theme::FONT_FINE, Widget::toRaylib(theme.getTextMuted()));
+}
+
 void PostDetailScreen::drawRow(int row) const
 {
     const Theme& theme = Theme::current();
@@ -662,6 +730,19 @@ void PostDetailScreen::drawRow(int row) const
     float x = cardArea.x;
     float y = rowY[row];
 
+    // Replies: a thin thread line down from the parent's avatar column
+    // (Threads style), so it is clear which comment they answer.
+    if (depth > 0)
+    {
+        float lineX = x + 16.0f + indent - REPLY_INDENT + 16.0f;
+        float rowBottom = y + 44.0f;
+        if (row + 1 < static_cast<int>(rowY.size()))
+        {
+            rowBottom = rowY[row + 1];
+        }
+        DrawLineEx({ lineX, y - 4.0f }, { lineX, rowBottom - 4.0f }, 1.5f, Widget::toRaylib(theme.getThreadLine()));
+    }
+
     Account* author = app.users.findAccount(rowAuthorIds[row]);
     std::string name = app.users.getDisplayName(rowAuthorIds[row]);
     Avatar avatar(name);
@@ -672,25 +753,54 @@ void PostDetailScreen::drawRow(int row) const
     avatar.setBounds({ x + 16.0f + indent, y + 6.0f, 32.0f, 32.0f });
     avatar.draw();
 
+    // Name (semi-bold) and time (muted) on one line, then the text.
     float textX = x + 56.0f + indent;
-    Fonts::drawText(name, textX, y + 6.0f, Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getTextMain()), true);
-    float nameWidth = Fonts::measureWidth(name, Theme::FONT_CAPTION + 1, true);
-    Fonts::drawText(rowTimes[row], textX + nameWidth + 8.0f, y + 7.0f, Theme::FONT_CAPTION,
+    Fonts::drawText(name, textX, y + 6.0f, COMMENT_FONT, Widget::toRaylib(theme.getTextMain()), true);
+    float nameWidth = Fonts::measureWidth(name, COMMENT_FONT, true);
+    Fonts::drawText(rowTimes[row], textX + nameWidth + 8.0f, y + 7.0f, Theme::FONT_META,
                     Widget::toRaylib(theme.getTextMuted()));
     rowTexts[row].draw();
 
-    replyButtons[row].draw();
-    deleteButtons[row].draw();
-    toggleButtons[row].draw();
+    drawSmallAction(replyButtons[row], false);
+    drawSmallAction(deleteButtons[row], true);
 
-    // Heart with the comment's own like count under it (feature I3).
-    likeButtons[row].draw();
-    Rectangle heart = likeButtons[row].getBounds();
-    std::string count = std::to_string(rowLikes[row]);
-    Fonts::drawText(count, heart.x + (heart.width - Fonts::measureWidth(count, 11)) / 2.0f,
-                    heart.y + heart.height, 11, Widget::toRaylib(theme.getTextMuted()));
+    // "View 2 replies": a short line, then the label (Instagram style).
+    const Button& toggle = toggleButtons[row];
+    if (toggle.isVisible())
+    {
+        Rectangle area = toggle.getBounds();
+        float middleY = area.y + area.height / 2.0f;
+        DrawLineEx({ area.x + 8.0f, middleY }, { area.x + 8.0f + THREAD_LINE_LENGTH, middleY }, 1.0f,
+                   Widget::toRaylib(theme.getThreadLine()));
+        Color colour = Widget::toRaylib(theme.getTextMuted());
+        if (toggle.isHovered())
+        {
+            colour = Widget::toRaylib(theme.getTextMain());
+        }
+        Fonts::drawText(toggle.getText(), area.x + 8.0f + THREAD_LINE_LENGTH + 12.0f,
+                        middleY - SMALL_ACTION_FONT / 2.0f, SMALL_ACTION_FONT, colour, true);
+    }
+
+    drawCommentHeart(row);
 }
 
+// The send arrow turns link-blue when there is something to send.
+void PostDetailScreen::drawSendButton() const
+{
+    const Theme& theme = Theme::current();
+    Rectangle area = sendButton.getBounds();
+    Vector2 centre = { area.x + area.width / 2.0f, area.y + area.height / 2.0f };
+    if (sendButton.isHovered())
+    {
+        DrawCircleV(centre, area.width / 2.0f, Widget::toRaylib(theme.getPrimarySoft()));
+    }
+    Color colour = Widget::toRaylib(theme.getTextFaint());
+    if (!commentBox.getText().empty())
+    {
+        colour = Widget::toRaylib(theme.getLink());
+    }
+    Icons::draw(Icons::SEND, centre, 22.0f, colour);
+}
 void PostDetailScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
@@ -713,9 +823,11 @@ void PostDetailScreen::draw(Rectangle area) const
 
     if (editing)
     {
-        DrawRectangleRec({ area.x, editPanelY, area.width, EDIT_PANEL_HEIGHT - 8.0f },
-                         Widget::toRaylib(theme.getSurface()));
-        drawSectionTitle("EDIT CAPTION", area.x + Theme::SPACE_L, editPanelY + 14.0f);
+        // The edit panel is a card above the post.
+        UiDraw::card({ area.x + 8.0f, editPanelY + 4.0f, area.width - 16.0f, EDIT_PANEL_HEIGHT - 12.0f },
+                     static_cast<float>(Theme::RADIUS_CARD));
+        Fonts::drawText("Edit caption", area.x + Theme::SPACE_L, editPanelY + 13.0f, Theme::FONT_BODY,
+                        Widget::toRaylib(theme.getTextMain()), true);
         captionEditBox.draw();
         cancelEditButton.draw();
         saveEditButton.draw();
@@ -723,14 +835,20 @@ void PostDetailScreen::draw(Rectangle area) const
 
     card.draw();
 
-    drawSectionTitle("COMMENTS (" + std::to_string(commentTotal) + ")", area.x + Theme::SPACE_L, commentsTitleY);
+    // "Comments" with the count beside it in a quieter colour.
+    Fonts::drawText("Comments", area.x + Theme::SPACE_L, commentsTitleY, Theme::FONT_BODY,
+                    Widget::toRaylib(theme.getTextMain()), true);
+    Fonts::drawText(std::to_string(commentTotal), area.x + Theme::SPACE_L + Fonts::measureWidth("Comments", Theme::FONT_BODY, true) + 8.0f,
+                    commentsTitleY, Theme::FONT_BODY, Widget::toRaylib(theme.getTextMuted()));
     for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
         drawRow(static_cast<int>(i));
     }
     if (rowCommentIds.empty())
     {
-        Fonts::drawText("No comments yet. Be the first!", area.x + Theme::SPACE_L, commentsTitleY + 30.0f,
+        Icons::draw(Icons::COMMENT, { area.x + Theme::SPACE_L + 9.0f, commentsTitleY + 40.0f }, 18.0f,
+                    Widget::toRaylib(theme.getTextFaint()));
+        Fonts::drawText("No comments yet. Be the first!", area.x + Theme::SPACE_L + 26.0f, commentsTitleY + 32.0f,
                         Theme::FONT_BODY, Widget::toRaylib(theme.getTextMuted()));
     }
 
@@ -744,16 +862,19 @@ void PostDetailScreen::draw(Rectangle area) const
         composerHeight += REPLY_LABEL_HEIGHT;
     }
     Rectangle composer = { area.x, area.y + area.height - composerHeight, area.width, composerHeight };
-    DrawRectangleRec(composer, Widget::toRaylib(theme.getSurface()));
-    drawDivider(composer.x, composer.y, composer.width);
+    DrawRectangleRec(composer, Widget::toRaylib(theme.getBackground()));
+    UiDraw::hairline(composer.x, composer.y, composer.width);
     if (replyingTo != -1)
     {
-        Fonts::drawText("Replying to " + replyingToName, composer.x + Theme::SPACE_L, composer.y + 8.0f,
-                        Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getPrimary()), true);
+        // "Replying to" quietly, the name in semi-bold.
+        float labelX = composer.x + Theme::SPACE_L;
+        Fonts::drawText("Replying to", labelX, composer.y + 8.0f, Theme::FONT_META, Widget::toRaylib(theme.getTextMuted()));
+        Fonts::drawText(replyingToName, labelX + Fonts::measureWidth("Replying to ", Theme::FONT_META), composer.y + 8.0f,
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMain()), true);
         cancelReplyButton.draw();
     }
     commentBox.draw();
-    sendButton.draw();
+    drawSendButton();
 
     // Owner menu, drawn on top of everything.
     if (menuOpen)
@@ -767,10 +888,7 @@ void PostDetailScreen::draw(Rectangle area) const
         {
             panel.height += 44.0f;
         }
-        Widget::drawRoundedRect({ panel.x, panel.y + 2.0f, panel.width, panel.height }, 12.0f,
-                                Widget::toRaylib(theme.getOverlay(), 0.5f));
-        Widget::drawRoundedRect(panel, 12.0f, Widget::toRaylib(theme.getSurface()));
-        Widget::drawRoundedOutline(panel, 12.0f, 1.0f, Widget::toRaylib(theme.getBorder()));
+        UiDraw::raisedCard(panel, static_cast<float>(Theme::RADIUS_CARD));   // soft shadow + hairline
         editMenuButton.draw();
         if (pinMenuButton.isVisible())
         {

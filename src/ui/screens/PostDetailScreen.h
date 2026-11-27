@@ -5,6 +5,7 @@
 
 #include "services/DeletePostAction.h"
 #include "ui/screens/Screen.h"
+#include "ui/widgets/AnimatedValue.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/LinkText.h"
 #include "ui/widgets/PostCard.h"
@@ -26,6 +27,13 @@
 //
 // The screen shows COPIES of the data (rows rebuilt by refresh()) and refers
 // to the post and its comments only by Id.
+//
+// LOOK AND MOTION (drawing only): Threads-style comment rows with a thin
+// thread line beside replies, quiet "Reply / Delete" labels, a pink comment
+// heart that pops when liked, a page-coloured composer whose send arrow turns
+// blue when there is text, and a raised "..." menu. The comment rows are
+// rebuilt after every change, so the comment heart's pop is kept by the
+// SCREEN (poppedCommentId + commentHeartPop), not by the rebuilt buttons.
 //
 // OWNERSHIP: "pendingDelete" (created by the PostManager with "new") is
 // owned by this screen while the undo time runs; the destructor deletes it,
@@ -58,6 +66,9 @@ private:
     float layoutAll(Rectangle area);
     void sendComment();
     void drawRow(int row) const;
+    void drawSmallAction(const Button& button, bool danger) const;   // "Reply", "Delete", "View replies"
+    void drawCommentHeart(int row) const;
+    void drawSendButton() const;
 
     int postId;
     bool postMissing;
@@ -104,4 +115,8 @@ private:
     // Deleted, waiting for a possible Undo (feature I7)
     DeletePostAction* pendingDelete;
     float undoSecondsLeft;
+
+    // Motion: the comment heart that was just liked (-1 = none) and its pop.
+    int poppedCommentId;
+    AnimatedValue commentHeartPop;
 };

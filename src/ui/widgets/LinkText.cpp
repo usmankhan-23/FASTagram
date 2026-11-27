@@ -52,8 +52,9 @@ float LinkText::layout(float x, float y, float width)
         {
             continue;
         }
-        bool link = isLinkWord(word);
-        float wordWidth = Fonts::measureWidth(word, fontSize, link);
+        // Links are drawn in the link colour at the same weight, so every
+        // word is measured the same way.
+        float wordWidth = Fonts::measureWidth(word, fontSize);
         if (cursorX + wordWidth > x + width && cursorX > x)
         {
             cursorX = x;
@@ -118,13 +119,12 @@ void LinkText::draw() const
     const Theme& theme = Theme::current();
     for (std::size_t i = 0; i < words.size(); i++)
     {
-        bool link = isLinkWord(words[i]);
         Color colour = toRaylib(theme.getTextMain());
-        if (link)
+        if (isLinkWord(words[i]))
         {
-            colour = toRaylib(theme.getPrimary());
+            colour = toRaylib(theme.getLink());   // #tags and @names in the link blue
         }
-        Fonts::drawText(words[i], wordAreas[i].x, wordAreas[i].y, fontSize, colour, link);
+        Fonts::drawText(words[i], wordAreas[i].x, wordAreas[i].y, fontSize, colour);
     }
 }
 

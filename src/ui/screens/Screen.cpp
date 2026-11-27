@@ -168,14 +168,17 @@ void Screen::drawEmptyState(Rectangle area, Icons::Type icon, const std::string&
     float centreX = area.x + area.width / 2.0f;
     float y = area.y + area.height * 0.28f;
 
-    // A soft circle with the icon, then a title and a short wrapped message.
+    // A soft circle with a thin outline and the icon, then a title (Inter Bold)
+    // and a short wrapped message. Sizes and positions are the same as before.
     DrawCircleV({ centreX, y }, 40.0f, Widget::toRaylib(theme.getPrimarySoft()));
-    Icons::draw(icon, { centreX, y }, 36.0f, Widget::toRaylib(theme.getPrimary()));
+    Widget::drawRoundedOutline({ centreX - 40.0f, y - 40.0f, 80.0f, 80.0f }, 40.0f, 1.0f,
+                               Widget::toRaylib(theme.getHairline()));
+    Icons::draw(icon, { centreX, y }, 34.0f, Widget::toRaylib(theme.getTextMuted()));
     y += 64.0f;
 
-    float titleWidth = Fonts::measureWidth(title, Theme::FONT_TITLE, true);
-    Fonts::drawText(title, centreX - titleWidth / 2.0f, y, Theme::FONT_TITLE,
-                    Widget::toRaylib(theme.getTextMain()), true);
+    float titleWidth = Fonts::measureTitleWidth(title, Theme::FONT_TITLE);
+    Fonts::drawTitle(title, centreX - titleWidth / 2.0f, y, Theme::FONT_TITLE,
+                     Widget::toRaylib(theme.getTextMain()));
     y += Theme::FONT_TITLE + 10.0f;
 
     std::vector<std::string> lines = Fonts::wrapText(message, area.width - 64.0f, Theme::FONT_BODY);
@@ -196,5 +199,6 @@ void Screen::drawSectionTitle(const std::string& text, float x, float y)
 
 void Screen::drawDivider(float x, float y, float width)
 {
-    DrawLineEx({ x, y }, { x + width, y }, 1.0f, Widget::toRaylib(Theme::current().getBorder()));
+    // A hairline (the same thin line used under the bars).
+    DrawLineEx({ x, y }, { x + width, y }, 1.0f, Widget::toRaylib(Theme::current().getHairline()));
 }

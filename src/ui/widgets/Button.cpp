@@ -130,10 +130,14 @@ void Button::draw() const
         outline = UiDraw::mixColours(toRaylib(theme.getBorder(), opacity),
                                      toRaylib(theme.getTextMuted(), opacity), hover);
     }
-    else if (style == TEXT)
+    else if (style == TEXT || style == DANGER_TEXT)
     {
         radius = static_cast<float>(Theme::RADIUS_FIELD);
         fill = hoverLayer;
+        if (style == DANGER_TEXT)
+        {
+            content = toRaylib(theme.getDanger(), opacity);
+        }
     }
     else if (style == DANGER)
     {

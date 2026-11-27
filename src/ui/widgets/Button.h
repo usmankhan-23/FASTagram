@@ -14,6 +14,7 @@
 //   DANGER    - filled pink ("Delete account")
 //   CHIP      - small pill that can be selected ("Newest", "#exams")
 //   ICON      - only an icon, no text (gear, back arrow, heart)
+//   DANGER_TEXT - like TEXT, but pink (e.g. "Delete post" in a menu)
 //
 // Usage each frame:  button.setBounds(...); button.update();
 //                    if (button.wasClicked()) { ... }    button.draw();
@@ -28,7 +29,7 @@
 class Button : public Widget
 {
 public:
-    enum Style { PRIMARY, SECONDARY, TEXT, DANGER, CHIP, ICON };
+    enum Style { PRIMARY, SECONDARY, TEXT, DANGER, CHIP, ICON, DANGER_TEXT };
 
     Button();
     Button(const std::string& buttonText, Style buttonStyle);
