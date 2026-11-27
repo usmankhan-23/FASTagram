@@ -20,6 +20,9 @@
 //     bot read your message and reply after a short delay.
 //   - "+" opens a strip of pictures from the app image folder; clicking one
 //     sends it as a photo message.
+//   - Look: blue bubbles for you, soft grey for the other person, small time
+//     labels between messages, and a page-coloured composer whose send arrow
+//     turns blue when there is text.
 class ChatScreen : public Screen
 {
 public:
@@ -30,6 +33,9 @@ public:
     void draw(Rectangle area) const override;
 
 private:
+    void drawSendButton() const;                // the send arrow turns blue when there is text
+    void drawEmptyChat(Rectangle area) const;   // partner's avatar, name and "Say hello!"
+
     int chatId;
     ScrollView scroll;
     TextBox messageBox;
@@ -43,6 +49,10 @@ private:
 
     // Layout results: one bubble per message (in order), and whose it is.
     std::vector<Rectangle> bubbles;
+    // Time labels between messages ("2 days ago", "Just now"): shown above the
+    // first message and wherever the label changes. Worked out in update().
+    std::vector<std::string> timeLabels;
+    std::vector<float> timeLabelY;
     std::vector<bool> mine;
     float statusY;
     int lastMineIndex;

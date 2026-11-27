@@ -3,16 +3,19 @@
 #include "core/Theme.h"
 #include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/widgets/Avatar.h"
 #include "ui/widgets/BubblePainter.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/TextureCache.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float COMPOSER_HEIGHT = 64.0f;
 static const float PICKER_HEIGHT = 84.0f;
 static const float THUMB_SIZE = 64.0f;
 static const int MAX_PICTURES = 6;
+static const float TIME_LABEL_HEIGHT = 26.0f;   // room for a centred time label between messages
 
 ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
     : Screen(screenManager),
@@ -79,11 +82,26 @@ void ChatScreen::update(Rectangle area)
     const std::vector<Message*>& messages = chat->getMessages();
     bubbles.clear();
     mine.clear();
+    timeLabels.clear();
+    timeLabelY.clear();
     lastMineIndex = -1;
+    Time now = Time::now();
+    std::string previousLabel = "";
     float maxBubbleWidth = area.width * 0.72f;
     float y = scroll.getContentTop() + Theme::SPACE_L;
     for (std::size_t i = 0; i < messages.size(); i++)
     {
+        // A time label above the first message and wherever it changes
+        // (for example from "2 days ago" to "Just now").
+        std::string label = messages[i]->getSentAt().labelSince(now);
+        if (i == 0 || label != previousLabel)
+        {
+            timeLabels.push_back(label);
+            timeLabelY.push_back(y);
+            y += TIME_LABEL_HEIGHT;
+            previousLabel = label;
+        }
+
         bool isMine = messages[i]->getSenderId() == app.me();
         BubblePainter painter(maxBubbleWidth, isMine);
         messages[i]->paint(painter);
@@ -186,6 +204,11 @@ void ChatScreen::draw(Rectangle area) const
     const std::vector<Message*>& messages = chat->getMessages();
 
     scroll.beginDraw();
+    for (std::size_t i = 0; i < timeLabels.size(); i++)
+    {
+        Fonts::drawTextCentred(timeLabels[i], { area.x, timeLabelY[i] + 4.0f, area.width, 14.0f }, Theme::FONT_FINE,
+                               Widget::toRaylib(theme.getTextFaint()));
+    }
     for (std::size_t i = 0; i < messages.size() && i < bubbles.size(); i++)
     {
         // Pass 2: each kind of message draws itself (feature M2).
@@ -202,7 +225,7 @@ void ChatScreen::draw(Rectangle area) const
         Color colour = Widget::toRaylib(theme.getTextMuted());
         if (status.isHighlighted())
         {
-            colour = Widget::toRaylib(theme.getPrimary());
+            colour = Widget::toRaylib(theme.getLink());   // e.g. "Seen" in the link blue
         }
         Rectangle last = bubbles[lastMineIndex];
         std::string label = status.getLabel();
@@ -219,8 +242,7 @@ void ChatScreen::draw(Rectangle area) const
 
     if (messages.empty())
     {
-        Fonts::drawTextCentred("Say hello!", { area.x, area.y + 40.0f, area.width, 20.0f }, Theme::FONT_BODY,
-                               Widget::toRaylib(theme.getTextMuted()));
+        drawEmptyChat(area);
     }
 
     // Picture strip.
@@ -228,24 +250,73 @@ void ChatScreen::draw(Rectangle area) const
     if (pickerOpen)
     {
         Rectangle strip = { area.x, composerTop - PICKER_HEIGHT, area.width, PICKER_HEIGHT };
-        DrawRectangleRec(strip, Widget::toRaylib(theme.getSurface()));
-        drawDivider(strip.x, strip.y, strip.width);
+        DrawRectangleRec(strip, Widget::toRaylib(theme.getBackground()));
+        UiDraw::hairline(strip.x, strip.y, strip.width);
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
             Rectangle thumb = pictureButtons[i].getBounds();
             TextureCache::drawPicture(pictureNames[i], thumb);
             if (pictureButtons[i].isHovered())
             {
-                DrawRectangleLinesEx(thumb, 2.0f, Widget::toRaylib(theme.getPrimary()));
+                Widget::drawRoundedOutline(thumb, 6.0f, 2.0f, Widget::toRaylib(theme.getTextMain()));
             }
         }
     }
 
     // Composer bar.
     Rectangle composer = { area.x, composerTop, area.width, COMPOSER_HEIGHT };
-    DrawRectangleRec(composer, Widget::toRaylib(theme.getSurface()));
-    drawDivider(composer.x, composer.y, composer.width);
+    DrawRectangleRec(composer, Widget::toRaylib(theme.getBackground()));
+    UiDraw::hairline(composer.x, composer.y, composer.width);
     photoButton.draw();
     messageBox.draw();
-    sendButton.draw();
+    drawSendButton();
+}
+
+// The send arrow: faint while the box is empty, link-blue when there is
+// something to send (the Button still does the clicking).
+void ChatScreen::drawSendButton() const
+{
+    const Theme& theme = Theme::current();
+    Rectangle area = sendButton.getBounds();
+    Vector2 centre = { area.x + area.width / 2.0f, area.y + area.height / 2.0f };
+    if (sendButton.isHovered())
+    {
+        DrawCircleV(centre, area.width / 2.0f, Widget::toRaylib(theme.getPrimarySoft()));
+    }
+    Color colour = Widget::toRaylib(theme.getTextFaint());
+    if (!messageBox.getText().empty())
+    {
+        colour = Widget::toRaylib(theme.getLink());
+    }
+    Icons::draw(Icons::SEND, centre, 22.0f, colour);
+}
+
+// A new chat: the partner's picture and name, and an invitation to write.
+void ChatScreen::drawEmptyChat(Rectangle area) const
+{
+    const Theme& theme = Theme::current();
+    AppServices& app = services();
+    Chat* chat = app.chats.findChat(chatId);
+    if (chat == nullptr)
+    {
+        return;
+    }
+    std::string name = app.users.getDisplayName(chat->getPartnerOf(app.me()));
+    Account* partner = app.users.findAccount(chat->getPartnerOf(app.me()));
+    float centreX = area.x + area.width / 2.0f;
+    float y = area.y + area.height * 0.18f;
+
+    Avatar avatar(name);
+    if (partner != nullptr)
+    {
+        avatar.setImage(partner->getAvatarName());
+    }
+    avatar.setBounds({ centreX - 40.0f, y, 80.0f, 80.0f });
+    avatar.draw();
+    y += 80.0f + Theme::SPACE_M;
+    Fonts::drawTitleCentred(name, { area.x, y, area.width, static_cast<float>(Theme::FONT_TITLE) }, Theme::FONT_TITLE,
+                            Widget::toRaylib(theme.getTextMain()));
+    y += Theme::FONT_TITLE + Theme::SPACE_S;
+    Fonts::drawTextCentred("Say hello!", { area.x, y, area.width, static_cast<float>(Theme::FONT_BODY) }, Theme::FONT_BODY,
+                           Widget::toRaylib(theme.getTextMuted()));
 }

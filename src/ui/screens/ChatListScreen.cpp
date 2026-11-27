@@ -109,7 +109,7 @@ void ChatListScreen::draw(Rectangle area) const
             Rectangle badge = { textX + Fonts::measureWidth(name, Theme::FONT_BODY, true) + 8.0f, row.y + 16.0f,
                                 Fonts::measureWidth(kind, 11, true) + 12.0f, 16.0f };
             Widget::drawRoundedRect(badge, 8.0f, Widget::toRaylib(theme.getPrimarySoft()));
-            Fonts::drawTextCentred(kind, badge, 11, Widget::toRaylib(theme.getPrimary()), true);
+            Fonts::drawTextCentred(kind, badge, 11, Widget::toRaylib(theme.getTextMuted()), true);
         }
 
         // M1: the chat computes its own summary line and unread count.
@@ -121,16 +121,16 @@ void ChatListScreen::draw(Rectangle area) const
         {
             summaryColour = Widget::toRaylib(theme.getTextMain());
         }
-        Fonts::drawText(Fonts::fitText(summary, summaryWidth, Theme::FONT_CAPTION + 1, unread > 0), textX,
-                        row.y + 39.0f, Theme::FONT_CAPTION + 1, summaryColour, unread > 0);
+        Fonts::drawText(Fonts::fitText(summary, summaryWidth, Theme::FONT_META, unread > 0), textX,
+                        row.y + 39.0f, Theme::FONT_META, summaryColour, unread > 0);
 
-        // Unread count in a green circle on the right.
+        // Unread count in a blue circle on the right (the colour of your bubbles).
         if (unread > 0)
         {
             Vector2 centre = { row.x + row.width - 22.0f, row.y + ROW_HEIGHT / 2.0f };
-            DrawCircleV(centre, 11.0f, Widget::toRaylib(theme.getPrimary()));
+            DrawCircleV(centre, 11.0f, Widget::toRaylib(theme.getLink()));
             Fonts::drawTextCentred(std::to_string(unread), { centre.x - 11.0f, centre.y - 11.0f, 22.0f, 22.0f },
-                                   Theme::FONT_CAPTION, Widget::toRaylib(theme.getOnPrimary()), true);
+                                   Theme::FONT_FINE, WHITE, true);
         }
     }
 

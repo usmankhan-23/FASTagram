@@ -7,6 +7,8 @@
 #include "ui/widgets/TextureCache.h"
 #include "ui/widgets/Widget.h"
 
+static const float BUBBLE_RADIUS = 18.0f;
+
 BubblePainter::BubblePainter(float widest, bool isMine)
     : maxWidth(widest),
       mine(isMine),
@@ -54,16 +56,17 @@ void BubblePainter::paintText(const std::string& text)
         return;
     }
 
-    // Drawing: mine in the accent colour on the right, theirs on the surface.
+    // Drawing: mine in the link blue with white text on the right; theirs in a
+    // soft grey on the left. Round corners (18 px) like a pill for short messages.
     const Theme& theme = Theme::current();
-    Color fill = Widget::toRaylib(theme.getSurface());
+    Color fill = Widget::toRaylib(theme.getPrimarySoft());
     Color textColour = Widget::toRaylib(theme.getTextMain());
     if (mine)
     {
-        fill = Widget::toRaylib(theme.getPrimary());
-        textColour = Widget::toRaylib(theme.getOnPrimary());
+        fill = Widget::toRaylib(theme.getLink());
+        textColour = WHITE;
     }
-    Widget::drawRoundedRect(bubble, 16.0f, fill);
+    Widget::drawRoundedRect(bubble, BUBBLE_RADIUS, fill);
     for (std::size_t i = 0; i < lines.size(); i++)
     {
         Fonts::drawText(lines[i], bubble.x + PADDING, bubble.y + PADDING - 2.0f + i * 20.0f, MESSAGE_FONT, textColour);
@@ -78,9 +81,11 @@ void BubblePainter::paintPicture(const std::string& imageName)
         height = static_cast<float>(PHOTO_SIZE + PADDING);
         return;
     }
+    // A photo: the picture in a soft frame with a hairline edge.
     const Theme& theme = Theme::current();
-    Widget::drawRoundedRect(bubble, 16.0f, Widget::toRaylib(theme.getBorder()));
+    Widget::drawRoundedRect(bubble, BUBBLE_RADIUS, Widget::toRaylib(theme.getPrimarySoft()));
     Rectangle picture = { bubble.x + PADDING / 2.0f, bubble.y + PADDING / 2.0f,
                           static_cast<float>(PHOTO_SIZE), static_cast<float>(PHOTO_SIZE) };
     TextureCache::drawPicture(imageName, picture);
+    Widget::drawRoundedOutline(bubble, BUBBLE_RADIUS, 1.0f, Widget::toRaylib(theme.getHairline()));
 }
