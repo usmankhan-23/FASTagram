@@ -2,9 +2,12 @@
 
 #include <string>
 
+#include "ui/widgets/AnimatedValue.h"
 #include "ui/widgets/Widget.h"
 
 // TextBox is a one-line text input (username, password, search, caption...).
+// Look: a soft rounded field; when it gets the keyboard its outline fades
+// from the quiet border colour to the text colour (focusAmount).
 //
 // - Click it to give it the keyboard ("focus"); click elsewhere to leave it.
 // - Typing adds characters, Backspace removes one, Ctrl+V pastes.
@@ -57,4 +60,5 @@ private:
     bool focused;
     bool submitted;
     float blinkTimer;    // makes the typing cursor blink
+    AnimatedValue focusAmount;   // 0 = not focused, 1 = focused (fades between)
 };

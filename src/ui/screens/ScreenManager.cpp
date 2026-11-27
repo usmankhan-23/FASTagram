@@ -14,7 +14,9 @@
 #include "ui/screens/NotificationScreen.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenTransition.h"
+#include "ui/widgets/AppMark.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float REMINDER_SECONDS = 8.0f;   // T5: how long the usage reminder stays
@@ -633,10 +635,11 @@ void ScreenManager::drawStartupError(Rectangle column) const
     float boxHeight = 70.0f + lines.size() * (Theme::FONT_BODY + 6.0f);
     Rectangle box = { column.x + 24.0f, column.y + column.height * 0.25f, column.width - 48.0f, boxHeight };
 
-    Widget::drawRoundedRect(box, 12.0f, Widget::toRaylib(theme.getSurface()));
-    Widget::drawRoundedOutline(box, 12.0f, 1.5f, Widget::toRaylib(theme.getDanger()));
-    Fonts::drawText("FASTagram could not start", box.x + 16.0f, box.y + 16.0f, Theme::FONT_TITLE,
-                    Widget::toRaylib(theme.getDanger()), true);
+    // The app mark above a raised card; the title in pink marks the problem.
+    AppMark::draw({ column.x + column.width / 2.0f, box.y - 48.0f }, 56.0f);
+    UiDraw::raisedCard(box, static_cast<float>(Theme::RADIUS_CARD));
+    Fonts::drawTitle("FASTagram could not start", box.x + 16.0f, box.y + 16.0f, Theme::FONT_TITLE,
+                     Widget::toRaylib(theme.getDanger()));
 
     float y = box.y + 52.0f;
     for (std::size_t i = 0; i < lines.size(); i++)

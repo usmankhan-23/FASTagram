@@ -35,6 +35,12 @@ public:
     // All three parts in one colour (monochrome version).
     static void drawMono(Vector2 centre, float size, Color colour);
 
+    // The "draws itself" intro on the Login screen. progress goes 0 -> 1:
+    // the stem grows downwards first, then the top bar and the middle bar
+    // grow to the right, each starting a little after the one before.
+    // At progress 1 it looks exactly like draw().
+    static void drawReveal(Vector2 centre, float size, float progress);
+
 private:
     // One part of the mark, given in 200-grid units, turned into a screen
     // rectangle for a mark of "size" pixels centred on "centre".

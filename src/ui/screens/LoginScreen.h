@@ -15,6 +15,10 @@
 //
 // The UserManager checks the username and the password hash (A2); the one
 // Session object then remembers who is signed in for the whole run.
+//
+// INTRO (drawing only, once per program run): the app mark "draws itself"
+// (AppMark::drawReveal, about 0.9 s), then the name and tagline fade in.
+// The form works from the first frame. The "add account" version skips it.
 class LoginScreen : public Screen
 {
 public:
@@ -41,4 +45,6 @@ private:
     float formWidth;
     float markY;
     float orY;
+
+    float introSeconds;   // time since the screen was made (drives the intro)
 };

@@ -1,6 +1,7 @@
 #include "ui/widgets/AppMark.h"
 
 #include "core/Theme.h"
+#include "ui/widgets/Easing.h"
 #include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
@@ -41,4 +42,44 @@ void AppMark::draw(Vector2 centre, float size, float opacity)
 void AppMark::drawMono(Vector2 centre, float size, Color colour)
 {
     drawWithColours(centre, size, colour, colour, colour);
+}
+
+// How far one part has grown (0..1) when the whole reveal is at "progress".
+// Each part has its own time window inside 0..1, eased so it slows at the end.
+static float partProgress(float progress, float start, float end)
+{
+    return Easing::easeOutCubic((progress - start) / (end - start));
+}
+
+void AppMark::drawReveal(Vector2 centre, float size, float progress)
+{
+    if (progress >= 1.0f)
+    {
+        draw(centre, size);
+        return;
+    }
+    const Theme& theme = Theme::current();
+    float radius = CORNER * size / GRID;
+
+    // Each part is drawn at its full position but with a shortened length.
+    // A part shorter than 1 px is skipped.
+    float stemGrow = partProgress(progress, 0.0f, 0.5f);
+    float topGrow = partProgress(progress, 0.3f, 0.75f);
+    float middleGrow = partProgress(progress, 0.5f, 1.0f);
+
+    Rectangle stem = toScreen(centre, size, STEM[0], STEM[1], STEM[2], STEM[3] * stemGrow);
+    Rectangle top = toScreen(centre, size, TOP[0], TOP[1], TOP[2] * topGrow, TOP[3]);
+    Rectangle middle = toScreen(centre, size, MIDDLE[0], MIDDLE[1], MIDDLE[2] * middleGrow, MIDDLE[3]);
+    if (stem.height >= 1.0f)
+    {
+        Widget::drawRoundedRect(stem, radius, Widget::toRaylib(theme.getMarkStem()));
+    }
+    if (top.width >= 1.0f)
+    {
+        Widget::drawRoundedRect(top, radius, Widget::toRaylib(theme.getMarkTop()));
+    }
+    if (middle.width >= 1.0f)
+    {
+        Widget::drawRoundedRect(middle, radius, Widget::toRaylib(theme.getMarkMiddle()));
+    }
 }

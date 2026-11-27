@@ -235,8 +235,9 @@ void SignUpScreen::draw(Rectangle area) const
 
     scroll.beginDraw();
 
-    Fonts::drawText("Join FASTagram", contentX, headingY, Theme::FONT_HEADING,
-                    Widget::toRaylib(theme.getTextMain()), true);
+    // Heading in Inter Bold (like the wordmark on the Login screen).
+    Fonts::drawTitle("Join FASTagram", contentX, headingY, Theme::FONT_HEADING,
+                     Widget::toRaylib(theme.getTextMain()));
     Fonts::drawText("Create your campus account.", contentX, headingY + Theme::FONT_HEADING + 8.0f,
                     Theme::FONT_BODY, Widget::toRaylib(theme.getTextMuted()));
 

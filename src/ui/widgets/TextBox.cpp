@@ -2,6 +2,9 @@
 
 #include "core/Theme.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
+
+static const float FOCUS_FADE_SECONDS = 0.15f;
 
 TextBox::TextBox()
     : TextBox("")
@@ -18,7 +21,8 @@ TextBox::TextBox(const std::string& placeholderText)
       showCounter(false),
       focused(false),
       submitted(false),
-      blinkTimer(0.0f)
+      blinkTimer(0.0f),
+      focusAmount(0.0f)
 {
 }
 
@@ -88,6 +92,18 @@ int TextBox::getHoverCursor() const
 
 void TextBox::update()
 {
+    // Motion first (it only follows the focus state; it changes nothing else).
+    float wantedFocus = 0.0f;
+    if (focused)
+    {
+        wantedFocus = 1.0f;
+    }
+    if (focusAmount.getTarget() != wantedFocus)
+    {
+        focusAmount.animateTo(wantedFocus, FOCUS_FADE_SECONDS);
+    }
+    focusAmount.update(GetFrameTime());
+
     Widget::update();   // hover, click and cursor from the base class
     submitted = false;
 
@@ -175,24 +191,23 @@ void TextBox::draw() const
     }
 
     const Theme& theme = Theme::current();
-    float radius = static_cast<float>(Theme::RADIUS_CARD);
+    float radius = static_cast<float>(Theme::RADIUS_FIELD);
     float padding = static_cast<float>(Theme::SPACE_M);
     int fontSize = Theme::FONT_BODY;
 
-    // Box: white surface with an outline. The outline shows the state:
-    // red = error, green and thicker = focused, plain border otherwise.
+    // Box: a soft surface with an outline. The outline shows the state:
+    // pink = error; otherwise it fades from the quiet border colour to the
+    // text colour (and gets a little thicker) as the box gets the keyboard.
     drawRoundedRect(bounds, radius, toRaylib(theme.getSurface()));
     if (hasError())
     {
         drawRoundedOutline(bounds, radius, 1.5f, toRaylib(theme.getDanger()));
     }
-    else if (focused)
-    {
-        drawRoundedOutline(bounds, radius, 2.0f, toRaylib(theme.getPrimary()));
-    }
     else
     {
-        drawRoundedOutline(bounds, radius, 1.0f, toRaylib(theme.getBorder()));
+        float focus = focusAmount.get();
+        Color outline = UiDraw::mixColours(toRaylib(theme.getBorder()), toRaylib(theme.getTextMain()), focus);
+        drawRoundedOutline(bounds, radius, 1.0f + 0.5f * focus, outline);
     }
 
     // The counter ("12/200") sits at the right end and takes some space.
@@ -249,7 +264,7 @@ void TextBox::draw() const
         {
             float cursorX = textX + Fonts::measureWidth(shown, fontSize) + 1.0f;
             DrawLineEx({ cursorX, textY - 1.0f }, { cursorX, textY + fontSize + 1.0f },
-                       1.5f, toRaylib(theme.getPrimary()));
+                       1.5f, toRaylib(theme.getTextMain()));
         }
     }
 
