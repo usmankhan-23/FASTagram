@@ -60,6 +60,15 @@ private:
     std::vector<bool> postUnavailable;   // about a post this viewer cannot open now
     std::vector<Button> rows;
 
+    // Motion: a row the screen has not shown before fades in (seconds since it
+    // appeared; starts slightly below 0 for a small stagger). Rows that were
+    // already on the list keep a large value, so they do not fade again.
+    std::vector<float> rowAge;
+    float rowFade(std::size_t row) const;   // 0 = hidden, 1 = fully shown
+
+    // The colour of the small badge on the avatar, by kind of notification.
+    static Color badgeColourFor(const std::string& iconName);
+
     ScrollView scroll;
     float headerY;
 };
