@@ -6,6 +6,7 @@
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float MEMBER_ROW = 50.0f;
@@ -398,23 +399,33 @@ void StudyGroupScreen::draw(Rectangle area) const
     Group* group = app.groups.findGroup(groupId);
     if (group == nullptr)
     {
-        Fonts::drawText("You are not in a study group yet.", x, headerY + 10.0f, Theme::FONT_BODY, textMain, true);
-        Fonts::drawText("Press \"+ New group\" to start one.", x, headerY + 36.0f, Theme::FONT_BODY, textMuted);
+        Icons::draw(Icons::USERS, { x + 11.0f, headerY + 19.0f }, 20.0f, Widget::toRaylib(theme.getTextFaint()));
+        Fonts::drawText("You are not in a study group yet.", x + 30.0f, headerY + 10.0f, Theme::FONT_BODY, textMain, true);
+        Fonts::drawText("Press \"+ New group\" to start one.", x + 30.0f, headerY + 36.0f, Theme::FONT_BODY, textMuted);
         scroll.endDraw();
         scroll.draw();
         return;
     }
 
     // Group name, member count and your role.
-    Fonts::drawText(Fonts::fitText(group->getName(), width - 120.0f, Theme::FONT_TITLE, true), x, headerY,
-                    Theme::FONT_TITLE, textMain, true);
+    // The group name in Inter Bold (shortened with "..." if it is too long).
+    std::string groupName = group->getName();
+    if (Fonts::measureTitleWidth(groupName, Theme::FONT_TITLE) > width - 120.0f)
+    {
+        while (!groupName.empty() && Fonts::measureTitleWidth(groupName + "...", Theme::FONT_TITLE) > width - 120.0f)
+        {
+            groupName.pop_back();
+        }
+        groupName += "...";
+    }
+    Fonts::drawTitle(groupName, x, headerY, Theme::FONT_TITLE, textMain);
     leaveButton.draw();
     Fonts::drawText("Private group  -  " + std::to_string(group->countMembers()) + " members", x, headerY + 28.0f,
-                    Theme::FONT_CAPTION + 1, textMuted);
+                    Theme::FONT_META, textMuted);
     std::string roleText = "Your role: " + group->getRoleOf(app.me()).getName();
     Rectangle roleChip = { x, headerY + 52.0f, Fonts::measureWidth(roleText, Theme::FONT_CAPTION, true) + 20.0f, 24.0f };
     Widget::drawRoundedRect(roleChip, 12.0f, Widget::toRaylib(theme.getPrimarySoft()));
-    Fonts::drawTextCentred(roleText, roleChip, Theme::FONT_CAPTION, Widget::toRaylib(theme.getPrimary()), true);
+    Fonts::drawTextCentred(roleText, roleChip, Theme::FONT_CAPTION, textMuted, true);
 
     // Members with their roles.
     drawSectionTitle("MEMBERS", x, membersTitleY);
@@ -432,7 +443,18 @@ void StudyGroupScreen::draw(Rectangle area) const
         avatar.draw();
         Fonts::drawText(Fonts::fitText(name, width - 220.0f, Theme::FONT_BODY, true), x + 50.0f, rowY + 14.0f,
                         Theme::FONT_BODY, textMain, true);
-        roleButtons[i].draw();
+        if (roleButtons[i].isEnabled())
+        {
+            roleButtons[i].draw();   // a role you may change: a normal chip
+        }
+        else
+        {
+            // A role you cannot change: a quiet outlined label with readable
+            // muted text (instead of the disabled chip at 40% opacity).
+            Rectangle chip = roleButtons[i].getBounds();
+            Widget::drawRoundedOutline(chip, chip.height / 2.0f, 1.0f, Widget::toRaylib(theme.getHairline()));
+            Fonts::drawTextCentred(roleButtons[i].getText(), chip, Theme::FONT_META, textMuted);
+        }
         removeMemberButtons[i].draw();
         rowY += MEMBER_ROW;
     }
@@ -459,13 +481,12 @@ void StudyGroupScreen::draw(Rectangle area) const
         float y = postY[i];
         std::vector<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
         float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
-        Widget::drawRoundedRect({ x, y, width, height }, static_cast<float>(Theme::RADIUS_CARD),
-                                Widget::toRaylib(theme.getSurface()));
+        UiDraw::card({ x, y, width, height }, static_cast<float>(Theme::RADIUS_CARD));
         std::string author = app.users.getDisplayName(post->getAuthorId());
         Fonts::drawText(author, x + 16.0f, y + 14.0f, Theme::FONT_CAPTION + 1, textMain, true);
         Fonts::drawText(post->getCreatedAt().labelSince(Time::now()),
                         x + 16.0f + Fonts::measureWidth(author, Theme::FONT_CAPTION + 1, true) + 8.0f, y + 14.0f,
-                        Theme::FONT_CAPTION, textMuted);
+                        Theme::FONT_META, textMuted);
         for (std::size_t line = 0; line < lines.size(); line++)
         {
             Fonts::drawText(lines[line], x + 16.0f, y + 36.0f + line * 21.0f, Theme::FONT_BODY, textMain);
@@ -474,7 +495,8 @@ void StudyGroupScreen::draw(Rectangle area) const
     }
     if (postIds.empty())
     {
-        Fonts::drawText("No posts in this group yet.", x, feedTitleY + 80.0f, Theme::FONT_BODY, textMuted);
+        Icons::draw(Icons::COMMENT, { x + 9.0f, feedTitleY + 88.0f }, 18.0f, Widget::toRaylib(theme.getTextFaint()));
+        Fonts::drawText("No posts in this group yet.", x + 26.0f, feedTitleY + 80.0f, Theme::FONT_BODY, textMuted);
     }
 
     scroll.endDraw();

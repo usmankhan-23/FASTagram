@@ -31,6 +31,7 @@ public:
 private:
     void refresh();
     void layoutAll(Rectangle area);
+    void drawSmallEmpty(Icons::Type icon, const std::string& text, float x, float y) const;
 
     ScrollView scroll;
     static const int SECTION_COUNT = 3;

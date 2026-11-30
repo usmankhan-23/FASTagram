@@ -4,6 +4,7 @@
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/StudyGroupScreen.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 CampusScreen::CampusScreen(ScreenManager& screenManager)
@@ -32,6 +33,12 @@ void CampusScreen::onShow()
 void CampusScreen::refresh()
 {
     AppServices& app = services();
+
+    // Keep the old cards for a moment so the new ones can continue their
+    // animations (the heart pop after a like). Only when the lists are rebuilt.
+    std::vector<PostCard> oldNotices = notices;
+    std::vector<PostCard> oldEvents = events;
+    std::vector<PostCard> oldItems = items;
     notices.clear();
     events.clear();
     items.clear();
@@ -62,6 +69,10 @@ void CampusScreen::refresh()
         items.push_back(card);
         claimButtons.push_back(Button("Mark claimed", Button::SECONDARY));
     }
+
+    keepCardMotion(notices, oldNotices);
+    keepCardMotion(events, oldEvents);
+    keepCardMotion(items, oldItems);
 }
 
 void CampusScreen::layoutAll(Rectangle area)
@@ -87,14 +98,14 @@ void CampusScreen::layoutAll(Rectangle area)
     {
         for (std::size_t i = 0; i < notices.size(); i++)
         {
-            y += notices[i].layoutCard(area.x, y, area.width) + 8.0f;
+            y += notices[i].layoutCard(area.x, y, area.width);   // hairlines separate the posts (as on Home)
         }
     }
     else if (section == EVENTS)
     {
         for (std::size_t i = 0; i < events.size(); i++)
         {
-            y += events[i].layoutCard(area.x, y, area.width) + 8.0f;
+            y += events[i].layoutCard(area.x, y, area.width);
         }
     }
     else
@@ -224,9 +235,9 @@ void CampusScreen::draw(Rectangle area) const
     scroll.beginDraw();
 
     Rectangle row = studyGroupsRow.getBounds();
-    Widget::drawRoundedRect(row, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
+    UiDraw::card(row, static_cast<float>(Theme::RADIUS_CARD));
     studyGroupsRow.draw();
-    Icons::draw(Icons::USERS, { row.x + 26.0f, row.y + 24.0f }, 22.0f, Widget::toRaylib(theme.getPrimary()));
+    Icons::draw(Icons::USERS, { row.x + 26.0f, row.y + 24.0f }, 22.0f, Widget::toRaylib(theme.getTextMain()));
     Fonts::drawText("Study groups", row.x + 48.0f, row.y + 15.0f, Theme::FONT_BODY,
                     Widget::toRaylib(theme.getTextMain()), true);
     Fonts::drawText(">", row.x + row.width - 22.0f, row.y + 15.0f, Theme::FONT_BODY,
@@ -246,8 +257,7 @@ void CampusScreen::draw(Rectangle area) const
         }
         if (events.empty())
         {
-            Fonts::drawText("No events yet.", area.x + Theme::SPACE_L, emptyY, Theme::FONT_BODY,
-                            Widget::toRaylib(theme.getTextMuted()));
+            drawSmallEmpty(Icons::CALENDAR, "No events yet.", area.x + Theme::SPACE_L, emptyY);
         }
     }
     else if (section == NOTICES)
@@ -258,8 +268,7 @@ void CampusScreen::draw(Rectangle area) const
         }
         if (notices.empty())
         {
-            Fonts::drawText("No notices yet.", area.x + Theme::SPACE_L, emptyY, Theme::FONT_BODY,
-                            Widget::toRaylib(theme.getTextMuted()));
+            drawSmallEmpty(Icons::MEGAPHONE, "No notices yet.", area.x + Theme::SPACE_L, emptyY);
         }
     }
     else
@@ -269,16 +278,29 @@ void CampusScreen::draw(Rectangle area) const
             items[i].draw();
             if (claimButtons[i].isVisible())
             {
+                // The card's own bottom hairline would run behind the button,
+                // so it is covered and drawn again below the button instead.
+                Rectangle card = items[i].getBounds();
+                Rectangle button = claimButtons[i].getBounds();
+                DrawRectangleRec({ card.x, card.y + card.height - 1.0f, card.width, 1.0f }, Widget::toRaylib(theme.getBackground()));
                 claimButtons[i].draw();
+                UiDraw::hairline(card.x, button.y + button.height + 7.0f, card.width);
             }
         }
         if (items.empty())
         {
-            Fonts::drawText("Nothing lost or found yet.", area.x + Theme::SPACE_L, emptyY, Theme::FONT_BODY,
-                            Widget::toRaylib(theme.getTextMuted()));
+            drawSmallEmpty(Icons::PIN, "Nothing lost or found yet.", area.x + Theme::SPACE_L, emptyY);
         }
     }
 
     scroll.endDraw();
     scroll.draw();
+}
+
+// A short "nothing here" line with a faint icon in front (one per section).
+void CampusScreen::drawSmallEmpty(Icons::Type icon, const std::string& text, float x, float y) const
+{
+    const Theme& theme = Theme::current();
+    Icons::draw(icon, { x + 9.0f, y + 8.0f }, 18.0f, Widget::toRaylib(theme.getTextFaint()));
+    Fonts::drawText(text, x + 26.0f, y, Theme::FONT_BODY, Widget::toRaylib(theme.getTextMuted()));
 }
