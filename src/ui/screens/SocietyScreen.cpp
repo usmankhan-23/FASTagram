@@ -4,6 +4,7 @@
 #include "ui/screens/PeopleListScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float MEMBER_ROW = 52.0f;
@@ -35,6 +36,10 @@ void SocietyScreen::onShow()
 void SocietyScreen::refresh()
 {
     AppServices& app = services();
+
+    // Keep the old cards for a moment so the new ones can continue their
+    // animations (the heart pop after a like). Only when the list is rebuilt.
+    std::vector<PostCard> oldPosts = posts;
     posts.clear();
     memberIds.clear();
     Account* society = app.users.findAccount(societyId);
@@ -74,6 +79,7 @@ void SocietyScreen::refresh()
         fillCard(card, *list[i]);
         posts.push_back(card);
     }
+    keepCardMotion(posts, oldPosts);
 }
 
 void SocietyScreen::layoutAll(Rectangle area)
@@ -116,7 +122,7 @@ void SocietyScreen::layoutAll(Rectangle area)
     y += 26.0f;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        y += posts[i].layoutCard(area.x, y, area.width) + 8.0f;
+        y += posts[i].layoutCard(area.x, y, area.width);   // hairlines separate the posts (as on Home)
     }
     scroll.setContentHeight(y - scroll.getContentTop() + Theme::SPACE_L);
 }
@@ -217,11 +223,11 @@ void SocietyScreen::draw(Rectangle area) const
 
     avatar.draw();
     float y = headerY + 88.0f + 12.0f;
-    Fonts::drawTextCentred(society->getDisplayName(), { area.x, y, area.width, 26.0f },
-                           Theme::FONT_TITLE + 2, textMain, true);
+    Fonts::drawTitleCentred(society->getDisplayName(), { area.x, y, area.width, 26.0f },
+                            Theme::FONT_TITLE + 2, textMain);   // Inter Bold
     y += 30.0f;
     std::string members = "Society account  -  " + std::to_string(memberIds.size()) + " members";
-    Fonts::drawTextCentred(members, { area.x, y, area.width, 18.0f }, Theme::FONT_CAPTION + 1, textMuted);
+    Fonts::drawTextCentred(members, { area.x, y, area.width, 18.0f }, Theme::FONT_META, textMuted);
 
     joinButton.draw();
     membersButton.draw();
@@ -231,17 +237,18 @@ void SocietyScreen::draw(Rectangle area) const
     {
         drawSectionTitle("NEXT EVENT", x, nextEventTitleY);
         Rectangle card = nextEventRow.getBounds();
-        Widget::drawRoundedRect(card, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getPrimarySoft()));
+        UiDraw::card(card, static_cast<float>(Theme::RADIUS_CARD));
         nextEventRow.draw();
-        Icons::draw(Icons::CALENDAR, { card.x + 28.0f, card.y + card.height / 2.0f }, 24.0f,
-                    Widget::toRaylib(theme.getPrimary()));
+        // The calendar in a soft circle; the "going" count in the brand orange.
+        DrawCircleV({ card.x + 28.0f, card.y + card.height / 2.0f }, 20.0f, Widget::toRaylib(theme.getPrimarySoft()));
+        Icons::draw(Icons::CALENDAR, { card.x + 28.0f, card.y + card.height / 2.0f }, 20.0f, textMain);
         float textWidth = card.width - 72.0f;
         Fonts::drawText(Fonts::fitText(nextEventTitle, textWidth, Theme::FONT_BODY, true), card.x + 56.0f,
                         card.y + 12.0f, Theme::FONT_BODY, textMain, true);
-        Fonts::drawText(Fonts::fitText(nextEventLine, textWidth, Theme::FONT_CAPTION + 1), card.x + 56.0f,
-                        card.y + 34.0f, Theme::FONT_CAPTION + 1, textMuted);
+        Fonts::drawText(Fonts::fitText(nextEventLine, textWidth, Theme::FONT_META), card.x + 56.0f,
+                        card.y + 34.0f, Theme::FONT_META, textMuted);
         Fonts::drawText(std::to_string(nextEventGoing) + " going", card.x + 56.0f, card.y + 54.0f,
-                        Theme::FONT_CAPTION, Widget::toRaylib(theme.getPrimary()), true);
+                        Theme::FONT_CAPTION, Widget::toRaylib(theme.getAccent()), true);
     }
 
     drawSectionTitle("MEMBERS", x, membersTitleY);
@@ -259,11 +266,12 @@ void SocietyScreen::draw(Rectangle area) const
         personAvatar.draw();
         Fonts::drawText(person->getDisplayName(), x + 52.0f, rowY + 8.0f, Theme::FONT_BODY, textMain, true);
         Fonts::drawText("@" + person->getUsername() + "  -  " + person->getTypeName(), x + 52.0f, rowY + 29.0f,
-                        Theme::FONT_CAPTION, textMuted);
+                        Theme::FONT_META, textMuted);
     }
     if (memberIds.empty())
     {
-        Fonts::drawText("No members yet - be the first to join!", x, membersTitleY + 26.0f, Theme::FONT_BODY,
+        Icons::draw(Icons::USERS, { x + 9.0f, membersTitleY + 34.0f }, 18.0f, Widget::toRaylib(theme.getTextFaint()));
+        Fonts::drawText("No members yet - be the first to join!", x + 26.0f, membersTitleY + 26.0f, Theme::FONT_BODY,
                         textMuted);
     }
 
@@ -274,7 +282,8 @@ void SocietyScreen::draw(Rectangle area) const
     }
     if (posts.empty())
     {
-        Fonts::drawText("No posts yet.", x, postsTitleY + 28.0f, Theme::FONT_BODY, textMuted);
+        Icons::draw(Icons::PLUS, { x + 9.0f, postsTitleY + 36.0f }, 18.0f, Widget::toRaylib(theme.getTextFaint()));
+        Fonts::drawText("No posts yet.", x + 26.0f, postsTitleY + 28.0f, Theme::FONT_BODY, textMuted);
     }
 
     scroll.endDraw();
