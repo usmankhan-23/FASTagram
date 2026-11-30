@@ -110,13 +110,13 @@ void SwitchAccountScreen::draw(Rectangle area) const
         Fonts::drawText(account->getDisplayName(), row.x + 60.0f, row.y + 14.0f, Theme::FONT_BODY,
                         Widget::toRaylib(theme.getTextMain()), true);
         Fonts::drawText("@" + account->getUsername() + "  -  " + account->getTypeName(),
-                        row.x + 60.0f, row.y + 35.0f, Theme::FONT_CAPTION, Widget::toRaylib(theme.getTextMuted()));
+                        row.x + 60.0f, row.y + 35.0f, Theme::FONT_META, Widget::toRaylib(theme.getTextMuted()));
 
         // A tick marks the account that is signed in now.
         if (open[i] == app.me())
         {
             Icons::draw(Icons::CHECK, { row.x + row.width - 24.0f, row.y + ROW_HEIGHT / 2.0f }, 20.0f,
-                        Widget::toRaylib(theme.getPrimary()));
+                        Widget::toRaylib(theme.getLink()));
         }
     }
     addAccountButton.draw();

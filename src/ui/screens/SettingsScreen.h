@@ -33,6 +33,8 @@ private:
     void drawToggleRow(Rectangle row, const std::string& label, const std::string& hint,
                        const Toggle& toggle) const;
     void drawLinkRow(const Button& row, const std::string& label, bool danger) const;
+    // One card behind a section's rows, with hairlines between them.
+    void drawGroup(Rectangle firstRow, int rowCount) const;
 
     ScrollView scroll;
     Toggle darkThemeToggle;

@@ -187,11 +187,11 @@ void RestoreBackupScreen::draw(Rectangle area) const
         Rectangle row = rows[i].getBounds();
         Icons::draw(Icons::CALENDAR, { row.x + 24.0f, row.y + ROW_HEIGHT / 2.0f }, 20.0f, textMuted);
         Fonts::drawText(describeBackup(backups[i]), row.x + 48.0f, row.y + 10.0f, Theme::FONT_BODY, textMain, true);
-        Fonts::drawText(backups[i], row.x + 48.0f, row.y + 32.0f, Theme::FONT_CAPTION, textMuted);
+        Fonts::drawText(backups[i], row.x + 48.0f, row.y + 32.0f, Theme::FONT_META, textMuted);
         if (backups[i] == scheduled)
         {
             Icons::draw(Icons::CHECK, { row.x + row.width - 24.0f, row.y + ROW_HEIGHT / 2.0f }, 20.0f,
-                        Widget::toRaylib(theme.getPrimary()));
+                        Widget::toRaylib(theme.getLink()));   // the scheduled backup
         }
     }
     scroll.endDraw();

@@ -6,7 +6,9 @@
 #include "ui/screens/RestoreBackupScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SwitchAccountScreen.h"
+#include "ui/widgets/AppMark.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float ROW_HEIGHT = 56.0f;
@@ -161,7 +163,7 @@ void SettingsScreen::update(Rectangle area)
     y += ROW_HEIGHT + SECTION_GAP;
 
     aboutTitleY = y;
-    y += TITLE_HEIGHT + 40.0f;
+    y += TITLE_HEIGHT + 96.0f;   // the app mark, the name and one line of text
     scroll.setContentHeight(y - scroll.getContentTop());
 
     // Keep the switches in step with changes made elsewhere (e.g. the F11 key).
@@ -279,13 +281,13 @@ void SettingsScreen::update(Rectangle area)
 void SettingsScreen::drawToggleRow(Rectangle row, const std::string& label, const std::string& hint,
                                    const Toggle& toggle) const
 {
+    // The row's card is drawn by drawGroup(); here only its text and switch.
     const Theme& theme = Theme::current();
-    Widget::drawRoundedRect(row, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
     float textY = row.y + (ROW_HEIGHT - Theme::FONT_BODY) / 2.0f;
     if (!hint.empty())
     {
         textY = row.y + 10.0f;
-        Fonts::drawText(hint, row.x + Theme::SPACE_L, row.y + 31.0f, Theme::FONT_CAPTION,
+        Fonts::drawText(hint, row.x + Theme::SPACE_L, row.y + 31.0f, Theme::FONT_FINE,
                         Widget::toRaylib(theme.getTextMuted()));
     }
     Fonts::drawText(label, row.x + Theme::SPACE_L, textY, Theme::FONT_BODY, Widget::toRaylib(theme.getTextMain()));
@@ -296,8 +298,7 @@ void SettingsScreen::drawLinkRow(const Button& row, const std::string& label, bo
 {
     const Theme& theme = Theme::current();
     Rectangle area = row.getBounds();
-    Widget::drawRoundedRect(area, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
-    row.draw();   // hover colour
+    row.draw();   // hover colour (the row's card is drawn by drawGroup())
 
     Color colour = Widget::toRaylib(theme.getTextMain());
     if (danger)
@@ -317,33 +318,50 @@ void SettingsScreen::draw(Rectangle area) const
     scroll.beginDraw();
 
     drawSectionTitle("APPEARANCE", contentX, appearanceTitleY);
+    drawGroup(darkRow, 1);
     drawToggleRow(darkRow, "Dark theme", "", darkThemeToggle);
 
     drawSectionTitle("WINDOW", contentX, windowTitleY);
     const ScreenAction& fullScreen = manager.getAction(ScreenManager::FULL_SCREEN_ACTION);
     const ScreenAction& overlay = manager.getAction(ScreenManager::LAYOUT_OVERLAY_ACTION);
+    drawGroup(fullScreenRow, 2);
     drawToggleRow(fullScreenRow, fullScreen.getName(), "Shortcut: " + fullScreen.getShortcut(), fullScreenToggle);
     drawToggleRow(overlayRow, overlay.getName(), "Shortcut: " + overlay.getShortcut() + " - outlines every control",
                   overlayToggle);
     std::vector<std::string> infoLines = Fonts::wrapText(
         "The window can be resized (smallest 360 x 640). Esc goes back, Ctrl+N starts a new post.",
-        contentWidth - 8.0f, Theme::FONT_CAPTION);
+        contentWidth - 8.0f, Theme::FONT_FINE);
     for (std::size_t i = 0; i < infoLines.size() && i < 2; i++)
     {
-        Fonts::drawText(infoLines[i], contentX + 4.0f, windowInfoY + i * 17.0f, Theme::FONT_CAPTION,
+        Fonts::drawText(infoLines[i], contentX + 4.0f, windowInfoY + i * 17.0f, Theme::FONT_FINE,
                         Widget::toRaylib(theme.getTextMuted()));
     }
 
     drawSectionTitle("USAGE REMINDER", contentX, usageTitleY);
-    Widget::drawRoundedRect(usageRow, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
-    Fonts::drawText("Remind me after", usageRow.x + Theme::SPACE_L, usageRow.y + (ROW_HEIGHT - Theme::FONT_BODY) / 2.0f,
-                    Theme::FONT_BODY, Widget::toRaylib(theme.getTextMain()));
+    drawGroup(usageRow, 1);
+    // The label sits left of the chips. In a narrow window the four chips
+    // leave too little room, so the label is then drawn on two smaller lines
+    // instead of running under the first chip (the chips do not move).
+    float labelX = usageRow.x + Theme::SPACE_L;
+    float chipsLeft = usageChips[0].getBounds().x;
+    Color labelColour = Widget::toRaylib(theme.getTextMain());
+    if (labelX + Fonts::measureWidth("Remind me after", Theme::FONT_BODY) + Theme::SPACE_S <= chipsLeft)
+    {
+        Fonts::drawText("Remind me after", labelX, usageRow.y + (ROW_HEIGHT - Theme::FONT_BODY) / 2.0f,
+                        Theme::FONT_BODY, labelColour);
+    }
+    else
+    {
+        Fonts::drawText("Remind", labelX, usageRow.y + 11.0f, Theme::FONT_META, labelColour);
+        Fonts::drawText("me after", labelX, usageRow.y + 29.0f, Theme::FONT_META, labelColour);
+    }
     for (int i = 0; i < USAGE_CHOICE_COUNT; i++)
     {
         usageChips[i].draw();
     }
 
     drawSectionTitle("ACCOUNT", contentX, accountTitleY);
+    drawGroup(privateRow, 5);
     drawToggleRow(privateRow, "Private account", "Only approved followers see your posts", privateToggle);
     drawLinkRow(switchAccountRow, "Switch account", false);
     drawLinkRow(exportRow, "Export profile summary", false);
@@ -351,13 +369,32 @@ void SettingsScreen::draw(Rectangle area) const
     drawLinkRow(deleteRow, "Delete account", true);
 
     drawSectionTitle("DATA", contentX, dataTitleY);
+    drawGroup(backupRow.getBounds(), 2);
     drawLinkRow(backupRow, "Back up data now", false);
     drawLinkRow(restoreRow, "Restore a backup", false);
 
+    // About: the app mark with the name beside it, then one line of text.
     drawSectionTitle("ABOUT", contentX, aboutTitleY);
-    Fonts::drawText("FASTagram - Object-Oriented Programming semester project", contentX + 4.0f,
-                    aboutTitleY + TITLE_HEIGHT, Theme::FONT_CAPTION + 1, Widget::toRaylib(theme.getTextMuted()));
+    float aboutY = aboutTitleY + TITLE_HEIGHT + 4.0f;
+    AppMark::draw({ contentX + 24.0f, aboutY + 24.0f }, 48.0f);
+    Fonts::drawTitle("FASTagram", contentX + 56.0f, aboutY + 6.0f, Theme::FONT_TITLE, Widget::toRaylib(theme.getTextMain()));
+    Fonts::drawText("Campus life, shared.", contentX + 56.0f, aboutY + 30.0f, Theme::FONT_META,
+                    Widget::toRaylib(theme.getTextMuted()));
+    Fonts::drawText("Object-Oriented Programming semester project", contentX + 4.0f, aboutY + 60.0f, Theme::FONT_META,
+                    Widget::toRaylib(theme.getTextMuted()));
 
     scroll.endDraw();
     scroll.draw();
+}
+
+// One card behind a section's rows (they are stacked with no gap), with a
+// hairline between neighbouring rows - like a grouped settings list.
+void SettingsScreen::drawGroup(Rectangle firstRow, int rowCount) const
+{
+    Rectangle group = { firstRow.x, firstRow.y, firstRow.width, ROW_HEIGHT * rowCount };
+    UiDraw::card(group, static_cast<float>(Theme::RADIUS_CARD));
+    for (int i = 1; i < rowCount; i++)
+    {
+        UiDraw::hairline(group.x + Theme::SPACE_L, group.y + ROW_HEIGHT * i, group.width - Theme::SPACE_L * 2.0f);
+    }
 }

@@ -1,6 +1,9 @@
 #include "ui/widgets/Toggle.h"
 
 #include "core/Theme.h"
+#include "ui/widgets/UiDraw.h"
+
+static const float SLIDE_SECONDS = 0.18f;   // how long the knob takes to cross
 
 Toggle::Toggle()
     : Widget(),
@@ -15,11 +18,11 @@ void Toggle::setOn(bool isOn)
     on = isOn;
     if (on)
     {
-        knobPosition = 1.0f;
+        knobPosition.snapTo(1.0f);   // set from outside: jump there, no slide
     }
     else
     {
-        knobPosition = 0.0f;
+        knobPosition.snapTo(0.0f);
     }
 }
 
@@ -44,30 +47,17 @@ void Toggle::update()
         changed = true;
     }
 
-    // Slide the knob a little towards its target every frame
-    // (it takes about 0.15 seconds to cross).
+    // The knob slides (eased) towards the side that matches the state.
     float target = 0.0f;
     if (on)
     {
         target = 1.0f;
     }
-    float step = GetFrameTime() * 7.0f;
-    if (knobPosition < target)
+    if (knobPosition.getTarget() != target)
     {
-        knobPosition += step;
-        if (knobPosition > target)
-        {
-            knobPosition = target;
-        }
+        knobPosition.animateTo(target, SLIDE_SECONDS);
     }
-    else if (knobPosition > target)
-    {
-        knobPosition -= step;
-        if (knobPosition < target)
-        {
-            knobPosition = target;
-        }
-    }
+    knobPosition.update(GetFrameTime());
 }
 
 void Toggle::draw() const
@@ -83,30 +73,26 @@ void Toggle::draw() const
     {
         opacity = 0.4f;
     }
+    float position = knobPosition.get();   // 0 = off (left) ... 1 = on (right)
 
-    // Track: a pill, green when on and border-coloured when off.
-    Color trackColour = toRaylib(theme.getBorder(), opacity);
-    if (on)
-    {
-        trackColour = toRaylib(theme.getPrimary(), opacity);
-    }
+    // Colours chosen so the knob always stands out from its track, in both themes:
+    //   ON : track in the primary colour (white on dark, black on light),
+    //        knob in the page colour (black on dark, white on light);
+    //   OFF: a quiet track, knob in the text colour.
+    // While the knob slides, the colours blend from one state to the other.
+    Color trackOff = toRaylib(theme.getBorder(), opacity);
+    Color trackOn = toRaylib(theme.getPrimary(), opacity);
+    Color knobOff = toRaylib(theme.getTextMain(), opacity);
+    Color knobOn = toRaylib(theme.getBackground(), opacity);
+    Color trackColour = UiDraw::mixColours(trackOff, trackOn, position);
+    Color knobColour = UiDraw::mixColours(knobOff, knobOn, position);
+
     drawRoundedRect(bounds, bounds.height / 2.0f, trackColour);
 
     // Knob: a circle that moves from the left end to the right end.
     float radius = bounds.height / 2.0f - 3.0f;
     float leftX = bounds.x + 3.0f + radius;
     float rightX = bounds.x + bounds.width - 3.0f - radius;
-    float knobX = leftX + (rightX - leftX) * knobPosition;
-    Vector2 knobCentre = { knobX, bounds.y + bounds.height / 2.0f };
-
-    // The knob is white in light mode. In dark mode the surface colour is
-    // dark, so the light text colour is used to keep the knob visible.
-    Color knobColour = toRaylib(theme.getSurface(), opacity);
-    if (Theme::isDarkMode())
-    {
-        knobColour = toRaylib(theme.getTextMain(), opacity);
-    }
-
-    DrawCircleV({ knobCentre.x, knobCentre.y + 1.0f }, radius, toRaylib(theme.getOverlay(), 0.5f)); // shadow
-    DrawCircleV(knobCentre, radius, knobColour);
+    float knobX = leftX + (rightX - leftX) * position;
+    DrawCircleV({ knobX, bounds.y + bounds.height / 2.0f }, radius, knobColour);
 }
