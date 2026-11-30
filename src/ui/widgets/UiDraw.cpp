@@ -14,21 +14,32 @@ void UiDraw::card(Rectangle area, float radius)
 void UiDraw::raisedCard(Rectangle area, float radius)
 {
     const Theme& theme = Theme::current();
-    softShadow(area, radius, 1.0f);
+    // On a white page a full-strength shadow reads as a heavy grey edge, so
+    // light mode uses about a third; the hairline still marks the edge. On dark
+    // pages the lighter "elevated" colour does most of the work.
+    float strength = 0.35f;
+    if (Theme::isDarkMode())
+    {
+        strength = 1.0f;
+    }
+    softShadow(area, radius, strength);
     Widget::drawRoundedRect(area, radius, Widget::toRaylib(theme.getElevated()));
     Widget::drawRoundedOutline(area, radius, 1.0f, Widget::toRaylib(theme.getHairline()));
 }
 
 void UiDraw::softShadow(Rectangle area, float radius, float strength)
 {
-    // Six layers: each one 2 px bigger on every side and a little lower,
-    // and fainter, so together they fade out softly like a real shadow.
+    // Six layers: each one 2 px bigger on every side, moved down by as much
+    // as it grows, and fainter, so together they fade out softly like a real
+    // shadow falling BELOW the card (light from above: no grey halo on top).
     const int LAYERS = 6;
     float baseAlpha = 26.0f * Easing::clamp01(strength);   // 26 of 255 per layer at full strength
     for (int i = LAYERS; i >= 1; i--)
     {
         float grow = 2.0f * i;
-        Rectangle layer = { area.x - grow, area.y - grow + i * 1.5f,
+        // Wider on the sides and longer at the bottom, but the top stays level
+        // with the card's top (it grows up by "grow" and moves down by "grow").
+        Rectangle layer = { area.x - grow, area.y,
                             area.width + 2.0f * grow, area.height + 2.0f * grow };
         float alpha = baseAlpha * (1.0f - static_cast<float>(i) / (LAYERS + 1));
         Color shade = { 0, 0, 0, static_cast<unsigned char>(alpha) };
