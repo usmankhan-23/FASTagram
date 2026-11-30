@@ -4,10 +4,14 @@
 #include "core/Theme.h"
 #include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/widgets/Fonts.h"
 #include "ui/widgets/NativeFilePicker.h"
 #include "ui/widgets/TextureCache.h"
+#include "ui/widgets/UiDraw.h"
+#include "ui/widgets/Widget.h"
 
 static const int AVATAR_COUNT = 6;
+static const float CAPTION_HEIGHT = 20.0f;   // the line under the avatar
 static const int PREVIEW_PIXELS = 256;   // the browsed picture is previewed from a small copy
 
 EditProfileScreen::EditProfileScreen(ScreenManager& screenManager)
@@ -184,6 +188,7 @@ void EditProfileScreen::update(Rectangle area)
     avatarPreview.setImage(avatarChoices[avatarChoice]);
     avatarPreview.setBounds({ area.x + (area.width - 88.0f) / 2.0f, y, 88.0f, 88.0f });
     y += 88.0f + Theme::SPACE_S;
+    y += CAPTION_HEIGHT;   // the "which picture" line under the avatar (drawn in draw())
     // "Change picture" and "Browse computer..." side by side, centred.
     float changeWidth = 150.0f;
     float browseWidth = 170.0f;
@@ -241,20 +246,77 @@ void EditProfileScreen::update(Rectangle area)
 
 void EditProfileScreen::draw(Rectangle area) const
 {
+    const Theme& theme = Theme::current();
     float x = area.x + Theme::SPACE_L;
+    float width = area.width - Theme::SPACE_L * 2.0f;
+
+    // Is the picture on screen different from the saved one? (Only Save keeps it.)
+    std::string savedAvatar = "";
+    Account* me = services().users.findAccount(services().me());
+    if (me != nullptr)
+    {
+        savedAvatar = me->getAvatarName();
+    }
+    bool pictureChanged = hasBrowsedPicture || avatarChoices[avatarChoice] != savedAvatar;
+
+    // A thin ring around the avatar; orange while the new picture is not saved yet.
+    Rectangle box = avatarPreview.getBounds();
+    Vector2 centre = { box.x + box.width / 2.0f, box.y + box.height / 2.0f };
+    float radius = box.width / 2.0f;
+    if (pictureChanged)
+    {
+        DrawRing(centre, radius + 3.0f, radius + 5.0f, 0.0f, 360.0f, 64, Widget::toRaylib(theme.getAccent()));
+    }
+    else
+    {
+        DrawRing(centre, radius + 3.0f, radius + 4.0f, 0.0f, 360.0f, 64, Widget::toRaylib(theme.getHairline()));
+    }
+
     if (hasBrowsedTexture)
     {
         // The browsed picture, not yet saved, as the same circle as an Avatar.
-        Rectangle box = avatarPreview.getBounds();
-        float radius = box.width / 2.0f;
-        TextureCache::drawTextureCircle(browsedTexture, { box.x + radius, box.y + box.height / 2.0f }, radius);
+        TextureCache::drawTextureCircle(browsedTexture, centre, radius);
     }
     else
     {
         avatarPreview.draw();
     }
+
+    // Under the avatar: which picture is chosen, and whether it still needs Save.
+    std::string caption = "";
+    std::string choice = avatarChoices[avatarChoice];
+    if (hasBrowsedPicture)
+    {
+        caption = "Picture from your computer";
+    }
+    else if (choice.empty())
+    {
+        caption = "Initials";
+    }
+    else if (avatarChoice <= AVATAR_COUNT)
+    {
+        caption = "Avatar " + std::to_string(avatarChoice) + " of " + std::to_string(AVATAR_COUNT);
+    }
+    else
+    {
+        caption = "Your uploaded picture";
+    }
+    Color captionColour = Widget::toRaylib(theme.getTextMuted());
+    if (pictureChanged)
+    {
+        caption += "  -  not saved yet";
+        captionColour = Widget::toRaylib(theme.getAccent());
+    }
+    Fonts::drawTextCentred(caption, { area.x, box.y + box.height + Theme::SPACE_S, area.width, CAPTION_HEIGHT },
+                           Theme::FONT_META, captionColour);
+
     changeAvatarButton.draw();
     browseAvatarButton.draw();
+
+    // A hairline between the picture area and the form.
+    Rectangle buttons = changeAvatarButton.getBounds();
+    UiDraw::hairline(x, buttons.y + buttons.height + Theme::SPACE_L / 2.0f, width);
+
     drawSectionTitle("DISPLAY NAME", x, nameTitleY);
     nameBox.draw();
     drawSectionTitle("BIO", x, bioTitleY);
