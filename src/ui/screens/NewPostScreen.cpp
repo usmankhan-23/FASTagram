@@ -19,6 +19,7 @@
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/NativeFilePicker.h"
 #include "ui/widgets/TextureCache.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float FIELD_HEIGHT = 46.0f;
@@ -911,14 +912,27 @@ void NewPostScreen::update(Rectangle area)
 // Draw
 // ---------------------------------------------------------------------------
 
+// A plain "+" made of two short lines (the PLUS icon has a box around it,
+// which looks doubled inside an empty slot).
+static void drawPlainPlus(Vector2 centre, float size, Color colour)
+{
+    float half = size / 2.0f;
+    DrawLineEx({ centre.x - half, centre.y }, { centre.x + half, centre.y }, 1.6f, colour);
+    DrawLineEx({ centre.x, centre.y - half }, { centre.x, centre.y + half }, 1.6f, colour);
+}
+
 void NewPostScreen::drawPictureSection() const
 {
     const Theme& theme = Theme::current();
+    Color textMain = Widget::toRaylib(theme.getTextMain());
     Color textMuted = Widget::toRaylib(theme.getTextMuted());
+    Color textFaint = Widget::toRaylib(theme.getTextFaint());
+    Color hairline = Widget::toRaylib(theme.getHairline());
 
     if (kind == PostDraft::CAROUSEL)
     {
-        // Five slots: filled ones show a picture, empty ones an outline.
+        // Five slots: filled ones show the picture with its number, empty
+        // ones are quiet cards with a "+".
         float x = contentX;
         for (int i = 0; i < CarouselPost::MAX_PICTURES; i++)
         {
@@ -936,15 +950,25 @@ void NewPostScreen::drawPictureSection() const
                 {
                     TextureCache::drawPicture(carouselPictures[i], slot);
                 }
+                DrawRectangleLinesEx(slot, 1.0f, hairline);
+                // Its place in the carousel, in a small dark circle.
+                Vector2 badge = { slot.x + 12.0f, slot.y + 12.0f };
+                DrawCircleV(badge, 9.0f, Color{ 0, 0, 0, 150 });
+                Fonts::drawTextCentred(std::to_string(i + 1), { badge.x - 9.0f, badge.y - 9.0f, 18.0f, 18.0f },
+                                       Theme::FONT_FINE, WHITE, true);
             }
             else
             {
-                Widget::drawRoundedOutline(slot, 8.0f, 1.5f, Widget::toRaylib(theme.getBorder()));
-                Icons::draw(Icons::PLUS, { slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f }, 20.0f, textMuted);
+                UiDraw::card(slot, 10.0f);
+                drawPlainPlus({ slot.x + slot.width / 2.0f, slot.y + slot.height / 2.0f }, 16.0f, textFaint);
             }
         }
-        Fonts::drawText(std::to_string(carouselPictures.size()) + " of 5 pictures (drop, choose or browse)", x,
-                        thumbnailsY + THUMBNAIL_SIZE + 2.0f, Theme::FONT_CAPTION, textMuted);
+        // "2 of 5 pictures" in the text colour, the hint after it muted.
+        std::string count = std::to_string(carouselPictures.size()) + " of 5 pictures";
+        float labelY = thumbnailsY + THUMBNAIL_SIZE + 4.0f;
+        Fonts::drawText(count, x, labelY, Theme::FONT_META, textMain, true);
+        Fonts::drawText("  -  drop, choose or browse", x + Fonts::measureWidth(count, Theme::FONT_META, true), labelY,
+                        Theme::FONT_META, textMuted);
         choosePictureButton.draw();
         removeLastButton.draw();
     }
@@ -954,12 +978,14 @@ void NewPostScreen::drawPictureSection() const
         DrawTexturePro(previewTexture, { 0.0f, 0.0f, static_cast<float>(previewTexture.width),
                                          static_cast<float>(previewTexture.height) },
                        previewArea, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
-        Color frame = { 255, 255, 255, 220 };
+        // The frame uses the text colour (white on dark, black on light), so the
+        // corners also show where they stick out onto the page.
+        Color frame = Widget::toRaylib(theme.getTextMain(), 0.85f);
         float corner = 22.0f;
         float px = previewArea.x;
         float py = previewArea.y;
         float size = previewArea.width;
-        DrawRectangleLinesEx(previewArea, 1.0f, Color{ 255, 255, 255, 120 });
+        DrawRectangleLinesEx(previewArea, 1.0f, Widget::toRaylib(theme.getTextMain(), 0.45f));
         DrawLineEx({ px, py }, { px + corner, py }, 3.0f, frame);
         DrawLineEx({ px, py }, { px, py + corner }, 3.0f, frame);
         DrawLineEx({ px + size, py }, { px + size - corner, py }, 3.0f, frame);
@@ -978,15 +1004,17 @@ void NewPostScreen::drawPictureSection() const
     }
     else
     {
-        // No picture yet: a drop zone.
-        Widget::drawRoundedRect(previewArea, static_cast<float>(Theme::RADIUS_CARD), Widget::toRaylib(theme.getSurface()));
-        Widget::drawRoundedOutline(previewArea, static_cast<float>(Theme::RADIUS_CARD), 1.5f,
-                                   Widget::toRaylib(theme.getBorder()));
-        Vector2 centre = { previewArea.x + previewArea.width / 2.0f, previewArea.y + previewArea.height / 2.0f - 16.0f };
-        Icons::draw(Icons::PLUS, centre, 40.0f, Widget::toRaylib(theme.getPrimary()));
-        std::string hint = "Drop a PNG or JPG here";
-        Fonts::drawText(hint, centre.x - Fonts::measureWidth(hint, Theme::FONT_BODY) / 2.0f, centre.y + 32.0f,
-                        Theme::FONT_BODY, textMuted);
+        // No picture yet: a drop zone (a card, like the empty states elsewhere).
+        UiDraw::card(previewArea, static_cast<float>(Theme::RADIUS_CARD));
+        Vector2 centre = { previewArea.x + previewArea.width / 2.0f, previewArea.y + previewArea.height / 2.0f - 22.0f };
+        DrawCircleV(centre, 30.0f, Widget::toRaylib(theme.getPrimarySoft()));
+        drawPlainPlus(centre, 22.0f, textMain);
+        Fonts::drawTitleCentred("Add a picture", { previewArea.x, centre.y + 42.0f, previewArea.width, 22.0f },
+                                Theme::FONT_BODY + 1, textMain);
+        std::string hint = Fonts::fitText("Drop a PNG or JPG here, or choose one below", previewArea.width - 32.0f,
+                                          Theme::FONT_META);
+        Fonts::drawTextCentred(hint, { previewArea.x, centre.y + 66.0f, previewArea.width, 18.0f }, Theme::FONT_META,
+                               textMuted);
         choosePictureButton.draw();
     }
     browseButton.draw();   // B10, under the picture buttons in every case
@@ -997,31 +1025,65 @@ void NewPostScreen::drawPictureSection() const
         {
             Rectangle thumb = appImageButtons[i].getBounds();
             TextureCache::drawPicture(appImages[i], thumb);
+            DrawRectangleLinesEx(thumb, 1.0f, hairline);
             if (appImageButtons[i].isHovered())
             {
-                DrawRectangleLinesEx(thumb, 2.0f, Widget::toRaylib(theme.getPrimary()));
+                DrawRectangleLinesEx(thumb, 2.0f, textMain);
             }
         }
     }
 
     if (kind == PostDraft::PHOTO)
     {
+        // Each slider has a label row: the name on the left, its value on the right.
+        float rowWidth = zoomSlider.getBounds().width + 12.0f;
         int zoomPercent = static_cast<int>((1.0f + zoomSlider.getValue()) * 100.0f + 0.5f);
-        Fonts::drawText("Crop zoom: " + std::to_string(zoomPercent) + "%", contentX, zoomLabelY, Theme::FONT_CAPTION + 1,
-                        Widget::toRaylib(theme.getTextMain()));
+        drawValueRow("Crop zoom", std::to_string(zoomPercent) + "%", contentX, zoomLabelY, rowWidth, hasPicture);
         zoomSlider.draw();
 
-        drawSectionTitle("FILTERS (STACK AS MANY AS YOU LIKE)", contentX, filterTitleY);
+        drawSectionTitle("FILTERS", contentX, filterTitleY);
+        std::string stackHint = "Stack as many as you like";
+        Fonts::drawText(stackHint, contentX + rowWidth - Fonts::measureWidth(stackHint, Theme::FONT_FINE), filterTitleY,
+                        Theme::FONT_FINE, textFaint);
         for (int i = 0; i < FILTER_COUNT; i++)
         {
             filterChips[i].draw();
         }
+        // A small orange dot under the filter whose strength the slider shows.
+        if (filterOn[selectedFilter])
+        {
+            Rectangle chip = filterChips[selectedFilter].getBounds();
+            DrawCircleV({ chip.x + chip.width / 2.0f, chip.y + chip.height + 5.0f }, 2.5f,
+                        Widget::toRaylib(theme.getAccent()));
+        }
         int percent = static_cast<int>(strengthSlider.getValue() * 100.0f + 0.5f);
-        std::string strengthText = filterChips[selectedFilter].getText() + " strength: " + std::to_string(percent) + "%";
-        Fonts::drawText(strengthText, contentX, strengthLabelY, Theme::FONT_CAPTION + 1,
-                        Widget::toRaylib(theme.getTextMain()));
+        if (filterOn[selectedFilter])
+        {
+            drawValueRow(filterChips[selectedFilter].getText() + " strength", std::to_string(percent) + "%", contentX,
+                         strengthLabelY, rowWidth, true);
+        }
+        else
+        {
+            drawValueRow("Strength", "Turn a filter on", contentX, strengthLabelY, rowWidth, false);
+        }
         strengthSlider.draw();
     }
+}
+
+// One label row above a slider: name on the left, value on the right.
+// A row whose slider cannot be used yet is drawn muted.
+void NewPostScreen::drawValueRow(const std::string& name, const std::string& value, float x, float y, float width,
+                                 bool active) const
+{
+    const Theme& theme = Theme::current();
+    Color nameColour = Widget::toRaylib(theme.getTextMain());
+    if (!active)
+    {
+        nameColour = Widget::toRaylib(theme.getTextMuted());
+    }
+    Fonts::drawText(name, x, y, Theme::FONT_BODY, nameColour, true);
+    Fonts::drawText(value, x + width - Fonts::measureWidth(value, Theme::FONT_META), y + 1.0f, Theme::FONT_META,
+                    Widget::toRaylib(theme.getTextMuted()));
 }
 
 void NewPostScreen::draw(Rectangle area) const

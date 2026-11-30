@@ -2,10 +2,15 @@
 
 #include "core/Theme.h"
 
+static const float KNOB_RADIUS = 8.0f;
+static const float KNOB_RADIUS_ACTIVE = 10.0f;   // while hovered or dragged
+static const float GROW_SECONDS = 0.12f;
+
 Slider::Slider()
     : Widget(),
       value(0.5f),
-      changed(false)
+      changed(false),
+      knobRadius(KNOB_RADIUS)
 {
 }
 
@@ -51,6 +56,18 @@ void Slider::update()
             changed = true;
         }
     }
+
+    // The knob grows a little (eased) while it can be grabbed.
+    float targetRadius = KNOB_RADIUS;
+    if (enabled && (hovered || pressed))
+    {
+        targetRadius = KNOB_RADIUS_ACTIVE;
+    }
+    if (knobRadius.getTarget() != targetRadius)
+    {
+        knobRadius.animateTo(targetRadius, GROW_SECONDS);
+    }
+    knobRadius.update(GetFrameTime());
 }
 
 void Slider::draw() const
@@ -61,23 +78,26 @@ void Slider::draw() const
     }
 
     const Theme& theme = Theme::current();
+    float opacity = 1.0f;
+    if (!enabled)
+    {
+        opacity = 0.4f;
+    }
     float centreY = bounds.y + bounds.height / 2.0f;
     float trackHeight = 4.0f;
     float knobX = bounds.x + bounds.width * value;
 
-    // Full track (grey), then the chosen part (green) on top of it.
+    // Full track (quiet), then the chosen part in the primary colour
+    // (white on dark, black on light) on top of it.
     Rectangle track = { bounds.x, centreY - trackHeight / 2.0f, bounds.width, trackHeight };
-    drawRoundedRect(track, trackHeight / 2.0f, toRaylib(theme.getBorder()));
+    drawRoundedRect(track, trackHeight / 2.0f, toRaylib(theme.getBorder(), opacity));
 
     Rectangle filled = { bounds.x, centreY - trackHeight / 2.0f, knobX - bounds.x, trackHeight };
-    drawRoundedRect(filled, trackHeight / 2.0f, toRaylib(theme.getPrimary()));
+    drawRoundedRect(filled, trackHeight / 2.0f, toRaylib(theme.getPrimary(), opacity));
 
-    // Knob: bigger while hovered or dragged, so it feels "grabbable".
-    float radius = 8.0f;
-    if (hovered || pressed)
-    {
-        radius = 10.0f;
-    }
-    DrawCircleV({ knobX, centreY }, radius, toRaylib(theme.getPrimary()));
-    DrawCircleV({ knobX, centreY }, radius - 3.0f, toRaylib(theme.getSurface()));
+    // Knob: a solid circle in the primary colour with a thin ring in the page
+    // colour, so it stays visible where it sits on the filled part.
+    float radius = knobRadius.get();
+    DrawCircleV({ knobX, centreY }, radius + 1.5f, toRaylib(theme.getBackground(), opacity));
+    DrawCircleV({ knobX, centreY }, radius, toRaylib(theme.getPrimary(), opacity));
 }

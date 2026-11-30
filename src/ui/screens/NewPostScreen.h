@@ -68,6 +68,8 @@ private:
     void share();
     void resetForm();
     void drawPictureSection() const;
+    void drawValueRow(const std::string& name, const std::string& value, float x, float y, float width,
+                      bool active) const;
 
     ScrollView scroll;
     Button kindChips[KIND_COUNT];
