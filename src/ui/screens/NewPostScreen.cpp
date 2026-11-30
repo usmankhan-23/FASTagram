@@ -727,6 +727,12 @@ void NewPostScreen::update(Rectangle area)
     // ----- Input -----
     float zoomBefore = zoomSlider.getValue();
     float strengthBefore = strengthSlider.getValue();
+    // A widget's "was clicked" is only cleared by its own update(). The Cancel
+    // button and the gallery pictures are NOT updated while hidden, so an old
+    // click would stay true and fire again when they reappear. So their clicks
+    // are read right after update(), in the same frame, and kept here.
+    bool cancelClicked = false;
+    int pickedImage = -1;                // index into appImages, -1 = none
     scroll.beginInput();
     for (int i = 0; i < KIND_COUNT; i++)
     {
@@ -741,6 +747,10 @@ void NewPostScreen::update(Rectangle area)
             for (std::size_t i = 0; i < appImageButtons.size(); i++)
             {
                 appImageButtons[i].update();
+                if (appImageButtons[i].wasClicked() && pickedImage == -1)
+                {
+                    pickedImage = static_cast<int>(i);
+                }
             }
         }
         if (kind == PostDraft::PHOTO)
@@ -748,6 +758,7 @@ void NewPostScreen::update(Rectangle area)
             if (hasPicture)
             {
                 cancelPictureButton.update();
+                cancelClicked = cancelPictureButton.wasClicked();
             }
             zoomSlider.update();
             for (int i = 0; i < FILTER_COUNT; i++)
@@ -817,26 +828,20 @@ void NewPostScreen::update(Rectangle area)
         pickerOpen = false;     // the in-app gallery closes; the Windows dialog opens
         browseForPicture();     // waits here until the dialog is closed
     }
-    if (pickerOpen)
+    // Only a gallery click made THIS frame (the gallery was open and updated).
+    if (pickerOpen && pickedImage != -1)
     {
-        for (std::size_t i = 0; i < appImageButtons.size(); i++)
+        if (kind == PostDraft::CAROUSEL)
         {
-            if (appImageButtons[i].wasClicked())
-            {
-                if (kind == PostDraft::CAROUSEL)
-                {
-                    addCarouselPicture(appImages[i]);   // used by name, not copied
-                }
-                else
-                {
-                    usePicture(services().images.getPicture(appImages[i]), appImages[i]);
-                    pickerOpen = false;
-                }
-                break;
-            }
+            addCarouselPicture(appImages[pickedImage]);   // used by name, not copied
+        }
+        else
+        {
+            usePicture(services().images.getPicture(appImages[pickedImage]), appImages[pickedImage]);
+            pickerOpen = false;
         }
     }
-    if (kind == PostDraft::PHOTO && hasPicture && cancelPictureButton.wasClicked())
+    if (kind == PostDraft::PHOTO && hasPicture && cancelClicked)
     {
         // Cancel costs nothing: the original picture was never changed (C3).
         hasPicture = false;
