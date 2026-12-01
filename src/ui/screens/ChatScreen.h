@@ -19,7 +19,10 @@
 //   - M6: in a chat with the practice-partner bot, the ChatManager lets the
 //     bot read your message and reply after a short delay.
 //   - "+" opens a strip of pictures from the app image folder; clicking one
-//     sends it as a photo message.
+//     sends it as a photo message. The first tile, "Browse computer...",
+//     (bonus B10, the same NativeFilePicker as New post) picks a PNG/JPG from
+//     anywhere: the ImageStore saves a private copy in images/chat and only
+//     that NAME is sent - the original path on the computer is never stored.
 //   - Look: blue bubbles for you, soft grey for the other person, small time
 //     labels between messages, and a page-coloured composer whose send arrow
 //     turns blue when there is text.
@@ -33,7 +36,9 @@ public:
     void draw(Rectangle area) const override;
 
 private:
+    void browseForPhoto();                      // B10: Windows "Open" dialog, then send the picture
     void drawSendButton() const;                // the send arrow turns blue when there is text
+    void drawBrowseTile() const;                // the "Browse computer..." tile in the strip
     void drawEmptyChat(Rectangle area) const;   // partner's avatar, name and "Say hello!"
 
     int chatId;
@@ -44,6 +49,7 @@ private:
 
     // Picture picker (photo messages)
     bool pickerOpen;
+    Button browseButton;                        // first tile of the strip
     std::vector<std::string> pictureNames;
     std::vector<Button> pictureButtons;
 

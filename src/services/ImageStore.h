@@ -57,6 +57,12 @@ public:
     // Saves a finished picture into images/posts and returns its new name.
     // Throws FileException if it cannot be written.
     std::string savePostPicture(const Picture& picture);
+    // B10 in chat: saves a picture chosen from the computer for a photo
+    // message, the same way as a post picture (PNG, at most SAVED_MAX_SIDE),
+    // but in images/chat with a name such as "chat/chat_1764000000_1.png"
+    // (returned). Chat pictures are private: listAppImages() does not list
+    // them. Throws FileException if it cannot be written.
+    std::string saveChatPicture(const Picture& picture);
 
     // A4 + B10: saves a profile picture chosen from the computer. The picture
     // is cut to a centred square and resized to exactly AVATAR_SIDE x
@@ -71,10 +77,14 @@ public:
     void deleteUploadedAvatar(const std::string& imageName);
 
     // Deletes a user picture's file if no ImageUser uses it any more.
-    // Sample artwork (anything not in "posts/") is never deleted.
+    // Only "posts/" and "chat/" pictures; sample artwork is never deleted.
     void deleteIfUnused(const std::string& imageName);
 
 private:
+    // Saves into images/<folder> as "<folder>/<prefix><time>_<n>.png".
+    std::string saveUserPicture(const Picture& picture, const std::string& folder,
+                                const std::string& prefix);
+
     std::map<std::string, Picture*> loaded;
     std::vector<const ImageUser*> users;
     int savedCount;

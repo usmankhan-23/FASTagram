@@ -418,6 +418,7 @@ data/*
 resources/images/posts/*
 !resources/images/posts/.gitkeep
 resources/images/avatars/user_*.png
+resources/images/chat/*
 
 # Build output of the sample-art generator in tools/
 tools/build/
