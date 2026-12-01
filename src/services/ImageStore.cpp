@@ -96,20 +96,35 @@ const Picture& ImageStore::getPicture(const std::string& imageName)
 
 std::string ImageStore::savePostPicture(const Picture& picture)
 {
+    return saveUserPicture(picture, "posts", "photo_");
+}
+
+// Chat pictures get their own folder, so they never appear in the public
+// picture lists (listAppImages() only lists "art" and "posts").
+std::string ImageStore::saveChatPicture(const Picture& picture)
+{
+    return saveUserPicture(picture, "chat", "chat_");
+}
+
+// Shared by savePostPicture() and saveChatPicture(): the same PNG, the same
+// size limit and the same naming, only the folder and prefix differ.
+std::string ImageStore::saveUserPicture(const Picture& picture, const std::string& folder,
+                                        const std::string& prefix)
+{
     if (picture.isEmpty())
     {
         throw FileException("There is no picture to save.");
     }
 
     std::error_code error;
-    std::filesystem::create_directories("images/posts", error);
+    std::filesystem::create_directories("images/" + folder, error);
 
     // A name nobody has used: the current time plus a counter.
     std::string name;
     do
     {
         savedCount++;
-        name = "posts/photo_" + std::to_string(Time::now().getSeconds()) + "_" +
+        name = folder + "/" + prefix + std::to_string(Time::now().getSeconds()) + "_" +
                std::to_string(savedCount) + ".png";
     } while (exists(name));
 
@@ -194,8 +209,11 @@ void ImageStore::deleteUploadedAvatar(const std::string& imageName)
 
 void ImageStore::deleteIfUnused(const std::string& imageName)
 {
-    // Only pictures published by users may be deleted, never sample art.
-    if (imageName.size() < 6 || imageName.substr(0, 6) != "posts/")
+    // Only pictures saved by users (published posts and chat pictures) may be
+    // deleted, never sample art.
+    bool postPicture = imageName.size() > 6 && imageName.substr(0, 6) == "posts/";
+    bool chatPicture = imageName.size() > 5 && imageName.substr(0, 5) == "chat/";
+    if (!postPicture && !chatPicture)
     {
         return;
     }

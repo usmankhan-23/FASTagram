@@ -1,5 +1,6 @@
 #include "ui/screens/ChatScreen.h"
 
+#include "core/FileException.h"
 #include "core/Theme.h"
 #include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
@@ -7,6 +8,7 @@
 #include "ui/widgets/BubblePainter.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
+#include "ui/widgets/NativeFilePicker.h"
 #include "ui/widgets/TextureCache.h"
 #include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
@@ -24,6 +26,7 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
       photoButton("", Button::ICON),
       sendButton("", Button::ICON),
       pickerOpen(false),
+      browseButton("", Button::TEXT),
       statusY(0.0f),
       lastMineIndex(-1),
       messagesSeen(0)
@@ -33,6 +36,7 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
     photoButton.setTooltip("Send a photo");
     sendButton.setIcon(Icons::SEND);
     sendButton.setTooltip("Send");
+    browseButton.setTooltip("Browse computer...");
 
     // The pictures that can be sent (from the app image folder).
     std::vector<std::string> all = services().images.listAppImages();
@@ -139,11 +143,17 @@ void ChatScreen::update(Rectangle area)
     float composerTop = area.y + area.height - COMPOSER_HEIGHT;
     if (pickerOpen)
     {
+        // "Browse computer..." first, then the app pictures. A picture that
+        // does not fit into the window's width is hidden (not cut off).
         float thumbX = area.x + Theme::SPACE_L;
         float thumbY = composerTop - PICKER_HEIGHT + 10.0f;
+        float stripRight = area.x + area.width - Theme::SPACE_L;
+        browseButton.setBounds({ thumbX, thumbY, THUMB_SIZE, THUMB_SIZE });
+        thumbX += THUMB_SIZE + Theme::SPACE_S;
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
             pictureButtons[i].setBounds({ thumbX, thumbY, THUMB_SIZE, THUMB_SIZE });
+            pictureButtons[i].setVisible(thumbX + THUMB_SIZE <= stripRight);
             thumbX += THUMB_SIZE + Theme::SPACE_S;
         }
     }
@@ -153,11 +163,24 @@ void ChatScreen::update(Rectangle area)
     photoButton.update();
     messageBox.update();
     sendButton.update();
+
+    // A widget's "was clicked" is only cleared by its own update(), and the
+    // strip's tiles are NOT updated while the strip is closed. So their clicks
+    // are read right here, straight after update(), and kept in these
+    // variables: an old click can never fire again when the strip reopens.
+    bool browseClicked = false;
+    int pickedPicture = -1;              // index into pictureNames, -1 = none
     if (pickerOpen)
     {
+        browseButton.update();
+        browseClicked = browseButton.wasClicked();
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
             pictureButtons[i].update();
+            if (pictureButtons[i].wasClicked() && pickedPicture == -1)
+            {
+                pickedPicture = static_cast<int>(i);
+            }
         }
     }
 
@@ -172,17 +195,15 @@ void ChatScreen::update(Rectangle area)
         {
             pickerOpen = !pickerOpen;
         }
-        if (pickerOpen)
+        else if (pickerOpen && browseClicked)
         {
-            for (std::size_t i = 0; i < pictureButtons.size(); i++)
-            {
-                if (pictureButtons[i].wasClicked())
-                {
-                    app.chats.sendPhoto(chatId, app.me(), pictureNames[i]);
-                    pickerOpen = false;
-                    break;
-                }
-            }
+            pickerOpen = false;
+            browseForPhoto();        // waits here until the Windows dialog is closed
+        }
+        else if (pickerOpen && pickedPicture != -1)
+        {
+            pickerOpen = false;
+            app.chats.sendPhoto(chatId, app.me(), pictureNames[pickedPicture]);
         }
     }
     catch (const ValidationException& problem)
@@ -252,8 +273,13 @@ void ChatScreen::draw(Rectangle area) const
         Rectangle strip = { area.x, composerTop - PICKER_HEIGHT, area.width, PICKER_HEIGHT };
         DrawRectangleRec(strip, Widget::toRaylib(theme.getBackground()));
         UiDraw::hairline(strip.x, strip.y, strip.width);
+        drawBrowseTile();
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
+            if (!pictureButtons[i].isVisible())
+            {
+                continue;   // did not fit into the window's width
+            }
             Rectangle thumb = pictureButtons[i].getBounds();
             TextureCache::drawPicture(pictureNames[i], thumb);
             if (pictureButtons[i].isHovered())
@@ -270,6 +296,72 @@ void ChatScreen::draw(Rectangle area) const
     photoButton.draw();
     messageBox.draw();
     drawSendButton();
+}
+
+// B10 in chat: the Windows "Open" dialog (the same NativeFilePicker as New
+// post), then the SAME checks as there. The ImageStore saves a private copy
+// in images/chat and only that name is sent; the path is never stored.
+void ChatScreen::browseForPhoto()
+{
+    std::string path;
+    if (!NativeFilePicker::choosePicture(GetWindowHandle(), path))
+    {
+        return;   // Cancel: nothing is sent
+    }
+    if (!IsFileExtension(path.c_str(), ".png;.jpg;.jpeg;.PNG;.JPG;.JPEG"))
+    {
+        manager.showToast("Only PNG and JPG pictures can be used.");
+        return;
+    }
+    AppServices& app = services();
+    Picture picture = app.images.readPictureFile(path);
+    if (picture.isEmpty())
+    {
+        manager.showToast("That picture could not be read.");
+        return;
+    }
+
+    std::string imageName;
+    try
+    {
+        imageName = app.images.saveChatPicture(picture);
+    }
+    catch (const FileException& problem)
+    {
+        manager.showToast(problem.what());
+        return;
+    }
+
+    try
+    {
+        app.chats.sendPhoto(chatId, app.me(), imageName);
+    }
+    catch (const ValidationException& problem)
+    {
+        // Not sent: the new file must not stay behind. deleteIfUnused()
+        // removes it only if no message or post uses it.
+        app.images.deleteIfUnused(imageName);
+        manager.showToast(problem.what());
+    }
+}
+
+// The first tile of the picture strip: a quiet card with a "+" and
+// "Browse computer..." on two lines.
+void ChatScreen::drawBrowseTile() const
+{
+    const Theme& theme = Theme::current();
+    Rectangle tile = browseButton.getBounds();
+    UiDraw::card(tile, 6.0f);
+    if (browseButton.isHovered())
+    {
+        Widget::drawRoundedOutline(tile, 6.0f, 2.0f, Widget::toRaylib(theme.getTextMain()));
+    }
+    Icons::draw(Icons::PLUS, { tile.x + tile.width / 2.0f, tile.y + 18.0f }, 18.0f,
+                Widget::toRaylib(theme.getTextMain()));
+    Fonts::drawTextCentred("Browse", { tile.x, tile.y + 32.0f, tile.width, 14.0f }, Theme::FONT_FINE,
+                           Widget::toRaylib(theme.getTextMain()), true);
+    Fonts::drawTextCentred("computer...", { tile.x, tile.y + 46.0f, tile.width, 14.0f }, Theme::FONT_FINE,
+                           Widget::toRaylib(theme.getTextMuted()));
 }
 
 // The send arrow: faint while the box is empty, link-blue when there is
