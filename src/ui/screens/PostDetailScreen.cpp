@@ -331,6 +331,38 @@ float PostDetailScreen::layoutAll(Rectangle area)
     return y;
 }
 
+// Lays out the whole screen for the current window size: the scrolling list
+// (post + comments) and the composer fixed at the bottom. "allowScrolling" is
+// false while the owner menu is open, so the page keeps its place under it.
+void PostDetailScreen::layoutScreen(Rectangle area, bool allowScrolling)
+{
+    // Composer area at the bottom (taller while replying).
+    float composerHeight = COMPOSER_HEIGHT;
+    if (replyingTo != -1)
+    {
+        composerHeight += REPLY_LABEL_HEIGHT;
+    }
+    Rectangle listArea = { area.x, area.y, area.width, area.height - composerHeight };
+    scroll.setBounds(listArea);
+    if (allowScrolling)
+    {
+        scroll.update();
+    }
+    layoutAll(area);
+
+    // Composer widgets (fixed at the bottom, outside the scroll view).
+    float x = area.x;
+    float composerTop = area.y + area.height - composerHeight;
+    float rowTop = composerTop;
+    if (replyingTo != -1)
+    {
+        cancelReplyButton.setBounds({ x + area.width - 40.0f, composerTop + 2.0f, 26.0f, 26.0f });
+        rowTop += REPLY_LABEL_HEIGHT;
+    }
+    commentBox.setBounds({ x + 12.0f, rowTop + 10.0f, area.width - 12.0f - 60.0f, 44.0f });
+    sendButton.setBounds({ x + area.width - 52.0f, rowTop + 12.0f, 40.0f, 40.0f });
+}
+
 void PostDetailScreen::sendComment()
 {
     std::string text = commentBox.getText();
@@ -385,6 +417,10 @@ void PostDetailScreen::update(Rectangle area)
     // Owner menu: while it is open, only the menu reacts.
     if (menuOpen)
     {
+        // The page under the menu still follows the window size (it may be
+        // resized while the menu is open); it just does not scroll or react.
+        layoutScreen(area, false);
+
         // P9: the author of a normal post (not a group post or a notice) also
         // gets Pin and Archive; the PostManager checks the rules again.
         Post* shown = services().posts.findPost(postId);
@@ -513,28 +549,7 @@ void PostDetailScreen::update(Rectangle area)
         return;
     }
 
-    // Composer area at the bottom (taller while replying).
-    float composerHeight = COMPOSER_HEIGHT;
-    if (replyingTo != -1)
-    {
-        composerHeight += REPLY_LABEL_HEIGHT;
-    }
-    Rectangle listArea = { area.x, area.y, area.width, area.height - composerHeight };
-    scroll.setBounds(listArea);
-    scroll.update();
-    layoutAll(area);
-
-    // Composer widgets (fixed at the bottom, outside the scroll view).
-    float x = area.x;
-    float composerTop = area.y + area.height - composerHeight;
-    float rowTop = composerTop;
-    if (replyingTo != -1)
-    {
-        cancelReplyButton.setBounds({ x + area.width - 40.0f, composerTop + 2.0f, 26.0f, 26.0f });
-        rowTop += REPLY_LABEL_HEIGHT;
-    }
-    commentBox.setBounds({ x + 12.0f, rowTop + 10.0f, area.width - 12.0f - 60.0f, 44.0f });
-    sendButton.setBounds({ x + area.width - 52.0f, rowTop + 12.0f, 40.0f, 40.0f });
+    layoutScreen(area, true);
 
     // ----- Input -----
     if (editing)

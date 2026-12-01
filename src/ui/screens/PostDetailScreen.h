@@ -64,6 +64,9 @@ private:
     bool isOpen(int commentId) const;
     void toggleOpen(int commentId);
     float layoutAll(Rectangle area);
+    // The list and the composer for the current window size; no scrolling
+    // when allowScrolling is false (the owner menu is open).
+    void layoutScreen(Rectangle area, bool allowScrolling);
     void sendComment();
     void drawRow(int row) const;
     void drawSmallAction(const Button& button, bool danger) const;   // "Reply", "Delete", "View replies"

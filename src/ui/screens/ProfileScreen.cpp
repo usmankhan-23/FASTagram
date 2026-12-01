@@ -390,6 +390,11 @@ void ProfileScreen::update(Rectangle area)
     // The "..." menu: while open, only the menu reacts (feature R4).
     if (menuOpen)
     {
+        // The page under the menu still follows the window size (it may be
+        // resized while the menu is open); it just does not scroll or react.
+        scroll.setBounds(area);
+        layout(area);
+
         Rectangle panel = { area.x + area.width - 200.0f, area.y + 6.0f, 188.0f, 136.0f };
         blockButton.setBounds({ panel.x + 8.0f, panel.y + 8.0f, panel.width - 16.0f, 36.0f });
         muteButton.setBounds({ panel.x + 8.0f, panel.y + 50.0f, panel.width - 16.0f, 36.0f });
