@@ -26,6 +26,15 @@ bool VisibilityRule::canSeePostsOf(int viewerId, int ownerId) const
     return owner->showsContentTo(viewerId, users.isFollowing(viewerId, ownerId));
 }
 
+bool VisibilityRule::canSeeStoriesOf(int viewerId, int ownerId) const
+{
+    if (viewerId == ownerId)
+    {
+        return users.findAccount(ownerId) != nullptr;
+    }
+    return canSeePostsOf(viewerId, ownerId);
+}
+
 bool VisibilityRule::canSeePost(int viewerId, const Post& post) const
 {
     if (!canSeeAccount(viewerId, post.getAuthorId()))

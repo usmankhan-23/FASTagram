@@ -19,4 +19,16 @@ public:
 
     virtual void paintText(const std::string& text) = 0;
     virtual void paintPicture(const std::string& imageName) = 0;
+
+    // I4: a shared post, known only by its Id. The painter looks the post up
+    // and shows "Post unavailable" if it was deleted or may not be seen.
+    virtual void paintSharedPost(int postId) = 0;
+
+    // S4: a reply to a story. The painter shows the story's picture while
+    // the story is still available, otherwise "Story unavailable".
+    virtual void paintStoryReply(int storyId, int storyOwnerId, const std::string& storyImageName,
+                                 const std::string& text) = 0;
+
+    // M4: a message its sender unsent (any kind).
+    virtual void paintUnsent() = 0;
 };

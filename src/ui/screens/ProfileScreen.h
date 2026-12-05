@@ -77,6 +77,13 @@ private:
     DynamicArray<PostCard> posts;
     DynamicArray<Button> tiles;
 
+    // R5 highlights row (and, on your own profile, a "Stories" circle that
+    // opens your stories and highlights). Ids only - asked again each frame.
+    Button storiesCircle;
+    DynamicArray<int> highlightIds;
+    DynamicArray<Button> highlightCircles;
+    float highlightsTitleY;
+
     // Positions worked out in layout()
     float headerY;
     float nameY;

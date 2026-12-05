@@ -19,6 +19,7 @@
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
 #include "services/SearchEngine.h"
+#include "services/StoryManager.h"
 #include "services/TextStore.h"
 #include "services/UserManager.h"
 #include "services/VisibilityRule.h"
@@ -91,6 +92,7 @@ private:
     VisibilityRule visibility;
     PostManager posts;
     ChatManager chats;
+    StoryManager stories;       // S1-S4 + R5 (stories.dat)
     NotificationManager notifications;
     ActivityLog activityLog;
     SearchEngine search;

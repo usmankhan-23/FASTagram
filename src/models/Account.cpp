@@ -240,9 +240,26 @@ void Account::setPassword(const std::string& newPassword)
     {
         return;
     }
-    // Only the salt and the hash are kept - never the password itself.
-    passwordSalt = PasswordHasher::makeSalt();
-    passwordHash = PasswordHasher::hash(passwordSalt, newPassword);
+    storeNewPasswordRecord(newPassword);
+}
+
+// Only a fresh random salt and the PBKDF2 record are kept - never the
+// password itself. Both are made first and stored only if both worked, so a
+// failure never leaves the account with half a record.
+void Account::storeNewPasswordRecord(const std::string& password)
+{
+    std::string newSalt = PasswordHasher::makeSalt();
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    std::string newRecord = PasswordHasher::makeRecord(newSalt, password);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    passwordSalt = newSalt;
+    passwordHash = newRecord;
 }
 
 void Account::setPrivate(bool makePrivate)
@@ -262,7 +279,22 @@ void Account::setAvatarName(const std::string& imageName)
 
 bool Account::checkPassword(const std::string& password) const
 {
-    return PasswordHasher::matches(passwordSalt, password, passwordHash);
+    return verifyPassword(password) == PasswordHasher::MATCH;
+}
+
+PasswordHasher::Result Account::verifyPassword(const std::string& password) const
+{
+    return PasswordHasher::check(passwordSalt, password, passwordHash);
+}
+
+bool Account::needsPasswordUpgrade() const
+{
+    return PasswordHasher::needsUpgrade(passwordHash);
+}
+
+void Account::upgradePasswordRecord(const std::string& verifiedPassword)
+{
+    storeNewPasswordRecord(verifiedPassword);
 }
 
 // ---------------------------------------------------------------------------

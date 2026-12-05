@@ -34,12 +34,13 @@ public:
     // grey placeholder if the picture cannot be loaded.
     static void drawPicture(const std::string& imageName, Rectangle area);
 
-    // Draws a square picture cut to a circle (used by avatars). Returns false
+    // Draws a picture cut to a circle (avatars, highlight covers). Returns false
     // (and draws nothing) if the picture cannot be loaded.
     static bool drawCircle(const std::string& imageName, Vector2 centre, float radius);
 
     // The same for a texture that is NOT in the cache (e.g. a profile picture
-    // previewed before it is saved). The texture must be square.
+    // previewed before it is saved). A picture that is not square uses its
+    // centred square part.
     static bool drawTextureCircle(const Texture2D& texture, Vector2 centre, float radius);
 
 private:

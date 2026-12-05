@@ -28,12 +28,13 @@ PostCard::PostCard()
       myVote(-1), eventWhen(""), eventCounts{ 0, 0, 0 }, eventStarted(false), profilePinned(false), showCommentLink(true),
       likeButton("", Button::ICON),
       commentButton("", Button::ICON),
+      shareButton("", Button::ICON),
       previousButton("<", Button::CHIP),
       nextButton(">", Button::CHIP),
       avatarArea({ 0, 0, 0, 0 }), authorNameArea({ 0, 0, 0, 0 }), pictureArea({ 0, 0, 0, 0 }),
       bodyArea({ 0, 0, 0, 0 }), commentLinkArea({ 0, 0, 0, 0 }), actionsY(0.0f),
       captionFontSize(Theme::FONT_BODY),
-      openRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false),
+      openRequested(false), shareRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false),
       voteRequested(-1), clickedLink(""),
       secondsSincePictureClick(10.0f), likePopSeconds(0.0f),
       heartScale(1.0f), countTick(1.0f), tickFromCount(0)
@@ -42,6 +43,8 @@ PostCard::PostCard()
     likeButton.setTooltip("Like");
     commentButton.setIcon(Icons::COMMENT);
     commentButton.setTooltip("Comments");
+    shareButton.setIcon(Icons::SEND);
+    shareButton.setTooltip("Send in a chat");
     previousButton.setTooltip("Previous picture");
     nextButton.setTooltip("Next picture");
     avatar.setClickable(true);
@@ -187,6 +190,7 @@ void PostCard::showEvent(const std::string& eventTitle, const std::string& when,
 void PostCard::setShowCommentLink(bool show) { showCommentLink = show; }
 
 bool PostCard::wasOpenRequested() const { return openRequested; }
+bool PostCard::wasShareRequested() const { return shareRequested; }
 bool PostCard::wasAuthorClicked() const { return authorClicked; }
 bool PostCard::wasBodyClicked() const { return bodyClicked; }
 bool PostCard::wasLikeChanged() const { return likeChanged; }
@@ -367,6 +371,9 @@ float PostCard::layoutCard(float x, float y, float width)
     likeButton.setBounds({ x + 6.0f, cursorY + 2.0f, 40.0f, 40.0f });
     float likeCountWidth = Fonts::measureWidth(std::to_string(likeCount), Theme::FONT_BODY, true);
     commentButton.setBounds({ x + 6.0f + 40.0f + likeCountWidth + 16.0f, cursorY + 2.0f, 40.0f, 40.0f });
+    float commentCountWidth = Fonts::measureWidth(std::to_string(commentCount), Theme::FONT_BODY, true);
+    Rectangle commentBounds = commentButton.getBounds();
+    shareButton.setBounds({ commentBounds.x + 40.0f + commentCountWidth + 12.0f, cursorY + 2.0f, 40.0f, 40.0f });
     cursorY += ACTIONS_HEIGHT;
 
     // Caption under the picture (photo, carousel, lost-and-found).
@@ -401,6 +408,7 @@ void PostCard::update()
 {
     Widget::update();
     openRequested = false;
+    shareRequested = false;
     authorClicked = false;
     bodyClicked = false;
     likeChanged = false;
@@ -428,6 +436,11 @@ void PostCard::update()
     if (commentButton.wasClicked())
     {
         openRequested = true;
+    }
+    shareButton.update();
+    if (shareButton.wasClicked())
+    {
+        shareRequested = true;
     }
 
     avatar.update();
@@ -925,6 +938,7 @@ void PostCard::draw() const
     Rectangle commentArea = commentButton.getBounds();
     Fonts::drawText(std::to_string(commentCount), commentArea.x + commentArea.width, countY, Theme::FONT_BODY,
                     toRaylib(theme.getTextMain()), true);
+    shareButton.draw();
 
     if (kind == PHOTO || kind == CAROUSEL || kind == LOST_FOUND || kind == EVENT)
     {

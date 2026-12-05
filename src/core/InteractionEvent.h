@@ -52,7 +52,20 @@ public:
         GROUP_JOINED,
         GROUP_LEFT,
         THEME_CHANGED,
-        PROFILE_EXPORTED
+        PROFILE_EXPORTED,
+        // Stories (S1-S4) and highlights (R5)
+        STORY_POSTED,
+        STORY_DELETED,
+        STORY_REACTED,          // target = the story's owner
+        STORY_REPLIED,          // target = the story's owner
+        HIGHLIGHT_CHANGED,
+        // Advanced messaging (M4, M5, I4)
+        MESSAGE_REACTED,        // target = the message's sender
+        MESSAGE_UNSENT,
+        MESSAGE_REQUESTED,      // target = the person asked
+        MESSAGE_REQUEST_ACCEPTED,
+        MESSAGE_REQUEST_DECLINED,
+        POST_SHARED             // target = the person it was sent to; postId = the post
     };
 
     // actorId          : the account that did it (-1 if nobody)

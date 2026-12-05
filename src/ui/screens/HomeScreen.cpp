@@ -7,6 +7,8 @@
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/ChatListScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/StoryComposerScreen.h"
+#include "ui/screens/StoryViewerScreen.h"
 #include "ui/widgets/Easing.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/TopBar.h"
@@ -144,7 +146,10 @@ void HomeScreen::refresh()
 void HomeScreen::layoutAll(Rectangle area)
 {
     // Sort chips, then every card below the previous one.
-    float y = scroll.getContentTop() + Theme::SPACE_M;
+    float y = scroll.getContentTop();
+    storyRow.setBounds({ area.x, y, area.width, static_cast<float>(StoryRow::ROW_HEIGHT) });
+    storyRow.setClipArea(area);
+    y += StoryRow::ROW_HEIGHT + Theme::SPACE_S;
     sortTitleY = y;
     y += 22.0f;
     float chipX = area.x + Theme::SPACE_L;
@@ -180,10 +185,12 @@ void HomeScreen::update(Rectangle area)
 
     scroll.setBounds(area);
     scroll.update();
+    refreshStoryRow();
     layoutAll(area);
 
     // Input (only inside the visible part of the scroll view).
     scroll.beginInput();
+    storyRow.update();
     for (int i = 0; i < ORDER_COUNT; i++)
     {
         sortButtons[i].update();
@@ -193,6 +200,18 @@ void HomeScreen::update(Rectangle area)
         cards[i].update();
     }
     scroll.endInput();
+
+    // S1: "+" opens the story composer; a circle opens the viewer.
+    if (storyRow.wasAddClicked())
+    {
+        manager.push(new StoryComposerScreen(manager));
+        return;
+    }
+    if (storyRow.getClickedAccount() != -1)
+    {
+        openStoriesOf(storyRow.getClickedAccount());
+        return;
+    }
 
     for (int i = 0; i < ORDER_COUNT; i++)
     {
@@ -235,6 +254,13 @@ void HomeScreen::draw(Rectangle area) const
 {
     scroll.beginDraw();
 
+    // The story row clips itself (and so ends the scroll view's clipping):
+    // clipping is switched on again straight after.
+    storyRow.draw();
+    scroll.beginDraw();
+    Rectangle rowArea = storyRow.getBounds();
+    UiDraw::hairline(rowArea.x, rowArea.y + rowArea.height + Theme::SPACE_S / 2.0f, rowArea.width);
+
     drawSectionTitle("SORT FEED", area.x + Theme::SPACE_L, sortTitleY);
     for (int i = 0; i < ORDER_COUNT; i++)
     {
@@ -276,4 +302,57 @@ void HomeScreen::draw(Rectangle area) const
 
     scroll.endDraw();
     scroll.draw();
+}
+
+// S1: "Your story" first, then the people with active stories the viewer
+// may see (the StoryManager decides who and in which order - unseen first).
+void HomeScreen::refreshStoryRow()
+{
+    AppServices& app = services();
+    Time now = Time::now();
+    storyRow.clear();
+    storyOwners.clear();
+
+    Account* me = app.users.findAccount(app.me());
+    std::string myName = me == nullptr ? "You" : me->getDisplayName();
+    std::string myAvatar = me == nullptr ? "" : me->getAvatarName();
+    storyRow.addEntry(app.me(), myName, myAvatar, app.stories.hasActiveStory(app.me(), now), false);
+
+    DynamicArray<int> owners = app.stories.getStoryRowOwners(app.me(), now);
+    for (std::size_t i = 0; i < owners.size(); i++)
+    {
+        storyOwners.push_back(owners[i]);
+        if (owners[i] == app.me())
+        {
+            continue;   // already the first circle
+        }
+        Account* owner = app.users.findAccount(owners[i]);
+        if (owner == nullptr)
+        {
+            continue;
+        }
+        storyRow.addEntry(owners[i], owner->getDisplayName(), owner->getAvatarName(), true,
+                          app.stories.hasUnseenStories(owners[i], app.me(), now));
+    }
+}
+
+// Opens the viewer at this person; it then moves on through the row.
+void HomeScreen::openStoriesOf(int accountId)
+{
+    DynamicArray<int> order;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i < storyOwners.size(); i++)
+    {
+        if (storyOwners[i] == accountId)
+        {
+            start = order.size();
+        }
+        order.push_back(storyOwners[i]);
+    }
+    if (order.empty())
+    {
+        manager.showToast("This story is no longer available.");
+        return;
+    }
+    manager.push(new StoryViewerScreen(manager, order, start));
 }

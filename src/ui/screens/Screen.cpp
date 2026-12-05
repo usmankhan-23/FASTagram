@@ -6,6 +6,7 @@
 #include "core/Theme.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/SharePostScreen.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/screens/PostDetailScreen.h"
 #include "ui/widgets/Fonts.h"
@@ -157,6 +158,10 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     if (card.wasOpenRequested() && openOnRequest)
     {
         openPost(card.getPostId());
+    }
+    if (card.wasShareRequested())
+    {
+        manager.push(new SharePostScreen(manager, card.getPostId()));   // I4
     }
     return changed;
 }

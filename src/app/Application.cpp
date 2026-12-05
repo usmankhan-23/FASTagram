@@ -10,10 +10,12 @@
 #include "models/Chat.h"
 #include "models/Comment.h"
 #include "models/Group.h"
+#include "models/Highlight.h"
 #include "models/Message.h"
 #include "models/Notification.h"
 #include "models/Post.h"
 #include "models/Relation.h"
+#include "models/Story.h"
 #include "services/SampleDataSeeder.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/screens/ScreenTransition.h"
@@ -31,11 +33,12 @@ Application::Application()
       visibility(users, groups),
       posts(events, users, groups, visibility, imageStore),
       chats(events, users, imageStore),
+      stories(events, users, visibility, imageStore),
       notifications(users),
       activityLog(textStore),
       search(users, posts, visibility),
       badges(posts),
-      services(session, events, users, posts, groups, chats, notifications, search,
+      services(session, events, users, posts, groups, chats, stories, notifications, search,
                imageStore, textStore, visibility, badges, usageClock, *this),
       screenManager(services),
       startupError(""),
@@ -46,12 +49,14 @@ Application::Application()
     events.addListener(&posts);           // removes a deleted account's posts
     events.addListener(&groups);          // ... and memberships
     events.addListener(&chats);           // ... and chats
+    events.addListener(&stories);         // ... and stories and highlights
     events.addListener(&notifications);   // N1: events become notifications
     events.addListener(&activityLog);     // N3: every event becomes a log line
 
     // Pictures are only deleted when neither posts nor messages use them.
     imageStore.addImageUser(&posts);
     imageStore.addImageUser(&chats);
+    imageStore.addImageUser(&stories);    // stories AND highlights keep their pictures
 
     // T5: the clock announces the usage reminder; the ScreenManager shows it.
     usageClock.addListener(&screenManager);
@@ -74,6 +79,10 @@ void Application::run()
 
         // 2. Time-based work: the practice bot answers (M6).
         chats.update(Time::now());
+
+        // S3: stories expire 24 hours after they were posted. The real clock
+        // is compared with each story's stored expiry time every frame.
+        stories.update(Time::now());
 
         // T5: time in use counts only while the window is not minimised.
         if (!IsWindowMinimized())
@@ -188,6 +197,8 @@ void Application::loadAllData()
     Notification::setNextId(config.getNextId("notification"));
     Group::setNextId(config.getNextId("group"));
     Relation::setNextId(config.getNextId("relation"));
+    Story::setNextId(config.getNextId("story"));
+    Highlight::setNextId(config.getNextId("highlight"));
 
     // 2. The binary files. "fileName" remembers which file is being read,
     //    so a problem message can say which file is damaged.
@@ -268,6 +279,20 @@ void Application::loadDataFiles(std::string& fileName)
     {
         return;
     }
+    // stories.dat came later: older data simply has none (not an error).
+    fileName = "stories.dat";
+    stories.loadStories(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    // S3: stories that expired while the program was closed go right away,
+    // so they can never be shown again after a restart.
+    int expired = stories.removeExpired(Time::now());
+    if (expired > 0)
+    {
+        std::cout << "[FASTagram] " << expired << " expired stories removed." << std::endl;
+    }
 
     // 3. tags.txt is only an index: if it is damaged it is rebuilt.
     if (!posts.loadTags(textStore))
@@ -288,6 +313,8 @@ void Application::updateConfig()
     config.setNextId("notification", Notification::getNextId());
     config.setNextId("group", Group::getNextId());
     config.setNextId("relation", Relation::getNextId());
+    config.setNextId("story", Story::getNextId());
+    config.setNextId("highlight", Highlight::getNextId());
 }
 
 void Application::saveChangedData()
@@ -342,6 +369,11 @@ void Application::saveChangedData()
     if (!ErrorState::hasError() && notifications.haveNotificationsChanged())
     {
         notifications.saveNotifications(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && stories.haveStoriesChanged())
+    {
+        stories.saveStories(fileManager);
         savedSomething = true;
     }
 
@@ -413,6 +445,11 @@ void Application::saveAllData()
         return;
     }
     notifications.saveNotifications(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    stories.saveStories(fileManager);
     if (ErrorState::hasError())
     {
         return;
@@ -550,6 +587,7 @@ void Application::checkBackupLoads(const std::string& backupName) const
     PostManager trialPosts(trialEvents, trialUsers, trialGroups, trialVisibility, trialImages);
     ChatManager trialChats(trialEvents, trialUsers, trialImages);
     NotificationManager trialNotifications(trialUsers);
+    StoryManager trialStories(trialEvents, trialUsers, trialVisibility, trialImages);
 
     // Each step runs only while nothing has failed; "fileName" names the
     // file being read, for the message.
@@ -593,6 +631,11 @@ void Application::checkBackupLoads(const std::string& backupName) const
     {
         fileName = "notifications.dat";
         trialNotifications.loadNotifications(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "stories.dat";   // optional: a missing file is fine
+        trialStories.loadStories(backupFiles);
     }
     if (ErrorState::hasError())
     {

@@ -52,6 +52,7 @@ public:
 
 private:
     void add(const InteractionEvent& event, int recipientId);
+    bool isUnreadRepeat(const Notification& fresh) const;   // no repeated unread reactions/requests
     void removeWhere(int postId, int accountA, int accountB);
     void markChanged();   // to be saved (D1) + tell the observers (F6)
 

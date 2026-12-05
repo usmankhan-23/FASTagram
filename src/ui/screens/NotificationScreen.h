@@ -42,6 +42,9 @@ public:
     void openPost(int postId) override;
     void openProfile(int accountId) override;
     void openFollowRequests() override;
+    void openChatWith(int accountId) override;
+    void openMessageRequests() override;
+    void openYourStories() override;
 
 private:
     static const int CLEAR_REQUEST = 1;

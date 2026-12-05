@@ -2,21 +2,28 @@
 
 #include "core/ErrorState.h"
 #include "core/Theme.h"
+#include "models/Post.h"
+#include "models/SharedPostMessage.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/BubblePainter.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/NativeFilePicker.h"
+#include "ui/widgets/ReactionIcons.h"
 #include "ui/widgets/TextureCache.h"
 #include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float COMPOSER_HEIGHT = 64.0f;
+static const float REQUEST_BAR_HEIGHT = 104.0f;
+static const float REQUEST_NOTE_HEIGHT = 26.0f;
 static const float PICKER_HEIGHT = 84.0f;
 static const float THUMB_SIZE = 64.0f;
 static const int MAX_PICTURES = 6;
 static const float TIME_LABEL_HEIGHT = 26.0f;   // room for a centred time label between messages
+static const float CHIP_HEIGHT = 24.0f;         // reaction chip under a bubble
+static const float PANEL_BUTTON_HEIGHT = 36.0f;
 
 ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
     : Screen(screenManager),
@@ -26,6 +33,13 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
       sendButton("", Button::ICON),
       pickerOpen(false),
       browseButton("", Button::TEXT),
+      selectedMessageId(0),
+      panelRect({ 0.0f, 0.0f, 0.0f, 0.0f }),
+      openPostButton("Open post", Button::TEXT),
+      unsendButton("Unsend", Button::DANGER_TEXT),
+      closePanelButton("Cancel", Button::TEXT),
+      acceptButton("Accept", Button::PRIMARY),
+      declineButton("Decline", Button::SECONDARY),
       statusY(0.0f),
       lastMineIndex(-1),
       messagesSeen(0)
@@ -36,6 +50,7 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
     sendButton.setIcon(Icons::SEND);
     sendButton.setTooltip("Send");
     browseButton.setTooltip("Browse computer...");
+    unsendButton.setTooltip("Remove it for both of you");
 
     // The pictures that can be sent (from the app image folder).
     DynamicArray<std::string> all = services().images.listAppImages();
@@ -59,31 +74,15 @@ std::string ChatScreen::getTitle() const
     return app.users.getDisplayName(chat->getPartnerOf(app.me()));
 }
 
-void ChatScreen::update(Rectangle area)
+// Pass 1 of the painter: every message measures its own bubble.
+void ChatScreen::layoutMessages(Rectangle area, Rectangle listArea)
 {
     AppServices& app = services();
     Chat* chat = app.chats.findChat(chatId);
-    if (chat == nullptr)
-    {
-        bubbles.clear();
-        return;
-    }
-
-    // M3: looking at the chat means the partner's messages are seen.
-    app.chats.markChatSeen(chatId, app.me());
-
-    float bottomHeight = COMPOSER_HEIGHT;
-    if (pickerOpen)
-    {
-        bottomHeight += PICKER_HEIGHT;
-    }
-    Rectangle listArea = { area.x, area.y, area.width, area.height - bottomHeight };
-    scroll.setBounds(listArea);
-    scroll.update();
-
-    // Layout: each message measures its own bubble (pass 1 of the painter).
     const DynamicArray<Message*>& messages = chat->getMessages();
     bubbles.clear();
+    messageIds.clear();
+    reactionChips.clear();
     mine.clear();
     timeLabels.clear();
     timeLabelY.clear();
@@ -106,7 +105,7 @@ void ChatScreen::update(Rectangle area)
         }
 
         bool isMine = messages[i]->getSenderId() == app.me();
-        BubblePainter painter(maxBubbleWidth, isMine);
+        BubblePainter painter(app, app.me(), maxBubbleWidth, isMine);
         messages[i]->paint(painter);
 
         float x = area.x + Theme::SPACE_L;
@@ -115,9 +114,27 @@ void ChatScreen::update(Rectangle area)
             x = area.x + area.width - Theme::SPACE_L - painter.getWidth();
             lastMineIndex = static_cast<int>(i);
         }
-        bubbles.push_back({ x, y, painter.getWidth(), painter.getHeight() });
+        Rectangle bubble = { x, y, painter.getWidth(), painter.getHeight() };
+        bubbles.push_back(bubble);
+        messageIds.push_back(messages[i]->getId());
         mine.push_back(isMine);
-        y += painter.getHeight() + Theme::SPACE_S;
+        y += painter.getHeight();
+
+        // M4: a chip with the reactions, overlapping the bubble's lower edge.
+        const ReactionSet& reactions = messages[i]->getReactions();
+        Rectangle chip = { 0.0f, 0.0f, 0.0f, 0.0f };
+        if (!reactions.isEmpty())
+        {
+            int shownKinds = static_cast<int>(reactions.getKindsByCount().size());
+            if (shownKinds > 3) shownKinds = 3;
+            std::string count = std::to_string(reactions.getTotal());
+            float chipWidth = 10.0f + shownKinds * 18.0f + Fonts::measureWidth(count, Theme::FONT_FINE) + 8.0f;
+            float chipX = isMine ? bubble.x + bubble.width - chipWidth - 8.0f : bubble.x + 8.0f;
+            chip = { chipX, y - 6.0f, chipWidth, CHIP_HEIGHT - 2.0f };
+            y += CHIP_HEIGHT - 6.0f;
+        }
+        reactionChips.push_back(chip);
+        y += Theme::SPACE_S;
     }
 
     // Room for the status line under your last message (feature M3).
@@ -126,6 +143,10 @@ void ChatScreen::update(Rectangle area)
     {
         Rectangle last = bubbles[lastMineIndex];
         statusY = last.y + last.height + 2.0f;
+        if (reactionChips[lastMineIndex].width > 0.0f)
+        {
+            statusY = reactionChips[lastMineIndex].y + reactionChips[lastMineIndex].height + 2.0f;
+        }
         if (lastMineIndex == static_cast<int>(messages.size()) - 1)
         {
             y += 16.0f;
@@ -136,6 +157,65 @@ void ChatScreen::update(Rectangle area)
     {
         scroll.scrollToBottom();   // a new message (also the bot's reply)
         messagesSeen = messages.size();
+    }
+    (void)listArea;
+}
+
+void ChatScreen::update(Rectangle area)
+{
+    AppServices& app = services();
+    Chat* chat = app.chats.findChat(chatId);
+    if (chat == nullptr)
+    {
+        bubbles.clear();
+        selectedMessageId = 0;
+        return;
+    }
+    bool requestToMe = chat->isRequestTo(app.me());
+    bool myRequest = chat->isRequest() && !requestToMe;
+
+    // M3: looking at the chat means the partner's messages are seen - but
+    // not while it is still a request (M5: the sender is not told it was read).
+    if (!requestToMe)
+    {
+        app.chats.markChatSeen(chatId, app.me());
+    }
+
+    float bottomHeight = requestToMe ? REQUEST_BAR_HEIGHT : COMPOSER_HEIGHT;
+    if (pickerOpen && !requestToMe)
+    {
+        bottomHeight += PICKER_HEIGHT;
+    }
+    if (myRequest)
+    {
+        bottomHeight += REQUEST_NOTE_HEIGHT;
+    }
+    Rectangle listArea = { area.x, area.y, area.width, area.height - bottomHeight };
+    scroll.setBounds(listArea);
+    if (selectedMessageId == 0)
+    {
+        scroll.update();   // the list does not scroll under the open panel
+    }
+    layoutMessages(area, listArea);
+
+    // M4: while the action panel is open, only the panel reacts.
+    if (selectedMessageId != 0)
+    {
+        updateActionPanel(listArea);
+        return;
+    }
+    handleBubbleClick(listArea);
+    if (selectedMessageId != 0 || app.chats.findChat(chatId) == nullptr)
+    {
+        return;
+    }
+
+    // M5: a request to me is answered first; there is no composer yet.
+    if (requestToMe)
+    {
+        pickerOpen = false;
+        updateRequestBar({ area.x, area.y + area.height - REQUEST_BAR_HEIGHT, area.width, REQUEST_BAR_HEIGHT });
+        return;
     }
 
     // Picture strip and composer.
@@ -215,6 +295,181 @@ void ChatScreen::update(Rectangle area)
     }
 }
 
+// A click on a bubble (inside the visible list): a shared post opens, any
+// other message opens the action panel. A right-click always opens the panel.
+void ChatScreen::handleBubbleClick(Rectangle listArea)
+{
+    bool leftClick = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
+    bool rightClick = IsMouseButtonReleased(MOUSE_BUTTON_RIGHT);
+    Vector2 mouse = GetMousePosition();
+    if ((!leftClick && !rightClick) || !CheckCollisionPointRec(mouse, listArea))
+    {
+        return;
+    }
+    AppServices& app = services();
+    Chat* chat = app.chats.findChat(chatId);
+    for (std::size_t i = 0; i < bubbles.size(); i++)
+    {
+        if (!CheckCollisionPointRec(mouse, bubbles[i]))
+        {
+            continue;
+        }
+        Message* message = chat->findMessage(messageIds[i]);
+        if (message == nullptr || message->isUnsent())
+        {
+            return;   // nothing to do with an unsent message
+        }
+        if (leftClick && message->getTypeTag() == Message::TAG_SHARED_POST)
+        {
+            // I4: open the shared post - only if this viewer may see it.
+            const SharedPostMessage* shared = static_cast<const SharedPostMessage*>(message);
+            const Post* post = app.posts.findPost(shared->getPostId());
+            if (post == nullptr || !app.visibility.canSeePost(app.me(), *post))
+            {
+                manager.showToast("This post is no longer available.");
+                return;
+            }
+            openPost(post->getId());
+            return;
+        }
+        selectedMessageId = messageIds[i];
+        reactionPicker.setCurrent(message->getReactions().getReactionOf(app.me()));
+        return;
+    }
+}
+
+void ChatScreen::updateActionPanel(Rectangle listArea)
+{
+    AppServices& app = services();
+    Chat* chat = app.chats.findChat(chatId);
+    Message* message = chat == nullptr ? nullptr : chat->findMessage(selectedMessageId);
+    if (message == nullptr || message->isUnsent())
+    {
+        selectedMessageId = 0;   // it changed meanwhile (for example unsent)
+        return;
+    }
+    bool isMine = message->getSenderId() == app.me();
+    bool isShared = message->getTypeTag() == Message::TAG_SHARED_POST;
+    bool canReact = !chat->isRequest();   // M5: no reactions until the request is accepted
+
+    // Layout: a raised card in the lower part of the list with the picker
+    // on top and one row per action below it.
+    float pickerWidth = ReactionPicker::getNeededWidth();
+    float panelWidth = pickerWidth + 16.0f;
+    if (panelWidth > listArea.width - 16.0f) panelWidth = listArea.width - 16.0f;
+    int rows = 1 + (isShared ? 1 : 0) + (isMine ? 1 : 0);
+    float panelHeight = 8.0f + (canReact ? ReactionPicker::getNeededHeight() + 4.0f : 0.0f) +
+                        rows * PANEL_BUTTON_HEIGHT + 8.0f;
+    panelRect = { listArea.x + (listArea.width - panelWidth) / 2.0f,
+                  listArea.y + listArea.height - panelHeight - Theme::SPACE_L, panelWidth, panelHeight };
+    float y = panelRect.y + 8.0f;
+    reactionPicker.setVisible(canReact);
+    if (canReact)
+    {
+        reactionPicker.setBounds({ panelRect.x + (panelWidth - pickerWidth) / 2.0f, y, pickerWidth,
+                                   ReactionPicker::getNeededHeight() });
+        y += ReactionPicker::getNeededHeight() + 4.0f;
+    }
+    openPostButton.setVisible(isShared);
+    unsendButton.setVisible(isMine);
+    Button* rowButtons[3] = { &openPostButton, &unsendButton, &closePanelButton };
+    for (int i = 0; i < 3; i++)
+    {
+        if (!rowButtons[i]->isVisible())
+        {
+            continue;
+        }
+        rowButtons[i]->setBounds({ panelRect.x + 8.0f, y, panelWidth - 16.0f, PANEL_BUTTON_HEIGHT });
+        y += PANEL_BUTTON_HEIGHT;
+        rowButtons[i]->update();
+    }
+    reactionPicker.update();
+
+    ReactionSet::Kind picked = reactionPicker.getPicked();
+    if (canReact && picked != ReactionSet::NONE)
+    {
+        int messageId = selectedMessageId;
+        selectedMessageId = 0;
+        app.chats.reactToMessage(chatId, messageId, app.me(), picked);   // same again = taken back
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+        }
+        return;
+    }
+    if (isShared && openPostButton.wasClicked())
+    {
+        int postId = static_cast<const SharedPostMessage*>(message)->getPostId();
+        selectedMessageId = 0;
+        const Post* post = app.posts.findPost(postId);
+        if (post == nullptr || !app.visibility.canSeePost(app.me(), *post))
+        {
+            manager.showToast("This post is no longer available.");
+            return;
+        }
+        openPost(postId);
+        return;
+    }
+    if (isMine && unsendButton.wasClicked())
+    {
+        int messageId = selectedMessageId;
+        selectedMessageId = 0;
+        app.chats.unsendMessage(chatId, messageId, app.me());
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+            return;
+        }
+        manager.showToast("Message unsent");
+        return;
+    }
+    // Cancel, or a click anywhere outside the panel, closes it.
+    bool clickedOutside = (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) || IsMouseButtonReleased(MOUSE_BUTTON_RIGHT)) &&
+                          !CheckCollisionPointRec(GetMousePosition(), panelRect);
+    if (closePanelButton.wasClicked() || clickedOutside)
+    {
+        selectedMessageId = 0;
+    }
+}
+
+// M5: "<name> wants to send you a message" with Accept and Decline.
+void ChatScreen::updateRequestBar(Rectangle bar)
+{
+    float buttonWidth = (bar.width - Theme::SPACE_L * 2.0f - Theme::SPACE_S) / 2.0f;
+    float buttonY = bar.y + bar.height - 44.0f - Theme::SPACE_M;
+    acceptButton.setBounds({ bar.x + Theme::SPACE_L, buttonY, buttonWidth, 44.0f });
+    declineButton.setBounds({ bar.x + Theme::SPACE_L + buttonWidth + Theme::SPACE_S, buttonY, buttonWidth, 44.0f });
+    acceptButton.update();
+    declineButton.update();
+
+    AppServices& app = services();
+    if (acceptButton.wasClicked())
+    {
+        app.chats.acceptRequest(chatId, app.me());
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+            return;
+        }
+        manager.showToast("Request accepted. You can reply now.");
+    }
+    else if (declineButton.wasClicked())
+    {
+        app.chats.declineRequest(chatId, app.me());   // deletes the chat
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+            return;
+        }
+        manager.showToast("Request declined");
+        manager.goBack();
+    }
+}
+
 void ChatScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
@@ -226,6 +481,8 @@ void ChatScreen::draw(Rectangle area) const
         return;
     }
     const DynamicArray<Message*>& messages = chat->getMessages();
+    bool requestToMe = chat->isRequestTo(app.me());
+    bool myRequest = chat->isRequest() && !requestToMe;
 
     scroll.beginDraw();
     for (std::size_t i = 0; i < timeLabels.size(); i++)
@@ -236,14 +493,20 @@ void ChatScreen::draw(Rectangle area) const
     for (std::size_t i = 0; i < messages.size() && i < bubbles.size(); i++)
     {
         // Pass 2: each kind of message draws itself (feature M2).
-        BubblePainter painter(area.width * 0.72f, mine[i]);
+        BubblePainter painter(app, app.me(), area.width * 0.72f, mine[i]);
         painter.startDrawing(bubbles[i]);
         messages[i]->paint(painter);
+        if (messageIds[i] == selectedMessageId)
+        {
+            Widget::drawRoundedOutline(bubbles[i], 18.0f, 2.0f, Widget::toRaylib(theme.getTextMuted()));
+        }
+        drawReactionChip(i);
     }
 
     // Delivery status under your last message (feature M3): the status
     // object decides the ticks, the colour and the word.
-    if (lastMineIndex != -1 && lastMineIndex < static_cast<int>(messages.size()))
+    if (lastMineIndex != -1 && lastMineIndex < static_cast<int>(messages.size()) &&
+        !messages[lastMineIndex]->isUnsent())
     {
         const DeliveryStatus& status = messages[lastMineIndex]->getStatus();
         Color colour = Widget::toRaylib(theme.getTextMuted());
@@ -269,6 +532,13 @@ void ChatScreen::draw(Rectangle area) const
         drawEmptyChat(area);
     }
 
+    if (requestToMe)
+    {
+        drawRequestBar({ area.x, area.y + area.height - REQUEST_BAR_HEIGHT, area.width, REQUEST_BAR_HEIGHT });
+        drawActionPanel();
+        return;
+    }
+
     // Picture strip.
     float composerTop = area.y + area.height - COMPOSER_HEIGHT;
     if (pickerOpen)
@@ -292,6 +562,16 @@ void ChatScreen::draw(Rectangle area) const
         }
     }
 
+    // M5: a request I sent - a quiet note above the composer.
+    if (myRequest)
+    {
+        float noteTop = composerTop - REQUEST_NOTE_HEIGHT - (pickerOpen ? PICKER_HEIGHT : 0.0f);
+        Rectangle note = { area.x, noteTop, area.width, REQUEST_NOTE_HEIGHT };
+        DrawRectangleRec(note, Widget::toRaylib(theme.getBackground()));
+        Fonts::drawTextCentred("Message request sent. They can reply once they accept.", note, Theme::FONT_FINE,
+                               Widget::toRaylib(theme.getTextMuted()));
+    }
+
     // Composer bar.
     Rectangle composer = { area.x, composerTop, area.width, COMPOSER_HEIGHT };
     DrawRectangleRec(composer, Widget::toRaylib(theme.getBackground()));
@@ -299,6 +579,71 @@ void ChatScreen::draw(Rectangle area) const
     photoButton.draw();
     messageBox.draw();
     drawSendButton();
+
+    drawActionPanel();
+}
+
+// M4: up to three reaction kinds (most used first) and the total count.
+void ChatScreen::drawReactionChip(std::size_t index) const
+{
+    if (index >= reactionChips.size() || reactionChips[index].width <= 0.0f)
+    {
+        return;
+    }
+    Chat* chat = services().chats.findChat(chatId);
+    const Message* message = chat == nullptr ? nullptr : chat->findMessage(messageIds[index]);
+    if (message == nullptr)
+    {
+        return;
+    }
+    const Theme& theme = Theme::current();
+    Rectangle chip = reactionChips[index];
+    Widget::drawRoundedRect(chip, chip.height / 2.0f, Widget::toRaylib(theme.getElevated()));
+    Widget::drawRoundedOutline(chip, chip.height / 2.0f, 1.0f, Widget::toRaylib(theme.getHairline()));
+    DynamicArray<ReactionSet::Kind> kinds = message->getReactions().getKindsByCount();
+    float x = chip.x + 14.0f;
+    for (std::size_t k = 0; k < kinds.size() && k < 3; k++)
+    {
+        ReactionIcons::draw(kinds[k], { x, chip.y + chip.height / 2.0f }, 15.0f);
+        x += 18.0f;
+    }
+    Fonts::drawText(std::to_string(message->getReactions().getTotal()), x - 4.0f, chip.y + 4.0f, Theme::FONT_FINE,
+                    Widget::toRaylib(theme.getTextMuted()));
+}
+
+void ChatScreen::drawActionPanel() const
+{
+    if (selectedMessageId == 0)
+    {
+        return;
+    }
+    const Theme& theme = Theme::current();
+    Rectangle list = scroll.getBounds();
+    DrawRectangleRec(list, Widget::toRaylib(theme.getOverlay(), 0.35f));
+    UiDraw::raisedCard(panelRect, 16.0f);
+    reactionPicker.draw();
+    if (openPostButton.isVisible()) openPostButton.draw();
+    if (unsendButton.isVisible()) unsendButton.draw();
+    closePanelButton.draw();
+}
+
+void ChatScreen::drawRequestBar(Rectangle bar) const
+{
+    const Theme& theme = Theme::current();
+    AppServices& app = services();
+    Chat* chat = app.chats.findChat(chatId);
+    DrawRectangleRec(bar, Widget::toRaylib(theme.getBackground()));
+    UiDraw::hairline(bar.x, bar.y, bar.width);
+    std::string name = chat == nullptr ? "Someone" : app.users.getDisplayName(chat->getPartnerOf(app.me()));
+    std::string line = Fonts::fitText(name + " wants to send you a message.", bar.width - Theme::SPACE_L * 2.0f,
+                                      Theme::FONT_BODY);
+    Fonts::drawTextCentred(line, { bar.x, bar.y + 10.0f, bar.width, 20.0f }, Theme::FONT_BODY,
+                           Widget::toRaylib(theme.getTextMain()));
+    Fonts::drawTextCentred("They won't know you've seen it until you accept.",
+                           { bar.x, bar.y + 30.0f, bar.width, 16.0f }, Theme::FONT_FINE,
+                           Widget::toRaylib(theme.getTextMuted()));
+    acceptButton.draw();
+    declineButton.draw();
 }
 
 // B10 in chat: the Windows "Open" dialog (the same NativeFilePicker as New

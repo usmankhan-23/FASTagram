@@ -105,6 +105,11 @@ std::string ImageStore::saveChatPicture(const Picture& picture)
     return saveUserPicture(picture, "chat", "chat_");
 }
 
+std::string ImageStore::saveStoryPicture(const Picture& picture)
+{
+    return saveUserPicture(picture, "stories", "story_");
+}
+
 // Shared by savePostPicture() and saveChatPicture(): the same PNG, the same
 // size limit and the same naming, only the folder and prefix differ.
 std::string ImageStore::saveUserPicture(const Picture& picture, const std::string& folder,
@@ -212,11 +217,12 @@ void ImageStore::deleteUploadedAvatar(const std::string& imageName)
 
 void ImageStore::deleteIfUnused(const std::string& imageName)
 {
-    // Only pictures saved by users (published posts and chat pictures) may be
-    // deleted, never sample art.
+    // Only pictures saved by users (published posts, chat pictures and
+    // story pictures) may be deleted, never sample art.
     bool postPicture = imageName.size() > 6 && imageName.substr(0, 6) == "posts/";
     bool chatPicture = imageName.size() > 5 && imageName.substr(0, 5) == "chat/";
-    if (!postPicture && !chatPicture)
+    bool storyPicture = imageName.size() > 8 && imageName.substr(0, 8) == "stories/";
+    if (!postPicture && !chatPicture && !storyPicture)
     {
         return;
     }

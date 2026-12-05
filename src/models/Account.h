@@ -5,6 +5,7 @@
 #include <ostream>
 #include <string>
 
+#include "core/PasswordHasher.h"
 #include "core/Serializable.h"
 #include "core/Time.h"
 
@@ -102,6 +103,20 @@ public:
     // A2: true if "password" is this account's password.
     bool checkPassword(const std::string& password) const;
 
+    // A2 + B6: the full answer of the check, including a DAMAGED record that
+    // cannot be checked at all (see PasswordHasher).
+    PasswordHasher::Result verifyPassword(const std::string& password) const;
+
+    // B6: true if the stored record is an old FNV-1a hash (or an older
+    // PBKDF2 setting) that should be replaced by a current record.
+    bool needsPasswordUpgrade() const;
+
+    // B6 migration: stores a NEW salt and a current PBKDF2 record for a
+    // password that verifyPassword() has just accepted. The password rules
+    // are not checked again (the account already uses this password).
+    // Reports an error (ErrorState) and keeps the old record on failure.
+    void upgradePasswordRecord(const std::string& verifiedPassword);
+
     // --- Serializable (D1) ---
     // Writes/reads the base part; derived classes add their own part after it.
     void write(std::ostream& out) const override;
@@ -129,6 +144,9 @@ protected:
     Account();
 
 private:
+    // A new random salt + PBKDF2 record (used by setPassword and the upgrade).
+    void storeNewPasswordRecord(const std::string& password);
+
     static int nextId;
 
     int id;

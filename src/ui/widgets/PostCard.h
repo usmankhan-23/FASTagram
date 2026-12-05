@@ -82,6 +82,7 @@ public:
 
     // --- What happened this frame ---
     bool wasOpenRequested() const;      // comment icon or "View all comments"
+    bool wasShareRequested() const;     // I4: the paper plane (send the post in a chat)
     bool wasAuthorClicked() const;
     bool wasBodyClicked() const;        // e.g. the pinned notice opens the campus board
     bool wasLikeChanged() const;        // the screen calls PostManager::toggleLike
@@ -140,6 +141,7 @@ private:
     Avatar avatar;
     Button likeButton;
     Button commentButton;
+    Button shareButton;               // I4
     Button previousButton;
     Button nextButton;
     Button pollButtons[MAX_POLL_OPTIONS];
@@ -158,6 +160,7 @@ private:
 
     // Results of this frame
     bool openRequested;
+    bool shareRequested;
     bool authorClicked;
     bool bodyClicked;
     bool likeChanged;

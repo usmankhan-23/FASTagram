@@ -11,6 +11,7 @@
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
 #include "services/SearchEngine.h"
+#include "services/StoryManager.h"
 #include "services/TextStore.h"
 #include "services/UserManager.h"
 #include "services/VisibilityRule.h"
@@ -31,7 +32,8 @@ class AppServices
 {
 public:
     AppServices(Session& session, EventHub& events, UserManager& users, PostManager& posts,
-                GroupManager& groups, ChatManager& chats, NotificationManager& notifications,
+                GroupManager& groups, ChatManager& chats, StoryManager& stories,
+                NotificationManager& notifications,
                 SearchEngine& search, ImageStore& images, TextStore& text,
                 const VisibilityRule& visibility, const BadgeManager& badges,
                 UsageClock& usageClock, BackupController& backups);
@@ -42,6 +44,7 @@ public:
     PostManager& posts;
     GroupManager& groups;
     ChatManager& chats;
+    StoryManager& stories;      // S1-S4 stories and R5 highlights
     NotificationManager& notifications;
     SearchEngine& search;
     ImageStore& images;

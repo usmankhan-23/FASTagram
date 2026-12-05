@@ -213,6 +213,12 @@
     <ClInclude Include="src\models\GroupRole.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\Highlight.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\HighlightItem.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\LikeNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -226,6 +232,12 @@
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\Message.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\MessageReactionNotification.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\MessageRequestNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\NoticeNotification.h">
@@ -255,6 +267,9 @@
     <ClInclude Include="src\models\PostHistory.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\ReactionSet.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\Relation.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -264,7 +279,22 @@
     <ClInclude Include="src\models\RequestAcceptedNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\SharedPostMessage.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\SocietyAccount.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\Story.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\StoryReactionNotification.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\StoryReplyMessage.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\StoryReplyNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\StreakBadge.h">
@@ -357,6 +387,9 @@
     <ClInclude Include="src\services\SearchEngine.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\StoryManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\TextStore.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -368,6 +401,9 @@
     </ClInclude>
     <ClInclude Include="src\services\VisibilityRule.h">
       <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\AddToHighlightScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\ArchivedPostsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
@@ -394,6 +430,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\FullScreenAction.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\HighlightEditorScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\HomeScreen.h">
@@ -441,10 +480,22 @@
     <ClInclude Include="src\ui\screens\SettingsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\SharePostScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\SignUpScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\SocietyScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\StoryComposerScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\StoryViewerScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\StoryViewersScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\StudyGroupScreen.h">
@@ -454,6 +505,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\TagScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\YourStoriesScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\AnimatedValue.h">
@@ -498,10 +552,22 @@
     <ClInclude Include="src\ui\widgets\PostCard.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\widgets\ReactionIcons.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\ReactionPicker.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\widgets\ScrollView.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Slider.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\StoryFrame.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\StoryRow.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\TextBox.h">
@@ -644,6 +710,12 @@
     <ClCompile Include="src\models\GroupRole.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\Highlight.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\HighlightItem.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\LikeNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -657,6 +729,12 @@
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\Message.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\MessageReactionNotification.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\MessageRequestNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\NoticeNotification.cpp">
@@ -686,6 +764,9 @@
     <ClCompile Include="src\models\PostHistory.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\ReactionSet.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\Relation.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -695,7 +776,22 @@
     <ClCompile Include="src\models\RequestAcceptedNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\SharedPostMessage.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\SocietyAccount.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\Story.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\StoryReactionNotification.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\StoryReplyMessage.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\StoryReplyNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\StreakBadge.cpp">
@@ -776,6 +872,9 @@
     <ClCompile Include="src\services\SearchEngine.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\StoryManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\TextStore.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
@@ -784,6 +883,9 @@
     </ClCompile>
     <ClCompile Include="src\services\VisibilityRule.cpp">
       <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\AddToHighlightScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\ArchivedPostsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
@@ -810,6 +912,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\FullScreenAction.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\HighlightEditorScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\HomeScreen.cpp">
@@ -854,10 +959,22 @@
     <ClCompile Include="src\ui\screens\SettingsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\SharePostScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\SignUpScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\SocietyScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\StoryComposerScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\StoryViewerScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\StoryViewersScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\StudyGroupScreen.cpp">
@@ -867,6 +984,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\TagScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\YourStoriesScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\AnimatedValue.cpp">
@@ -911,10 +1031,22 @@
     <ClCompile Include="src\ui\widgets\PostCard.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\widgets\ReactionIcons.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\ReactionPicker.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\widgets\ScrollView.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Slider.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\StoryFrame.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\StoryRow.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\TextBox.cpp">

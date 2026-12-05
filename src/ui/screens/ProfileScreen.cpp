@@ -12,14 +12,21 @@
 #include "ui/screens/SettingsScreen.h"
 #include "ui/screens/SocietyScreen.h"
 #include "ui/screens/StudyGroupScreen.h"
+#include "ui/screens/StoryViewerScreen.h"
 #include "ui/screens/SwitchAccountScreen.h"
+#include "ui/screens/YourStoriesScreen.h"
+#include "models/Highlight.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/Icons.h"
+#include "ui/widgets/TextureCache.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float AVATAR_SIZE = 88.0f;
 static const float TILE_GAP = 2.0f;
+static const float HIGHLIGHT_SLOT = 76.0f;   // one highlight circle with its title
+static const float HIGHLIGHT_ROW = 88.0f;
 
 ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, bool isOwnTab)
     : Screen(screenManager),
@@ -41,8 +48,11 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, b
       muteButton("Mute", Button::TEXT),
       restrictButton("Restrict", Button::TEXT),
       headerY(0.0f), nameY(0.0f), statsX(0.0f), statsWidth(0.0f),
-      badgesTitleY(0.0f), postsTitleY(0.0f), lockedY(0.0f)
+      badgesTitleY(0.0f), postsTitleY(0.0f), lockedY(0.0f),
+      storiesCircle("", Button::TEXT),
+      highlightsTitleY(-1.0f)
 {
+    storiesCircle.setTooltip("Your stories and highlights");
     followersButton.setTooltip("See followers");
     followingButton.setTooltip("See who this account follows");
     exportButton.setTooltip("Write a profile summary to a text file (D5)");
@@ -348,6 +358,50 @@ void ProfileScreen::layout(Rectangle area)
         y += 48.0f + Theme::SPACE_S;
     }
 
+    // Highlights row (R5): the same visibility rule as posts and stories.
+    DynamicArray<Highlight*> highlights = services().stories.getHighlightsOf(accountId, services().me());
+    highlightIds.clear();
+    for (std::size_t i = 0; i < highlights.size(); i++)
+    {
+        highlightIds.push_back(highlights[i]->getId());
+    }
+    if (highlightCircles.size() != highlightIds.size())
+    {
+        highlightCircles.clear();
+        for (std::size_t i = 0; i < highlightIds.size(); i++)
+        {
+            highlightCircles.push_back(Button("", Button::TEXT));
+        }
+    }
+    storiesCircle.setVisible(isOwnProfile());
+    highlightsTitleY = -1.0f;
+    std::size_t circleCount = highlightIds.size() + (isOwnProfile() ? 1 : 0);
+    if (circleCount > 0)
+    {
+        y += Theme::SPACE_S;
+        highlightsTitleY = y;
+        y += 26.0f;
+        float circleX = x - 4.0f;
+        int perRow = static_cast<int>((width + 8.0f) / HIGHLIGHT_SLOT);
+        if (perRow < 1) perRow = 1;
+        for (std::size_t i = 0; i < circleCount; i++)
+        {
+            int column = static_cast<int>(i) % perRow;
+            int row = static_cast<int>(i) / perRow;
+            Rectangle slot = { circleX + column * HIGHLIGHT_SLOT, y + row * HIGHLIGHT_ROW, HIGHLIGHT_SLOT, HIGHLIGHT_ROW };
+            if (isOwnProfile() && i == 0)
+            {
+                storiesCircle.setBounds(slot);
+            }
+            else
+            {
+                highlightCircles[i - (isOwnProfile() ? 1 : 0)].setBounds(slot);
+            }
+        }
+        int rows = (static_cast<int>(circleCount) + perRow - 1) / perRow;
+        y += rows * HIGHLIGHT_ROW;
+    }
+
     // Posts grid (feature R1), or a "private" / "blocked" message.
     y += Theme::SPACE_S;
     postsTitleY = y;
@@ -538,7 +592,30 @@ void ProfileScreen::update(Rectangle area)
             tiles[i].update();
         }
     }
+    if (storiesCircle.isVisible())
+    {
+        storiesCircle.update();
+    }
+    for (std::size_t i = 0; i < highlightCircles.size(); i++)
+    {
+        highlightCircles[i].update();
+    }
     scroll.endInput();
+
+    // R5 / S1: your stories and highlights, or one highlight in the viewer.
+    if (storiesCircle.isVisible() && storiesCircle.wasClicked())
+    {
+        manager.push(new YourStoriesScreen(manager));
+        return;
+    }
+    for (std::size_t i = 0; i < highlightCircles.size() && i < highlightIds.size(); i++)
+    {
+        if (highlightCircles[i].wasClicked())
+        {
+            manager.push(new StoryViewerScreen(manager, highlightIds[i]));
+            return;
+        }
+    }
 
     // ----- React -----
     if (followersButton.wasClicked())
@@ -732,6 +809,45 @@ void ProfileScreen::draw(Rectangle area) const
             Fonts::drawTextCentred(countText, countPill, Theme::FONT_FINE, WHITE, true);
         }
         Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
+    }
+
+    // Highlights row (R5).
+    if (highlightsTitleY >= 0.0f)
+    {
+        drawSectionTitle("HIGHLIGHTS", x, highlightsTitleY);
+        if (storiesCircle.isVisible())
+        {
+            Rectangle slot = storiesCircle.getBounds();
+            Vector2 centre = { slot.x + slot.width / 2.0f, slot.y + 30.0f };
+            DrawRing(centre, 27.0f, 28.5f, 0.0f, 360.0f, 48, Widget::toRaylib(theme.getBorder()));
+            DrawCircleV(centre, 25.0f, Widget::toRaylib(storiesCircle.isHovered() ? theme.getPrimarySoft()
+                                                                                   : theme.getSurface()));
+            Icons::draw(Icons::PLUS, centre, 20.0f, Widget::toRaylib(theme.getTextMain()));
+            Fonts::drawTextCentred("Stories", { slot.x, slot.y + 64.0f, slot.width, 14.0f }, Theme::FONT_FINE,
+                                   Widget::toRaylib(theme.getTextMain()));
+        }
+        for (std::size_t i = 0; i < highlightCircles.size() && i < highlightIds.size(); i++)
+        {
+            const Highlight* highlight = app.stories.findVisibleHighlight(highlightIds[i], app.me());
+            if (highlight == nullptr)
+            {
+                continue;
+            }
+            Rectangle slot = highlightCircles[i].getBounds();
+            Vector2 centre = { slot.x + slot.width / 2.0f, slot.y + 30.0f };
+            DrawRing(centre, 27.0f, 28.5f, 0.0f, 360.0f, 48, Widget::toRaylib(theme.getBorder()));
+            if (!TextureCache::drawCircle(highlight->getCoverImageName(), centre, 25.0f))
+            {
+                DrawCircleV(centre, 25.0f, Widget::toRaylib(theme.getPrimarySoft()));
+            }
+            if (highlightCircles[i].isHovered())
+            {
+                DrawCircleV(centre, 25.0f, Widget::toRaylib(theme.getOverlay(), 0.15f));
+            }
+            Fonts::drawTextCentred(Fonts::fitText(highlight->getTitle(), slot.width - 4.0f, Theme::FONT_FINE),
+                                   { slot.x, slot.y + 64.0f, slot.width, 14.0f }, Theme::FONT_FINE,
+                                   Widget::toRaylib(theme.getTextMain()));
+        }
     }
 
     // Posts grid or a message.

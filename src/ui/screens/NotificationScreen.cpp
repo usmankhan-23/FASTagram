@@ -1,8 +1,11 @@
 #include "ui/screens/NotificationScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/ChatListScreen.h"
+#include "ui/screens/ChatScreen.h"
 #include "ui/screens/FollowRequestsScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/YourStoriesScreen.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Easing.h"
@@ -109,6 +112,10 @@ Color NotificationScreen::badgeColourFor(const std::string& iconName)
     {
         return Widget::toRaylib(theme.getSuccess());
     }
+    if (iconName == "send")
+    {
+        return Widget::toRaylib(theme.getLink());   // messages are blue, like your chat bubbles
+    }
     return Widget::toRaylib(theme.getWarning());
 }
 
@@ -182,6 +189,38 @@ void NotificationScreen::openFollowRequests()
     manager.push(new FollowRequestsScreen(manager));
 }
 
+// M4 / S4: the existing chat with that person (a normal chat or a request
+// waiting for my answer). A chat is never created from a notification.
+void NotificationScreen::openChatWith(int accountId)
+{
+    AppServices& app = services();
+    DynamicArray<Chat*> chats = app.chats.getChatsFor(app.me());
+    DynamicArray<Chat*> requests = app.chats.getRequestsFor(app.me());
+    for (std::size_t i = 0; i < requests.size(); i++)
+    {
+        chats.push_back(requests[i]);
+    }
+    for (std::size_t i = 0; i < chats.size(); i++)
+    {
+        if (chats[i]->getPartnerOf(app.me()) == accountId)
+        {
+            manager.push(new ChatScreen(manager, chats[i]->getId()));
+            return;
+        }
+    }
+    manager.showToast("This chat is no longer available.");
+}
+
+void NotificationScreen::openMessageRequests()
+{
+    manager.push(new ChatListScreen(manager, true));   // M5 inbox
+}
+
+void NotificationScreen::openYourStories()
+{
+    manager.push(new YourStoriesScreen(manager));
+}
+
 Icons::Type NotificationScreen::iconFor(const std::string& iconName)
 {
     if (iconName == "heart")
@@ -199,6 +238,10 @@ Icons::Type NotificationScreen::iconFor(const std::string& iconName)
     if (iconName == "check")
     {
         return Icons::CHECK;
+    }
+    if (iconName == "send")
+    {
+        return Icons::SEND;
     }
     return Icons::MEGAPHONE;
 }

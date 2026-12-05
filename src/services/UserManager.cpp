@@ -1,6 +1,7 @@
 #include "services/UserManager.h"
 
 #include <fstream>
+#include <iostream>
 #include <sstream>
 
 #include "core/ErrorState.h"
@@ -274,13 +275,54 @@ Account* UserManager::signUp(std::uint8_t typeTag, const std::string& username,
 
 int UserManager::logIn(const std::string& username, const std::string& password)
 {
+    if (password.empty())
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Please enter your password.");
+        return 0;
+    }
     Account* account = findByUsername(username);
     // The same message for both mistakes, so nobody can find out which
     // usernames exist by trying.
-    if (account == nullptr || !account->checkPassword(password))
+    if (account == nullptr)
     {
         ErrorState::report(ErrorState::VALIDATION, "Wrong username or password.");
         return 0;
+    }
+    PasswordHasher::Result result = account->verifyPassword(password);
+    if (result == PasswordHasher::DAMAGED)
+    {
+        // Never guess with a record that cannot be read: say so clearly
+        // instead of pretending the password was wrong.
+        std::cout << "[FASTagram] The password record of account " << account->getId()
+                  << " is damaged or uses an unknown format." << std::endl;
+        ErrorState::report(ErrorState::VALIDATION,
+                           "This account's sign-in data is damaged. Restore a backup (Settings) to sign in.");
+        return 0;
+    }
+    if (result != PasswordHasher::MATCH)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Wrong username or password.");
+        return 0;
+    }
+
+    // B6 migration: an old FNV-1a record is replaced by a PBKDF2 record now
+    // that the password is known to be right. If that fails, the log-in still
+    // works with the old record and the upgrade is tried again next time.
+    if (account->needsPasswordUpgrade())
+    {
+        account->upgradePasswordRecord(password);
+        if (ErrorState::hasError())
+        {
+            std::cout << "[FASTagram] Could not upgrade a password record: "
+                      << ErrorState::getMessage() << std::endl;
+            ErrorState::clear();
+        }
+        else
+        {
+            accountsChanged = true;   // saved at the end of this frame (D1)
+            std::cout << "[FASTagram] Password storage of account " << account->getId()
+                      << " upgraded to PBKDF2-HMAC-SHA256." << std::endl;
+        }
     }
     events.publish(InteractionEvent(InteractionEvent::LOGGED_IN, account->getId(), -1, -1, ""));
     return account->getId();

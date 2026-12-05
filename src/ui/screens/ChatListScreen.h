@@ -15,10 +15,15 @@
 // chat object instead of being put together by this screen. Chats with
 // blocked people are left out (R4). Start a new chat with "Message" on a
 // profile.
+//
+// M5: the SAME class shows the separate "Message requests" inbox. In the
+// normal list a "Message requests (N)" row opens it; there, each row opens
+// the chat, where the request is accepted or declined.
 class ChatListScreen : public Screen
 {
 public:
-    explicit ChatListScreen(ScreenManager& screenManager);
+    // requestsInbox = true: list the message requests waiting for an answer.
+    explicit ChatListScreen(ScreenManager& screenManager, bool requestsInbox = false);
 
     std::string getTitle() const override;
     void onShow() override;
@@ -28,6 +33,9 @@ public:
 private:
     void refresh();
 
+    bool requestsInbox;
+    int requestCount;        // shown on the "Message requests" row
+    Button requestsRow;
     ScrollView scroll;
     DynamicArray<int> chatIds;
     DynamicArray<Button> rows;

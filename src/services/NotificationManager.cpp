@@ -182,11 +182,40 @@ void NotificationManager::add(const InteractionEvent& event, int recipientId)
         return;
     }
     Notification* notification = NotificationFactory::createForEvent(event, recipientId);
+    if (notification != nullptr && isUnreadRepeat(*notification))
+    {
+        delete notification;   // no spam: the same unread one is already there
+        return;
+    }
     if (notification != nullptr)
     {
         notifications.push_back(notification);
         markChanged();
     }
+}
+
+// Story and message reactions, story replies and message requests can come
+// many times in a row from the same person (changing a reaction, writing
+// several replies). While the person has not read the first one, a second
+// of the same kind from the same actor adds nothing - so it is not added.
+bool NotificationManager::isUnreadRepeat(const Notification& fresh) const
+{
+    std::uint8_t tag = fresh.getTypeTag();
+    if (tag != Notification::TAG_STORY_REACTION && tag != Notification::TAG_STORY_REPLY &&
+        tag != Notification::TAG_MESSAGE_REACTION && tag != Notification::TAG_MESSAGE_REQUEST)
+    {
+        return false;   // the older kinds keep their behaviour
+    }
+    for (std::size_t i = 0; i < notifications.size(); i++)
+    {
+        const Notification* n = notifications[i];
+        if (!n->isRead() && n->getTypeTag() == tag && n->getRecipientId() == fresh.getRecipientId() &&
+            n->getActorId() == fresh.getActorId())
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void NotificationManager::onEvent(const InteractionEvent& event)
@@ -211,6 +240,24 @@ void NotificationManager::onEvent(const InteractionEvent& event)
         break;
     case InteractionEvent::BLOCKED:
         removeWhere(-1, event.getActorId(), event.getTargetAccountId());
+        break;
+    case InteractionEvent::MESSAGE_REQUEST_DECLINED:
+        // M5: the declined request's notification goes with the chat.
+        for (std::size_t i = 0; i < notifications.size();)
+        {
+            Notification* n = notifications[i];
+            if (n->getTypeTag() == Notification::TAG_MESSAGE_REQUEST && n->getRecipientId() == event.getActorId() &&
+                n->getActorId() == event.getTargetAccountId())
+            {
+                delete n;
+                notifications.erase(notifications.begin() + i);
+                markChanged();
+            }
+            else
+            {
+                i++;
+            }
+        }
         break;
     default:
         // Likes, comments, follows, ... go to the target account. The

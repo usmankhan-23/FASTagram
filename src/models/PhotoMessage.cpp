@@ -29,19 +29,24 @@ std::uint8_t PhotoMessage::getTypeTag() const
     return TAG_PHOTO;
 }
 
-void PhotoMessage::paint(MessagePainter& painter) const
+void PhotoMessage::paintContent(MessagePainter& painter) const
 {
     painter.paintPicture(imageName);
 }
 
-std::string PhotoMessage::getPreviewText() const
+std::string PhotoMessage::getContentPreview() const
 {
     return "Photo";
 }
 
+void PhotoMessage::clearContent()
+{
+    imageName.clear();
+}
+
 bool PhotoMessage::usesImage(const std::string& name) const
 {
-    return imageName == name;
+    return !imageName.empty() && imageName == name;
 }
 
 std::string PhotoMessage::getImageName() const
@@ -58,8 +63,13 @@ void PhotoMessage::write(std::ostream& out) const
 void PhotoMessage::read(std::istream& in)
 {
     Message::read(in);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     imageName = BinaryIO::readString(in);
-    if (imageName.empty())
+    // Only an unsent photo message may have lost its picture.
+    if (imageName.empty() && !isUnsent())
     {
         ErrorState::report(ErrorState::FILE, "messages.dat: a photo message has no picture.");
         return;

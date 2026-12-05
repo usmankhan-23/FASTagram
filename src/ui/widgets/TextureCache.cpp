@@ -112,14 +112,20 @@ bool TextureCache::drawTextureCircle(const Texture2D& texture, Vector2 centre, f
     // raylib cannot cut a texture to a circle directly, so the circle is
     // drawn as thin horizontal strips: each strip is as wide as the circle
     // at that height, and shows the matching strip of the picture.
+    // A picture that is not square (e.g. a tall story picture used as a
+    // highlight cover) uses its centred square part.
+    float side = static_cast<float>(texture.width < texture.height ? texture.width : texture.height);
+    float offsetX = (texture.width - side) / 2.0f;
+    float offsetY = (texture.height - side) / 2.0f;
     int rows = static_cast<int>(radius * 2.0f);
-    float scale = texture.height / (radius * 2.0f);
+    float scale = side / (radius * 2.0f);
     for (int row = 0; row < rows; row++)
     {
         float dy = row + 0.5f - radius;                 // distance from the centre line
         float halfWidth = sqrtf(radius * radius - dy * dy);
         Rectangle destination = { centre.x - halfWidth, centre.y - radius + row, halfWidth * 2.0f, 1.0f };
-        Rectangle source = { (radius - halfWidth) * scale, row * scale, halfWidth * 2.0f * scale, scale };
+        Rectangle source = { offsetX + (radius - halfWidth) * scale, offsetY + row * scale, halfWidth * 2.0f * scale,
+                             scale };
         DrawTexturePro(texture, source, destination, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
     }
     return true;

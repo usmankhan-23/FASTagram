@@ -5,19 +5,24 @@
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/Icons.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float ROW_HEIGHT = 72.0f;
 
-ChatListScreen::ChatListScreen(ScreenManager& screenManager)
-    : Screen(screenManager)
+ChatListScreen::ChatListScreen(ScreenManager& screenManager, bool showRequests)
+    : Screen(screenManager),
+      requestsInbox(showRequests),
+      requestCount(0),
+      requestsRow("", Button::TEXT)
 {
     refresh();
 }
 
 std::string ChatListScreen::getTitle() const
 {
-    return "Messages";
+    return requestsInbox ? "Message requests" : "Messages";
 }
 
 void ChatListScreen::onShow()
@@ -28,7 +33,16 @@ void ChatListScreen::onShow()
 void ChatListScreen::refresh()
 {
     AppServices& app = services();
-    DynamicArray<Chat*> chats = app.chats.getChatsFor(app.me());
+    DynamicArray<Chat*> chats;
+    if (requestsInbox)
+    {
+        chats = app.chats.getRequestsFor(app.me());   // M5
+    }
+    else
+    {
+        chats = app.chats.getChatsFor(app.me());
+    }
+    requestCount = requestsInbox ? 0 : app.chats.countRequests(app.me());
     chatIds.clear();
     rows.clear();
     for (std::size_t i = 0; i < chats.size(); i++)
@@ -43,6 +57,12 @@ void ChatListScreen::update(Rectangle area)
     scroll.setBounds(area);
     scroll.update();
     float y = scroll.getContentTop() + Theme::SPACE_S;
+    requestsRow.setVisible(requestCount > 0);
+    if (requestCount > 0)
+    {
+        requestsRow.setBounds({ area.x + 8.0f, y, area.width - 16.0f, 52.0f });
+        y += 52.0f;
+    }
     for (std::size_t i = 0; i < rows.size(); i++)
     {
         rows[i].setBounds({ area.x + 8.0f, y, area.width - 16.0f, ROW_HEIGHT });
@@ -51,11 +71,21 @@ void ChatListScreen::update(Rectangle area)
     scroll.setContentHeight(y - scroll.getContentTop() + Theme::SPACE_L);
 
     scroll.beginInput();
+    if (requestsRow.isVisible())
+    {
+        requestsRow.update();
+    }
     for (std::size_t i = 0; i < rows.size(); i++)
     {
         rows[i].update();
     }
     scroll.endInput();
+
+    if (requestsRow.isVisible() && requestsRow.wasClicked())
+    {
+        manager.push(new ChatListScreen(manager, true));
+        return;
+    }
 
     for (std::size_t i = 0; i < rows.size(); i++)
     {
@@ -71,7 +101,13 @@ void ChatListScreen::draw(Rectangle area) const
     const Theme& theme = Theme::current();
     AppServices& app = services();
 
-    if (chatIds.empty())
+    if (chatIds.empty() && requestsInbox)
+    {
+        drawEmptyState(area, Icons::SEND, "No message requests",
+                       "Messages from people you don't follow wait here until you accept them.");
+        return;
+    }
+    if (chatIds.empty() && requestCount == 0)
     {
         drawEmptyState(area, Icons::SEND, "No messages yet",
                        "Open a profile and press Message to start a chat. The Practice Buddy always answers!");
@@ -79,6 +115,22 @@ void ChatListScreen::draw(Rectangle area) const
     }
 
     scroll.beginDraw();
+    if (requestsRow.isVisible())
+    {
+        // M5: "Message requests" with the number waiting, like a folder row.
+        Rectangle row = requestsRow.getBounds();
+        requestsRow.draw();
+        Icons::draw(Icons::USERS, { row.x + 32.0f, row.y + row.height / 2.0f }, 22.0f,
+                    Widget::toRaylib(theme.getTextMain()));
+        Fonts::drawText("Message requests", row.x + 68.0f, row.y + 16.0f, Theme::FONT_BODY,
+                        Widget::toRaylib(theme.getTextMain()), true);
+        std::string count = std::to_string(requestCount);
+        Vector2 centre = { row.x + row.width - 22.0f, row.y + row.height / 2.0f };
+        DrawCircleV(centre, 11.0f, Widget::toRaylib(theme.getLike()));
+        Fonts::drawTextCentred(count, { centre.x - 11.0f, centre.y - 11.0f, 22.0f, 22.0f }, Theme::FONT_FINE, WHITE,
+                               true);
+        UiDraw::hairline(row.x, row.y + row.height, row.width);
+    }
     for (std::size_t i = 0; i < rows.size(); i++)
     {
         Chat* chat = app.chats.findChat(chatIds[i]);

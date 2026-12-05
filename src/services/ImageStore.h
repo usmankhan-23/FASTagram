@@ -64,6 +64,12 @@ public:
     // them. Reports a file error (ErrorState) if it cannot be written.
     std::string saveChatPicture(const Picture& picture);
 
+    // S1: saves a picture chosen for a story, the same way as a chat picture,
+    // in images/stories with a name such as "stories/story_1764000000_1.png"
+    // (returned). Story pictures are private: listAppImages() does not list
+    // them. Reports a file error (ErrorState) if it cannot be written.
+    std::string saveStoryPicture(const Picture& picture);
+
     // A4 + B10: saves a profile picture chosen from the computer. The picture
     // is cut to a centred square and resized to exactly AVATAR_SIDE x
     // AVATAR_SIDE, then saved as a PNG in images/avatars with a new name such
@@ -77,7 +83,7 @@ public:
     void deleteUploadedAvatar(const std::string& imageName);
 
     // Deletes a user picture's file if no ImageUser uses it any more.
-    // Only "posts/" and "chat/" pictures; sample artwork is never deleted.
+    // Only "posts/", "chat/" and "stories/" pictures; sample artwork is never deleted.
     void deleteIfUnused(const std::string& imageName);
 
 private:

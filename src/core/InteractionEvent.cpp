@@ -76,6 +76,17 @@ std::string InteractionEvent::getKindName() const
     case GROUP_LEFT:        return "left group";
     case THEME_CHANGED:     return "theme changed";
     case PROFILE_EXPORTED:  return "profile exported";
+    case STORY_POSTED:      return "story posted";
+    case STORY_DELETED:     return "story deleted";
+    case STORY_REACTED:     return "reacted to a story";
+    case STORY_REPLIED:     return "replied to a story";
+    case HIGHLIGHT_CHANGED: return "highlight changed";
+    case MESSAGE_REACTED:   return "reacted to a message";
+    case MESSAGE_UNSENT:    return "message unsent";
+    case MESSAGE_REQUESTED: return "message request sent";
+    case MESSAGE_REQUEST_ACCEPTED: return "message request accepted";
+    case MESSAGE_REQUEST_DECLINED: return "message request declined";
+    case POST_SHARED:       return "post shared";
     }
     return "unknown";
 }

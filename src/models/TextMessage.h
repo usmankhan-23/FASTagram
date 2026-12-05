@@ -13,13 +13,16 @@ public:
     TextMessage();
 
     std::uint8_t getTypeTag() const override;
-    void paint(MessagePainter& painter) const override;
-    std::string getPreviewText() const override;
 
-    std::string getText() const;
+    std::string getText() const;   // "" once unsent
 
     void write(std::ostream& out) const override;
     void read(std::istream& in) override;
+
+protected:
+    void paintContent(MessagePainter& painter) const override;
+    std::string getContentPreview() const override;
+    void clearContent() override;
 
 private:
     std::string text;
