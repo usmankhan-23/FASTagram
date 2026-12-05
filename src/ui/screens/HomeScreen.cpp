@@ -316,7 +316,10 @@ void HomeScreen::refreshStoryRow()
     Account* me = app.users.findAccount(app.me());
     std::string myName = me == nullptr ? "You" : me->getDisplayName();
     std::string myAvatar = me == nullptr ? "" : me->getAvatarName();
-    storyRow.addEntry(app.me(), myName, myAvatar, app.stories.hasActiveStory(app.me(), now), false);
+    // Your own live story gets the coloured ring (as on your profile): there
+    // is no "seen" state for your own stories, the ring just says it is live.
+    bool myStoryActive = app.stories.hasActiveStory(app.me(), now);
+    storyRow.addEntry(app.me(), myName, myAvatar, myStoryActive, myStoryActive);
 
     DynamicArray<int> owners = app.stories.getStoryRowOwners(app.me(), now);
     for (std::size_t i = 0; i < owners.size(); i++)
