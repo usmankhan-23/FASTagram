@@ -2,6 +2,7 @@
 
 #include "core/ErrorState.h"
 #include "core/Theme.h"
+#include "core/Time.h"
 #include "services/ProfileSummary.h"
 #include "ui/screens/ChatScreen.h"
 #include "ui/screens/EditProfileScreen.h"
@@ -57,7 +58,10 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, b
       highlightsDragging(false),
       highlightsDragMoved(false),
       highlightsDragStartX(0.0f),
-      highlightsDragStartOffset(0.0f)
+      highlightsDragStartOffset(0.0f),
+      hasStoryRing(false),
+      storyRingUnseen(false),
+      storyRingTurn(0.0f)
 {
     storiesCircle.setTooltip("Your stories and highlights");
     followersButton.setTooltip("See followers");
@@ -441,6 +445,31 @@ void ProfileScreen::layout(Rectangle area)
     scroll.setContentHeight(y + Theme::SPACE_L - scroll.getContentTop());
 }
 
+// S1: asks the StoryManager - the one source of truth also used by Home's
+// story row - whether this account has an active story the viewer may see.
+// getActiveStoriesOf() applies the same visibility rule as everywhere else
+// (private accounts, blocks) and leaves out expired stories, so a viewer who
+// may not see the stories gets no ring and nothing to click.
+void ProfileScreen::refreshStoryRing()
+{
+    AppServices& app = services();
+    Time now = Time::now();
+    hasStoryRing = !app.stories.getActiveStoriesOf(accountId, app.me(), now).empty();
+    // Someone else's ring is colourful while there is an unseen story and
+    // grey once all are seen (like Home). Your own ring is always coloured:
+    // it tells you that your story is live.
+    storyRingUnseen = isOwnProfile() || app.stories.hasUnseenStories(accountId, app.me(), now);
+
+    avatar.setClickable(hasStoryRing);
+    avatar.setTooltip(hasStoryRing ? "View story" : "");
+
+    storyRingTurn += GetFrameTime() * 40.0f;
+    if (storyRingTurn > 360.0f)
+    {
+        storyRingTurn -= 360.0f;
+    }
+}
+
 // R5: moves the highlights row sideways (same rules as Home's story row).
 // The new offset is used by layout() on the next frame.
 void ProfileScreen::scrollHighlightsRow()
@@ -507,6 +536,10 @@ void ProfileScreen::update(Rectangle area)
         return;
     }
     std::string name = app.users.getDisplayName(accountId);
+
+    // The story ring is asked again every frame (also while the menu is open),
+    // so it can never show an expired or deleted story.
+    refreshStoryRing();
 
     // The "..." menu: while open, only the menu reacts (feature R4).
     if (menuOpen)
@@ -632,6 +665,7 @@ void ProfileScreen::update(Rectangle area)
     layout(area);
 
     scroll.beginInput();
+    avatar.update();   // only clickable while there is a story to open
     followersButton.update();
     followingButton.update();
     for (std::size_t i = 0; i < badgeChips.size(); i++)
@@ -676,6 +710,16 @@ void ProfileScreen::update(Rectangle area)
             highlightCircles[i].update();
         }
         Widget::clearInputClip();
+    }
+
+    // S1: the profile picture with a story ring opens this account's active
+    // stories, oldest first, in the SAME viewer the Home story row uses.
+    if (hasStoryRing && avatar.wasClicked())
+    {
+        DynamicArray<int> owner;
+        owner.push_back(accountId);
+        manager.push(new StoryViewerScreen(manager, owner, 0));
+        return;
     }
 
     // R5 / S1: your stories and highlights, or one highlight in the viewer.
@@ -767,6 +811,26 @@ void ProfileScreen::draw(Rectangle area) const
 
     scroll.beginDraw();
 
+    // S1: the story ring sits OUTSIDE the picture with a small gap, so the
+    // picture keeps its size. The same colours as Home's story row: the
+    // turning brand-colour ring = a story to watch, a thin grey ring = all
+    // seen. (Highlights are separate circles further down the page.)
+    if (hasStoryRing)
+    {
+        Rectangle picture = avatar.getBounds();
+        Vector2 centre = { picture.x + picture.width / 2.0f, picture.y + picture.height / 2.0f };
+        float radius = picture.width / 2.0f;
+        if (storyRingUnseen)
+        {
+            Color ringColours[3] = { Widget::toRaylib(theme.getMarkStem()), Widget::toRaylib(theme.getMarkTop()),
+                                     Widget::toRaylib(theme.getMarkMiddle()) };
+            UiDraw::gradientRing(centre, radius + 4.0f, radius + 7.0f, ringColours, 3, storyRingTurn, 1.0f);
+        }
+        else
+        {
+            DrawRing(centre, radius + 4.0f, radius + 5.5f, 0.0f, 360.0f, 64, Widget::toRaylib(theme.getBorder()));
+        }
+    }
     avatar.draw();
 
     // Counts: posts, followers, following (feature R1), computed by the
