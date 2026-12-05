@@ -1,8 +1,7 @@
 #include "models/PhotoMessage.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 PhotoMessage::PhotoMessage(int chatId, int senderId, const std::string& picture)
     : Message(chatId, senderId),
@@ -10,7 +9,12 @@ PhotoMessage::PhotoMessage(int chatId, int senderId, const std::string& picture)
 {
     if (picture.empty())
     {
-        throw ValidationException("Pick a picture first.");
+        ErrorState::report(ErrorState::VALIDATION, "Pick a picture first.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
     }
     takeNextId();   // all checks passed
 }
@@ -25,19 +29,24 @@ std::uint8_t PhotoMessage::getTypeTag() const
     return TAG_PHOTO;
 }
 
-void PhotoMessage::paint(MessagePainter& painter) const
+void PhotoMessage::paintContent(MessagePainter& painter) const
 {
     painter.paintPicture(imageName);
 }
 
-std::string PhotoMessage::getPreviewText() const
+std::string PhotoMessage::getContentPreview() const
 {
     return "Photo";
 }
 
+void PhotoMessage::clearContent()
+{
+    imageName.clear();
+}
+
 bool PhotoMessage::usesImage(const std::string& name) const
 {
-    return imageName == name;
+    return !imageName.empty() && imageName == name;
 }
 
 std::string PhotoMessage::getImageName() const
@@ -54,9 +63,15 @@ void PhotoMessage::write(std::ostream& out) const
 void PhotoMessage::read(std::istream& in)
 {
     Message::read(in);
-    imageName = BinaryIO::readString(in);
-    if (imageName.empty())
+    if (ErrorState::hasError())
     {
-        throw FileException("messages.dat: a photo message has no picture.");
+        return;
+    }
+    imageName = BinaryIO::readString(in);
+    // Only an unsent photo message may have lost its picture.
+    if (imageName.empty() && !isUnsent())
+    {
+        ErrorState::report(ErrorState::FILE, "messages.dat: a photo message has no picture.");
+        return;
     }
 }

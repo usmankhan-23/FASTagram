@@ -38,6 +38,12 @@ public:
     // are only seen by the two of them. Blocked people's comments are hidden.
     bool canSeeComment(int viewerId, const Post& post, const Comment& comment) const;
 
+    // S1-S4 + R5: may the viewer see this account's stories and highlights?
+    // The owner always; otherwise the SAME rule as the account's posts
+    // (A5: a private account only for approved followers; R4: never across
+    // a block). Every story and highlight screen asks only this.
+    bool canSeeStoriesOf(int viewerId, int ownerId) const;
+
 private:
     const UserManager& users;
     const GroupManager& groups;

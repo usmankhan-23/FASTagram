@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 // PostPainter is the DRAWING CONTEXT that a post draws itself through
 // (handbook section 4, "Where drawing code lives").
@@ -29,7 +29,7 @@ public:
     virtual void showPicture(const std::string& imageName) = 0;
 
     // A carousel: several pictures with arrows and dots.
-    virtual void showPictures(const std::vector<std::string>& imageNames) = 0;
+    virtual void showPictures(const DynamicArray<std::string>& imageNames) = 0;
 
     // A text post: the caption drawn large on a coloured card.
     virtual void showLargeText() = 0;

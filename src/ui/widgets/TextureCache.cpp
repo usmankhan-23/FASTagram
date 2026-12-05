@@ -5,8 +5,8 @@
 #include "core/Theme.h"
 #include "ui/widgets/Widget.h"
 
-std::map<std::string, Texture2D> TextureCache::textures;
-std::map<std::string, bool> TextureCache::failed;
+SortedMap<std::string, Texture2D> TextureCache::textures;
+SortedMap<std::string, bool> TextureCache::failed;
 
 const Texture2D* TextureCache::get(const std::string& imageName)
 {
@@ -14,12 +14,12 @@ const Texture2D* TextureCache::get(const std::string& imageName)
     {
         return nullptr;
     }
-    std::map<std::string, Texture2D>::iterator found = textures.find(imageName);
-    if (found != textures.end())
+    int found = textures.indexOf(imageName);
+    if (found != -1)
     {
-        return &found->second;
+        return &textures.valueAt(static_cast<std::size_t>(found));
     }
-    if (failed.find(imageName) != failed.end())
+    if (failed.contains(imageName))
     {
         return nullptr;   // tried before and failed: do not read the disk every frame
     }
@@ -39,21 +39,20 @@ const Texture2D* TextureCache::get(const std::string& imageName)
 
 void TextureCache::forget(const std::string& imageName)
 {
-    std::map<std::string, Texture2D>::iterator found = textures.find(imageName);
-    if (found != textures.end())
+    int found = textures.indexOf(imageName);
+    if (found != -1)
     {
-        UnloadTexture(found->second);
-        textures.erase(found);
+        UnloadTexture(textures.valueAt(static_cast<std::size_t>(found)));
+        textures.removeAt(static_cast<std::size_t>(found));
     }
-    failed.erase(imageName);
+    failed.remove(imageName);
 }
 
 void TextureCache::unloadAll()
 {
-    std::map<std::string, Texture2D>::iterator item;
-    for (item = textures.begin(); item != textures.end(); ++item)
+    for (std::size_t i = 0; i < textures.size(); i++)
     {
-        UnloadTexture(item->second);
+        UnloadTexture(textures.valueAt(i));
     }
     textures.clear();
     failed.clear();
@@ -113,14 +112,20 @@ bool TextureCache::drawTextureCircle(const Texture2D& texture, Vector2 centre, f
     // raylib cannot cut a texture to a circle directly, so the circle is
     // drawn as thin horizontal strips: each strip is as wide as the circle
     // at that height, and shows the matching strip of the picture.
+    // A picture that is not square (e.g. a tall story picture used as a
+    // highlight cover) uses its centred square part.
+    float side = static_cast<float>(texture.width < texture.height ? texture.width : texture.height);
+    float offsetX = (texture.width - side) / 2.0f;
+    float offsetY = (texture.height - side) / 2.0f;
     int rows = static_cast<int>(radius * 2.0f);
-    float scale = texture.height / (radius * 2.0f);
+    float scale = side / (radius * 2.0f);
     for (int row = 0; row < rows; row++)
     {
         float dy = row + 0.5f - radius;                 // distance from the centre line
         float halfWidth = sqrtf(radius * radius - dy * dy);
         Rectangle destination = { centre.x - halfWidth, centre.y - radius + row, halfWidth * 2.0f, 1.0f };
-        Rectangle source = { (radius - halfWidth) * scale, row * scale, halfWidth * 2.0f * scale, scale };
+        Rectangle source = { offsetX + (radius - halfWidth) * scale, offsetY + row * scale, halfWidth * 2.0f * scale,
+                             scale };
         DrawTexturePro(texture, source, destination, Vector2{ 0.0f, 0.0f }, 0.0f, WHITE);
     }
     return true;

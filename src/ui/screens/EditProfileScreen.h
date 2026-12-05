@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Picture.h"
 #include "ui/screens/Screen.h"
@@ -15,7 +15,7 @@
 //
 // The rules for valid names live in the Account class: the UserManager
 // passes the new values to the account's VALIDATED SETTERS, and a broken
-// rule comes back as a ValidationException shown under the box. Because
+// rule comes back as a validation error shown under the box. Because
 // every screen reads the account from the UserManager, the new name and
 // picture appear everywhere straight away.
 //
@@ -58,7 +58,7 @@ private:
     TextBox bioBox;
     Button saveButton;
     Button cancelButton;
-    std::vector<std::string> avatarChoices;   // "" = initials
+    DynamicArray<std::string> avatarChoices;   // "" = initials
     int avatarChoice;
     float nameTitleY;
     float bioTitleY;

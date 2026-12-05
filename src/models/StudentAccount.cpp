@@ -1,7 +1,7 @@
 #include "models/StudentAccount.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 StudentAccount::StudentAccount(const std::string& username, const std::string& displayName,
                                const std::string& password, const RollNumber& number)
@@ -45,9 +45,14 @@ void StudentAccount::read(std::istream& in)
 {
     Account::read(in);
     std::string text = BinaryIO::readString(in);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     if (!RollNumber::isValid(text))
     {
-        throw FileException("users.dat: a student has a damaged roll number.");
+        ErrorState::report(ErrorState::FILE, "users.dat: a student has a damaged roll number.");
+        return;
     }
     rollNumber = RollNumber(text);
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 // Session remembers WHO IS SIGNED IN for the whole run (features A2 and A7).
 //
@@ -40,10 +40,10 @@ public:
 
     bool isSignedIn() const;
     int getCurrentAccountId() const;
-    const std::vector<int>& getOpenAccountIds() const;
+    const DynamicArray<int>& getOpenAccountIds() const;
     bool isOpen(int accountId) const;
 
 private:
     int currentAccountId;
-    std::vector<int> openAccountIds;
+    DynamicArray<int> openAccountIds;
 };

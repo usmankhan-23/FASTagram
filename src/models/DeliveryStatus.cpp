@@ -1,6 +1,6 @@
 #include "models/DeliveryStatus.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 DeliveryStatus::DeliveryStatus()
     : state(SENT)
@@ -59,7 +59,8 @@ DeliveryStatus DeliveryStatus::fromNumber(std::uint8_t number)
 {
     if (number > SEEN)
     {
-        throw FileException("messages.dat: a message has a damaged delivery status.");
+        ErrorState::report(ErrorState::FILE, "messages.dat: a message has a damaged delivery status.");
+        return DeliveryStatus();
     }
     DeliveryStatus status;
     status.state = static_cast<State>(number);

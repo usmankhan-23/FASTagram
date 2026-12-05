@@ -35,13 +35,18 @@ A layer may include only the layers below it, never the layers above it.
                 Chat, Group, ...
   src/core      Small shared pieces: Serializable, Time, RollNumber,
                 Session, Theme, AppConfig, Picture and the filters,
-                the event/listener classes, exceptions and helpers.
+                the event/listener classes, the ErrorState error channel,
+                the DynamicArray / SortedMap containers and helpers.
                 Core does not use raylib.
 
 Dependency direction: App -> UI -> Services -> Models -> Core.
 
 Each class has its own header and source file, and the file name equals
 the class name.
+
+The one-page class diagram of the main class families (inheritance,
+ownership and the Serializable interface) is FASTagram_Class_Diagram.pdf
+in the project folder.
 
 
 Data files
@@ -53,7 +58,8 @@ first run; it is not part of the Git repository).
           users_index.txt, tags.txt (rebuilt if damaged), activity.log
           (one line per action), export_<username>.txt (profile export)
   Binary: users.dat, follows.dat, posts.dat, comments.dat, messages.dat,
-          notifications.dat, groups.dat
+          notifications.dat, groups.dat, stories.dat (stories, viewers,
+          reactions and highlights; optional - created by the first story)
 
 Binary .dat files start with a header: the text FTG1, a version number
 and a record count. Each record is a one-byte type tag, the record size
@@ -65,8 +71,16 @@ at the end of the frame and everything is saved again on exit. A missing
 or damaged file shows a clear message at startup instead of crashing,
 and the damaged file is not overwritten.
 
-Pictures published by users are copied into resources/images/posts
-(also not part of the Git repository).
+Pictures published by users are copied into resources/images/posts,
+chat pictures into resources/images/chat and story pictures into
+resources/images/stories (none of them part of the Git repository). A
+picture file is deleted only when no post, message, story or highlight
+uses it any more (the ImageStore asks every ImageUser).
+
+File versions: messages.dat is now version 2 (message reactions, the
+"unsent" flag and the message-request state). A version-1 file from the
+submitted program still loads unchanged and is rewritten as version 2 at
+the next save; nothing in it is lost.
 
 
 Sample data and accounts
@@ -82,15 +96,26 @@ Student roll numbers use the campus format iNN-NNNN (for example
 i26-1234); uppercase input is accepted and stored in lowercase.
 
 
-Passwords (security limitation)
--------------------------------
-Passwords are never stored. Each account stores a random salt and a hash
-made with a simple self-written FNV-1a hash repeated 1000 times
-(src/core/PasswordHasher). This is for a LOCAL EDUCATIONAL DEMO ONLY: it
-is NOT secure. FNV-1a is not a cryptographic hash and the data files are
-not encrypted, so anyone with the files could guess passwords quickly.
-A real application must use a proper password-hashing library (bonus
-item B6, not chosen). Do not use a real password in FASTagram.
+Passwords
+---------
+Passwords are never stored. src/core/PasswordHasher derives a key with
+PBKDF2-HMAC-SHA256 (600,000 iterations, a random 16-byte salt from the
+system random generator, a 32-byte key) using Windows CNG (bcrypt.lib,
+part of Windows - no extra library). The stored record names its own
+algorithm, version and iteration count:
+    pbkdf2-sha256$1$600000$<64 hex characters>
+so the cost can be raised later. Comparing keys takes the same time
+whether they match or not (constant-time comparison), and keys are wiped
+from memory after use. A damaged record refuses the login with a clear
+message instead of crashing.
+
+Migration: accounts created by the submitted version still have the old
+FNV-1a record. On the next SUCCESSFUL login the password the user just
+typed is re-hashed with PBKDF2 and stored (users.dat keeps the same
+layout). A wrong password never changes anything. Plaintext passwords are
+never written to the log or the console.
+
+The data files are still not encrypted (bonus B7 not chosen).
 
 
 Drawing design
@@ -120,6 +145,48 @@ object (a bundle of references owned by the Application), which the
 ScreenManager passes to every screen.
 
 
+Stories, highlights and advanced messaging
+------------------------------------------
+Added after the course submission (on its own branch; the submitted
+version is kept as the tag submission-2026-12-03).
+
+  Stories (S1-S4): "Your story" in the row at the top of Home adds a
+    story (Browse computer... or drop a PNG/JPG, preview, Share to story).
+    The row shows people you follow with a colourful ring while they have
+    a story you have not seen. The viewer has progress bars, moves on
+    every 5 seconds (paused while holding the mouse or typing), and goes
+    back / forward with a click on the left / right or the arrow keys.
+    Each story expires exactly 24 hours after it was posted (stored as a
+    real timestamp, so it also expires correctly across restarts).
+    Viewers can react (six reactions, one per person - the same again
+    takes it back) and reply; the reply arrives in the normal chat. The
+    owner sees "Seen by N", the viewer list with reactions, and the
+    "Your stories" screen (Profile > Stories) with time left, views,
+    reactions, replies and Delete. Private accounts and blocks use the
+    same VisibilityRule as posts - a story cannot be opened by guessing
+    its Id.
+  Highlights (R5): add one of your active stories to a new or existing
+    highlight; rename, change cover, remove stories or delete it from the
+    highlight editor. Highlights keep a SNAPSHOT (story Id, picture name,
+    time), so they survive the story's expiry without dangling pointers.
+    They appear as circles on the profile and open in the story viewer.
+  Message reactions and unsend (M4): click a chat bubble (or right-click)
+    to react or, for your own messages, to unsend it for both people.
+  Message requests (M5): a first message to someone who does not follow
+    you is a request. It waits in Messages > Message requests until the
+    person accepts (the same chat becomes normal) or declines (the chat
+    is deleted). Until then only the sender can write.
+  Share a post (I4): the paper-plane button under a post sends it into a
+    chat. Only the post's Id is sent; the bubble shows "Post unavailable"
+    once the post is deleted or hidden, and opens the post otherwise.
+  Notifications: story reactions, story replies, message reactions and
+    message requests create one notification each; while one is unread, a
+    repeat of the same kind from the same person is not added again.
+
+Emoji: the Inter font and raylib cannot draw colour emoji, so the six
+reactions are drawn in code with raylib shapes (ui/widgets/ReactionIcons).
+
+
 Keyboard shortcuts
 ------------------
 Esc       go back / cancel a dialog
@@ -132,7 +199,8 @@ The keys and the matching Settings switches run the same action objects.
 
 External libraries
 ------------------
-raylib only (see build/external/raylib-master/LICENSE).
+raylib only (see build/external/raylib-master/LICENSE). Password hashing
+uses Windows CNG (bcrypt.lib), which is part of Windows itself.
 
 The interface font is Inter (Regular, SemiBold and Bold; SIL Open Font
 License 1.1), stored in resources/fonts together with its licence. If the

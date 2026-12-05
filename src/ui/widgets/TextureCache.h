@@ -1,8 +1,8 @@
 #pragma once
 
-#include <map>
 #include <string>
 
+#include "core/SortedMap.h"
 #include "raylib.h"
 
 // TextureCache owns every picture TEXTURE the UI draws (post pictures,
@@ -21,7 +21,9 @@ class TextureCache
 {
 public:
     // The texture for an image name. Returns nullptr if the file is missing
-    // or cannot be read (the caller then draws a simple placeholder).
+    // or cannot be read (the caller then draws a simple placeholder). Use the
+    // pointer straight away and do not keep it: loading another picture may
+    // move the cached textures.
     static const Texture2D* get(const std::string& imageName);
 
     // Frees one texture (e.g. after its file was deleted) or all of them.
@@ -32,15 +34,16 @@ public:
     // grey placeholder if the picture cannot be loaded.
     static void drawPicture(const std::string& imageName, Rectangle area);
 
-    // Draws a square picture cut to a circle (used by avatars). Returns false
+    // Draws a picture cut to a circle (avatars, highlight covers). Returns false
     // (and draws nothing) if the picture cannot be loaded.
     static bool drawCircle(const std::string& imageName, Vector2 centre, float radius);
 
     // The same for a texture that is NOT in the cache (e.g. a profile picture
-    // previewed before it is saved). The texture must be square.
+    // previewed before it is saved). A picture that is not square uses its
+    // centred square part.
     static bool drawTextureCircle(const Texture2D& texture, Vector2 centre, float radius);
 
 private:
-    static std::map<std::string, Texture2D> textures;
-    static std::map<std::string, bool> failed;   // names that could not be loaded
+    static SortedMap<std::string, Texture2D> textures;
+    static SortedMap<std::string, bool> failed;   // names that could not be loaded
 };

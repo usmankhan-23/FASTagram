@@ -14,13 +14,13 @@ public:
     static const int MAX_PICTURES = 5;
 
     CarouselPost(int authorId, int groupId, const std::string& caption,
-                 const std::vector<std::string>& imageNames);
+                 const DynamicArray<std::string>& imageNames);
     CarouselPost();
 
     std::uint8_t getTypeTag() const override;
     std::string getKindName() const override;
     void paint(PostPainter& painter) const override;
-    std::vector<std::string> getImageNames() const override;
+    DynamicArray<std::string> getImageNames() const override;
 
     int getPageCount() const;
 
@@ -32,5 +32,5 @@ public:
     void read(std::istream& in) override;
 
 private:
-    std::vector<std::string> pictures;
+    DynamicArray<std::string> pictures;
 };

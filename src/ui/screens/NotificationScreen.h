@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/NotificationNavigator.h"
 #include "ui/screens/Screen.h"
@@ -42,6 +42,9 @@ public:
     void openPost(int postId) override;
     void openProfile(int accountId) override;
     void openFollowRequests() override;
+    void openChatWith(int accountId) override;
+    void openMessageRequests() override;
+    void openYourStories() override;
 
 private:
     static const int CLEAR_REQUEST = 1;
@@ -51,19 +54,19 @@ private:
     static Icons::Type iconFor(const std::string& iconName);
 
     // One entry per notification shown (copies for drawing; Id to act on).
-    std::vector<int> notificationIds;
-    std::vector<int> actorIds;
-    std::vector<std::string> texts;
-    std::vector<std::string> iconNames;
-    std::vector<std::string> times;
-    std::vector<bool> unread;
-    std::vector<bool> postUnavailable;   // about a post this viewer cannot open now
-    std::vector<Button> rows;
+    DynamicArray<int> notificationIds;
+    DynamicArray<int> actorIds;
+    DynamicArray<std::string> texts;
+    DynamicArray<std::string> iconNames;
+    DynamicArray<std::string> times;
+    DynamicArray<bool> unread;
+    DynamicArray<bool> postUnavailable;   // about a post this viewer cannot open now
+    DynamicArray<Button> rows;
 
     // Motion: a row the screen has not shown before fades in (seconds since it
     // appeared; starts slightly below 0 for a small stagger). Rows that were
     // already on the list keep a large value, so they do not fade again.
-    std::vector<float> rowAge;
+    DynamicArray<float> rowAge;
     float rowFade(std::size_t row) const;   // 0 = hidden, 1 = fully shown
 
     // The colour of the small badge on the avatar, by kind of notification.

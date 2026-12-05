@@ -2,7 +2,8 @@
 
 AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager& userManager,
                          PostManager& postManager, GroupManager& groupManager,
-                         ChatManager& chatManager, NotificationManager& notificationManager,
+                         ChatManager& chatManager, StoryManager& storyManager,
+                         NotificationManager& notificationManager,
                          SearchEngine& searchEngine, ImageStore& imageStore, TextStore& textStore,
                          const VisibilityRule& visibilityRule, const BadgeManager& badgeManager,
                          UsageClock& clock, BackupController& backupController)
@@ -12,6 +13,7 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
       posts(postManager),
       groups(groupManager),
       chats(chatManager),
+      stories(storyManager),
       notifications(notificationManager),
       search(searchEngine),
       images(imageStore),

@@ -1,8 +1,11 @@
 #include "ui/screens/NotificationScreen.h"
 
 #include "core/Theme.h"
+#include "ui/screens/ChatListScreen.h"
+#include "ui/screens/ChatScreen.h"
 #include "ui/screens/FollowRequestsScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/YourStoriesScreen.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Easing.h"
@@ -35,7 +38,7 @@ void NotificationScreen::refresh()
 
     // Remember which notifications were already on the list, so only NEW
     // ones fade in (marking as read or coming back does not replay it).
-    std::vector<int> shownBefore = notificationIds;
+    DynamicArray<int> shownBefore = notificationIds;
     rowAge.clear();
     int newRows = 0;
 
@@ -48,7 +51,7 @@ void NotificationScreen::refresh()
     postUnavailable.clear();
     rows.clear();
 
-    std::vector<Notification*> list = app.notifications.getNotificationsFor(app.me());
+    DynamicArray<Notification*> list = app.notifications.getNotificationsFor(app.me());
     for (std::size_t i = 0; i < list.size(); i++)
     {
         Notification* notification = list[i];
@@ -108,6 +111,10 @@ Color NotificationScreen::badgeColourFor(const std::string& iconName)
     if (iconName == "check")
     {
         return Widget::toRaylib(theme.getSuccess());
+    }
+    if (iconName == "send")
+    {
+        return Widget::toRaylib(theme.getLink());   // messages are blue, like your chat bubbles
     }
     return Widget::toRaylib(theme.getWarning());
 }
@@ -182,6 +189,38 @@ void NotificationScreen::openFollowRequests()
     manager.push(new FollowRequestsScreen(manager));
 }
 
+// M4 / S4: the existing chat with that person (a normal chat or a request
+// waiting for my answer). A chat is never created from a notification.
+void NotificationScreen::openChatWith(int accountId)
+{
+    AppServices& app = services();
+    DynamicArray<Chat*> chats = app.chats.getChatsFor(app.me());
+    DynamicArray<Chat*> requests = app.chats.getRequestsFor(app.me());
+    for (std::size_t i = 0; i < requests.size(); i++)
+    {
+        chats.push_back(requests[i]);
+    }
+    for (std::size_t i = 0; i < chats.size(); i++)
+    {
+        if (chats[i]->getPartnerOf(app.me()) == accountId)
+        {
+            manager.push(new ChatScreen(manager, chats[i]->getId()));
+            return;
+        }
+    }
+    manager.showToast("This chat is no longer available.");
+}
+
+void NotificationScreen::openMessageRequests()
+{
+    manager.push(new ChatListScreen(manager, true));   // M5 inbox
+}
+
+void NotificationScreen::openYourStories()
+{
+    manager.push(new YourStoriesScreen(manager));
+}
+
 Icons::Type NotificationScreen::iconFor(const std::string& iconName)
 {
     if (iconName == "heart")
@@ -199,6 +238,10 @@ Icons::Type NotificationScreen::iconFor(const std::string& iconName)
     if (iconName == "check")
     {
         return Icons::CHECK;
+    }
+    if (iconName == "send")
+    {
+        return Icons::SEND;
     }
     return Icons::MEGAPHONE;
 }
@@ -245,7 +288,7 @@ void NotificationScreen::update(Rectangle area)
         app.notifications.markRead(id);   // N2
 
         // N1: the notification itself decides what its click does.
-        std::vector<Notification*> list = app.notifications.getNotificationsFor(app.me());
+        DynamicArray<Notification*> list = app.notifications.getNotificationsFor(app.me());
         for (std::size_t n = 0; n < list.size(); n++)
         {
             if (list[n]->getId() == id)
@@ -321,7 +364,7 @@ void NotificationScreen::draw(Rectangle area) const
         float textX = box.x + 64.0f;
         float textWidth = box.width - 64.0f - 28.0f;
         std::string sentence = name + " " + texts[i];
-        std::vector<std::string> lines = Fonts::wrapText(sentence, textWidth, Theme::FONT_CAPTION + 1);
+        DynamicArray<std::string> lines = Fonts::wrapText(sentence, textWidth, Theme::FONT_CAPTION + 1);
         for (std::size_t line = 0; line < lines.size() && line < 2; line++)
         {
             Fonts::drawText(lines[line], textX, box.y + 14.0f + line * 18.0f, Theme::FONT_CAPTION + 1,

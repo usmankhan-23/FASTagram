@@ -10,6 +10,6 @@
 class MessageFactory
 {
 public:
-    // Throws FileException for an unknown tag.
+    // Reports a file error (ErrorState) for an unknown tag.
     static Message* createEmpty(std::uint8_t typeTag);
 };

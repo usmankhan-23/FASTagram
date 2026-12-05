@@ -1,18 +1,23 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "services/FeedOrder.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/ScrollView.h"
+#include "ui/widgets/StoryRow.h"
 
 // HomeScreen (screen 02) is the first tab: the feed (feature F1).
 //   - The newest campus notice is pinned at the top (feature X2).
 //   - Below it, the posts of followed accounts and your own, of every
 //     kind, are drawn by ONE loop through PostCard objects; the loop never
 //     checks which kind a post is.
+//   - S1: the story row is at the very top: "Your story" (with "+" to add
+//     one), then followed people with active stories. It is refilled every
+//     frame from the StoryManager, so a story that expires disappears on the
+//     next frame without a restart (S3).
 //   - Three chips choose the order (feature F4). Each order is a FUNCTOR
 //     object (FeedOrder); the feed just hands the chosen one to the
 //     PostManager, so a new order never changes this screen.
@@ -40,13 +45,18 @@ private:
 
     void refresh();                  // reloads the feed from the PostManager
     void layoutAll(Rectangle area);  // positions the chips and cards
+    void refreshStoryRow();          // S1: fills the row from the StoryManager
+    void openStoriesOf(int accountId);
+
+    StoryRow storyRow;
+    DynamicArray<int> storyOwners;   // the row's order (to move between people)
 
     ScrollView scroll;
     Button sortButtons[ORDER_COUNT];
     FeedOrder* orders[ORDER_COUNT];   // owned
     int selectedOrder;
 
-    std::vector<PostCard> cards;   // the pinned notice (if any) is cards[0]
+    DynamicArray<PostCard> cards;   // the pinned notice (if any) is cards[0]
     bool hasPinnedNotice;
 
     float sortTitleY;

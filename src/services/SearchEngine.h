@@ -1,8 +1,8 @@
 #pragma once
 
-#include <map>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
+#include "core/SortedMap.h"
 
 #include "core/SearchHistory.h"
 
@@ -29,16 +29,16 @@ public:
     SearchEngine(const UserManager& userManager, const PostManager& postManager,
                  const VisibilityRule& visibilityRule);
 
-    std::vector<Account*> findPeople(const std::string& query, int viewerId) const;
-    std::vector<Post*> findPosts(const std::string& query, int viewerId) const;
-    std::vector<std::string> findTags(const std::string& query, int viewerId) const;   // Q2, viewer-aware
+    DynamicArray<Account*> findPeople(const std::string& query, int viewerId) const;
+    DynamicArray<Post*> findPosts(const std::string& query, int viewerId) const;
+    DynamicArray<std::string> findTags(const std::string& query, int viewerId) const;   // Q2, viewer-aware
 
     // Q1: does this account match the query? (also used by the people lists, R3)
     bool matchesPerson(const Account& account, const std::string& query) const;
 
     // Q3: recent searches of one account (newest first).
     void rememberSearch(int accountId, const std::string& query);
-    const std::vector<std::string>& getRecentSearches(int accountId) const;
+    const DynamicArray<std::string>& getRecentSearches(int accountId) const;
     void removeRecentSearch(int accountId, int index);
     void clearRecentSearches(int accountId);
 
@@ -47,7 +47,7 @@ public:
     // follows or has asked to follow, deleted accounts and accounts blocked
     // either way are left out. Ranked by how many of the viewer's followings
     // follow them; equal counts: the smaller account Id first.
-    std::vector<int> suggestPeople(int viewerId, int maxCount) const;
+    DynamicArray<int> suggestPeople(int viewerId, int maxCount) const;
 
     // Q4: how many accounts the viewer follows also follow this account.
     int countFollowedByFollowings(int viewerId, int accountId) const;
@@ -56,5 +56,5 @@ private:
     const UserManager& users;
     const PostManager& posts;
     const VisibilityRule& visibility;
-    std::map<int, SearchHistory> histories;   // Q3: account Id -> its recent searches
+    SortedMap<int, SearchHistory> histories;   // Q3: account Id -> its recent searches
 };

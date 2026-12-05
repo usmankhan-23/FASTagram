@@ -338,7 +338,7 @@ void ScreenManager::deleteScreen(Screen* screen)
     delete screen;
 }
 
-void ScreenManager::closeScreens(std::vector<Screen*>& stack, std::size_t keep)
+void ScreenManager::closeScreens(DynamicArray<Screen*>& stack, std::size_t keep)
 {
     while (stack.size() > keep)
     {
@@ -631,7 +631,7 @@ void ScreenManager::draw(Rectangle column) const
 void ScreenManager::drawStartupError(Rectangle column) const
 {
     const Theme& theme = Theme::current();
-    std::vector<std::string> lines = Fonts::wrapText(startupError, column.width - 80.0f, Theme::FONT_BODY);
+    DynamicArray<std::string> lines = Fonts::wrapText(startupError, column.width - 80.0f, Theme::FONT_BODY);
     float boxHeight = 70.0f + lines.size() * (Theme::FONT_BODY + 6.0f);
     Rectangle box = { column.x + 24.0f, column.y + column.height * 0.25f, column.width - 48.0f, boxHeight };
 

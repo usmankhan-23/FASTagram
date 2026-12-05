@@ -15,4 +15,7 @@ public:
     virtual void openPost(int postId) = 0;
     virtual void openProfile(int accountId) = 0;
     virtual void openFollowRequests() = 0;
+    virtual void openChatWith(int accountId) = 0;   // M4, S4: the chat with that person
+    virtual void openMessageRequests() = 0;         // M5
+    virtual void openYourStories() = 0;             // S2: your active stories and their reactions
 };

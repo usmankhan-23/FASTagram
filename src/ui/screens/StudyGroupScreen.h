@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -38,17 +38,17 @@ private:
     ScrollView scroll;
 
     // My groups
-    std::vector<int> myGroupIds;
-    std::vector<Button> groupChips;
+    DynamicArray<int> myGroupIds;
+    DynamicArray<Button> groupChips;
     Button newGroupButton;
     bool creating;
     TextBox newGroupBox;
     Button createButton;
 
     // Members of the current group (entry i belongs together)
-    std::vector<int> memberIds;
-    std::vector<Button> roleButtons;    // owner: switch Member <-> Moderator
-    std::vector<Button> removeMemberButtons;
+    DynamicArray<int> memberIds;
+    DynamicArray<Button> roleButtons;    // owner: switch Member <-> Moderator
+    DynamicArray<Button> removeMemberButtons;
     TextBox addMemberBox;
     Button addMemberButton;
     Button leaveButton;
@@ -56,9 +56,9 @@ private:
     // Feed of the current group
     TextBox postBox;
     Button postButton;
-    std::vector<int> postIds;
-    std::vector<Button> removePostButtons;
-    std::vector<float> postY;
+    DynamicArray<int> postIds;
+    DynamicArray<Button> removePostButtons;
+    DynamicArray<float> postY;
 
     // Layout results
     float headerY;

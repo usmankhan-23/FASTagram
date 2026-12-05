@@ -28,9 +28,25 @@ static std::string toUtf8(const wchar_t* text)
     return result;
 }
 
-bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath)
+// The other direction: UTF-8 text (FASTagram) to UTF-16 (Windows), for the
+// dialog's title. Also called twice: size first, then the conversion.
+static std::wstring toUtf16(const std::string& text)
+{
+    int characters = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+    if (characters <= 1)
+    {
+        return L"";
+    }
+    std::wstring result(static_cast<std::size_t>(characters), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, &result[0], characters);
+    result.resize(static_cast<std::size_t>(characters - 1));   // drop the final '\0'
+    return result;
+}
+
+bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath, const std::string& title)
 {
     wchar_t fileName[PATH_BUFFER_LENGTH] = { 0 };   // the dialog writes the chosen path here
+    std::wstring wideTitle = toUtf16(title);        // must live until the dialog closes
 
     OPENFILENAMEW dialog = {};                       // every field starts at zero
     dialog.lStructSize = sizeof(dialog);
@@ -39,7 +55,7 @@ bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath)
     dialog.lpstrFilter = L"Pictures (*.png, *.jpg, *.jpeg)\0*.png;*.jpg;*.jpeg\0";
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = PATH_BUFFER_LENGTH;
-    dialog.lpstrTitle = L"Choose a picture for your post";
+    dialog.lpstrTitle = wideTitle.empty() ? nullptr : wideTitle.c_str();   // nullptr = Windows' own "Open"
     // OFN_NOCHANGEDIR is essential: without it Windows changes the program's
     // working folder to the folder the user browsed to, and every relative
     // path in FASTagram ("../data/", fonts, images) would stop working.

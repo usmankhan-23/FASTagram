@@ -18,8 +18,8 @@ FollowRequestsScreen::FollowRequestsScreen(ScreenManager& screenManager)
 {
     // Pending requests first, then the ones declined earlier.
     AppServices& app = services();
-    std::vector<int> pending = app.users.getRequesterIds(app.me());
-    std::vector<int> declined = app.users.getDeclinedIds(app.me());
+    DynamicArray<int> pending = app.users.getRequesterIds(app.me());
+    DynamicArray<int> declined = app.users.getDeclinedIds(app.me());
     for (std::size_t i = 0; i < pending.size(); i++)
     {
         requesterIds.push_back(pending[i]);

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "models/Badge.h"
 #include "services/PostManager.h"
@@ -22,11 +22,11 @@ public:
     BadgeManager(const BadgeManager&) = delete;
     BadgeManager& operator=(const BadgeManager&) = delete;
 
-    const std::vector<Badge*>& getAllBadges() const;
-    std::vector<const Badge*> getEarnedBadges(int accountId) const;
+    const DynamicArray<Badge*>& getAllBadges() const;
+    DynamicArray<const Badge*> getEarnedBadges(int accountId) const;
     int getStreak(int accountId) const;
 
 private:
     const PostManager& posts;
-    std::vector<Badge*> badges;
+    DynamicArray<Badge*> badges;
 };

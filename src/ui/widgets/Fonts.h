@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "raylib.h"
 
@@ -44,7 +44,7 @@ public:
                                bool bold = false);
 
     // Splits text into lines that each fit into maxWidth (breaking at spaces).
-    static std::vector<std::string> wrapText(const std::string& text, float maxWidth,
+    static DynamicArray<std::string> wrapText(const std::string& text, float maxWidth,
                                              int size, bool bold = false);
 
 private:

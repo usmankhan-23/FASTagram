@@ -1,14 +1,16 @@
 #include "models/Chat.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 int Chat::nextId = 1;
+int Chat::loadingVersion = Message::RECORD_VERSION;
 
 Chat::Chat(int firstAccountId, int secondAccountId)
     : id(nextId),
       firstId(firstAccountId),
-      secondId(secondAccountId)
+      secondId(secondAccountId),
+      requestFromId(0)
 {
     nextId++;
 }
@@ -16,7 +18,8 @@ Chat::Chat(int firstAccountId, int secondAccountId)
 Chat::Chat()
     : id(0),
       firstId(0),
-      secondId(0)
+      secondId(0),
+      requestFromId(0)
 {
 }
 
@@ -52,7 +55,7 @@ void Chat::addMessage(Message* message)
     messages.push_back(message);
 }
 
-const std::vector<Message*>& Chat::getMessages() const
+const DynamicArray<Message*>& Chat::getMessages() const
 {
     return messages;
 }
@@ -128,11 +131,54 @@ bool Chat::usesImage(const std::string& imageName) const
     return false;
 }
 
+Message* Chat::findMessage(int messageId) const
+{
+    for (std::size_t i = 0; i < messages.size(); i++)
+    {
+        if (messages[i]->getId() == messageId)
+        {
+            return messages[i];
+        }
+    }
+    return nullptr;
+}
+
+void Chat::startAsRequestFrom(int requesterId)
+{
+    if (messages.empty() && involves(requesterId))
+    {
+        requestFromId = requesterId;
+    }
+}
+
+bool Chat::isRequest() const
+{
+    return requestFromId != 0;
+}
+
+int Chat::getRequestFromId() const
+{
+    return requestFromId;
+}
+
+bool Chat::isRequestTo(int accountId) const
+{
+    return requestFromId != 0 && requestFromId != accountId && involves(accountId);
+}
+
+void Chat::acceptRequest()
+{
+    requestFromId = 0;
+}
+
+// Layout: Id, first account, second account, then (version 2) the Id of the
+// person who started a still-open request (0 = a normal conversation).
 void Chat::write(std::ostream& out) const
 {
     BinaryIO::writeInt32(out, id);
     BinaryIO::writeInt32(out, firstId);
     BinaryIO::writeInt32(out, secondId);
+    BinaryIO::writeInt32(out, requestFromId);
 }
 
 void Chat::read(std::istream& in)
@@ -140,9 +186,21 @@ void Chat::read(std::istream& in)
     id = BinaryIO::readInt32(in);
     firstId = BinaryIO::readInt32(in);
     secondId = BinaryIO::readInt32(in);
-    if (id <= 0 || firstId <= 0 || secondId <= 0 || firstId == secondId)
+    // Version 1 (before M5): every chat was a normal conversation.
+    requestFromId = 0;
+    if (loadingVersion >= 2)
     {
-        throw FileException("messages.dat: a chat record is damaged.");
+        requestFromId = BinaryIO::readInt32(in);
+    }
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    if (id <= 0 || firstId <= 0 || secondId <= 0 || firstId == secondId ||
+        (requestFromId != 0 && requestFromId != firstId && requestFromId != secondId))
+    {
+        ErrorState::report(ErrorState::FILE, "messages.dat: a chat record is damaged.");
+        return;
     }
     if (id >= nextId)
     {
@@ -153,6 +211,11 @@ void Chat::read(std::istream& in)
 int Chat::getNextId()
 {
     return nextId;
+}
+
+void Chat::setLoadingVersion(int version)
+{
+    loadingVersion = version;
 }
 
 void Chat::setNextId(int newNextId)

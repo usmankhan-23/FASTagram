@@ -1,7 +1,7 @@
 #include "ui/screens/ExploreScreen.h"
 
 #include "core/Theme.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/widgets/Avatar.h"
@@ -64,7 +64,7 @@ void ExploreScreen::loadBrowse()
     // Popular tags: the tags with the most posts (simple selection: pick the
     // biggest remaining one, eight times).
     // Only tags this viewer can see posts of (private groups, private accounts, ...).
-    std::vector<std::string> allTags = app.search.findTags("", app.me());
+    DynamicArray<std::string> allTags = app.search.findTags("", app.me());
     popularTags.clear();
     while (static_cast<int>(popularTags.size()) < POPULAR_TAG_COUNT && !allTags.empty())
     {
@@ -86,7 +86,7 @@ void ExploreScreen::loadBrowse()
     }
 
     // F2: public posts (the PostManager applies the visibility rule).
-    std::vector<Post*> posts = app.posts.getExplorePosts(app.me());
+    DynamicArray<Post*> posts = app.posts.getExplorePosts(app.me());
     gridCards.clear();
     tiles.clear();
     for (std::size_t i = 0; i < posts.size(); i++)
@@ -122,24 +122,24 @@ void ExploreScreen::followSuggestion(int index)
 {
     AppServices& app = services();
     int id = suggestedIds[index];
-    try
+    bool following = app.users.follow(app.me(), id);
+    if (ErrorState::hasError())
     {
-        if (app.users.follow(app.me(), id))
-        {
-            suggestionFollowButtons[index].setText("Following");
-            manager.showToast("You now follow " + app.users.getDisplayName(id) + ".");
-        }
-        else
-        {
-            suggestionFollowButtons[index].setText("Requested");   // A5 + R6: a private account
-            manager.showToast("Follow request sent.");
-        }
-        suggestionFollowButtons[index].setEnabled(false);
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
+        return;
     }
-    catch (const ValidationException& problem)
+    if (following)
     {
-        manager.showToast(problem.what());
+        suggestionFollowButtons[index].setText("Following");
+        manager.showToast("You now follow " + app.users.getDisplayName(id) + ".");
     }
+    else
+    {
+        suggestionFollowButtons[index].setText("Requested");   // A5 + R6: a private account
+        manager.showToast("Follow request sent.");
+    }
+    suggestionFollowButtons[index].setEnabled(false);
 }
 
 // Q3: a search counts when it is submitted or one of its results is opened.
@@ -166,7 +166,7 @@ void ExploreScreen::findMatches()
         return;
     }
 
-    std::vector<Account*> people = app.search.findPeople(query, app.me());
+    DynamicArray<Account*> people = app.search.findPeople(query, app.me());
     for (std::size_t i = 0; i < people.size(); i++)
     {
         matchingPeople.push_back(people[i]->getId());
@@ -179,7 +179,7 @@ void ExploreScreen::findMatches()
         resultTagChips.push_back(Button("#" + matchingTags[i], Button::CHIP));
     }
 
-    std::vector<Post*> posts = app.search.findPosts(query, app.me());
+    DynamicArray<Post*> posts = app.search.findPosts(query, app.me());
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         PostCard card;

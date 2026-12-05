@@ -1,8 +1,7 @@
 #include "ui/screens/ProfileScreen.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Theme.h"
-#include "core/ValidationException.h"
 #include "services/ProfileSummary.h"
 #include "ui/screens/ChatScreen.h"
 #include "ui/screens/EditProfileScreen.h"
@@ -13,14 +12,21 @@
 #include "ui/screens/SettingsScreen.h"
 #include "ui/screens/SocietyScreen.h"
 #include "ui/screens/StudyGroupScreen.h"
+#include "ui/screens/StoryViewerScreen.h"
 #include "ui/screens/SwitchAccountScreen.h"
+#include "ui/screens/YourStoriesScreen.h"
+#include "models/Highlight.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/Icons.h"
+#include "ui/widgets/TextureCache.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float AVATAR_SIZE = 88.0f;
 static const float TILE_GAP = 2.0f;
+static const float HIGHLIGHT_SLOT = 76.0f;   // one highlight circle with its title
+static const float HIGHLIGHT_ROW = 88.0f;
 
 ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, bool isOwnTab)
     : Screen(screenManager),
@@ -42,8 +48,18 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, b
       muteButton("Mute", Button::TEXT),
       restrictButton("Restrict", Button::TEXT),
       headerY(0.0f), nameY(0.0f), statsX(0.0f), statsWidth(0.0f),
-      badgesTitleY(0.0f), postsTitleY(0.0f), lockedY(0.0f)
+      badgesTitleY(0.0f), postsTitleY(0.0f), lockedY(0.0f),
+      storiesCircle("", Button::TEXT),
+      highlightsTitleY(-1.0f),
+      highlightsRow({ 0.0f, 0.0f, 0.0f, 0.0f }),
+      highlightsOffset(0.0f),
+      highlightsContentWidth(0.0f),
+      highlightsDragging(false),
+      highlightsDragMoved(false),
+      highlightsDragStartX(0.0f),
+      highlightsDragStartOffset(0.0f)
 {
+    storiesCircle.setTooltip("Your stories and highlights");
     followersButton.setTooltip("See followers");
     followingButton.setTooltip("See who this account follows");
     exportButton.setTooltip("Write a profile summary to a text file (D5)");
@@ -151,7 +167,7 @@ void ProfileScreen::refresh()
     avatar.setImage(account->getAvatarName());
 
     // R1: the account's posts (empty if the visibility rule says no).
-    std::vector<Post*> list = app.posts.getPostsBy(accountId, app.me());
+    DynamicArray<Post*> list = app.posts.getPostsBy(accountId, app.me());
     for (std::size_t i = 0; i < list.size(); i++)
     {
         PostCard card;
@@ -161,8 +177,8 @@ void ProfileScreen::refresh()
     }
 
     // X8: every badge, highlighted if earned (each badge decided for itself).
-    std::vector<const Badge*> earned = app.badges.getEarnedBadges(accountId);
-    const std::vector<Badge*>& all = app.badges.getAllBadges();
+    DynamicArray<const Badge*> earned = app.badges.getEarnedBadges(accountId);
+    const DynamicArray<Badge*>& all = app.badges.getAllBadges();
     for (std::size_t i = 0; i < all.size(); i++)
     {
         bool isEarned = false;
@@ -193,32 +209,35 @@ void ProfileScreen::toggleFollow()
 {
     AppServices& app = services();
     std::string name = app.users.getDisplayName(accountId);
-    try
+    std::string doneMessage;
+    if (app.users.isFollowing(app.me(), accountId))
     {
-        if (app.users.isFollowing(app.me(), accountId))
-        {
-            app.users.unfollow(app.me(), accountId);
-            manager.showToast("You unfollowed " + name);
-        }
-        else if (app.users.hasRequested(app.me(), accountId))
-        {
-            app.users.unfollow(app.me(), accountId);   // cancels the request
-            manager.showToast("Follow request cancelled");
-        }
-        else if (app.users.follow(app.me(), accountId))
-        {
-            // R2: one call updates both accounts and every count.
-            manager.showToast("You are now following " + name);
-        }
-        else
-        {
-            // A5 + R6: a private account must accept a request first.
-            manager.showToast("Follow request sent to " + name);
-        }
+        app.users.unfollow(app.me(), accountId);
+        doneMessage = "You unfollowed " + name;
     }
-    catch (const ValidationException& problem)
+    else if (app.users.hasRequested(app.me(), accountId))
     {
-        manager.showToast(problem.what());
+        app.users.unfollow(app.me(), accountId);   // cancels the request
+        doneMessage = "Follow request cancelled";
+    }
+    else if (app.users.follow(app.me(), accountId))
+    {
+        // R2: one call updates both accounts and every count.
+        doneMessage = "You are now following " + name;
+    }
+    else
+    {
+        // A5 + R6: a private account must accept a request first.
+        doneMessage = "Follow request sent to " + name;
+    }
+    if (ErrorState::hasError())
+    {
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
+    }
+    else
+    {
+        manager.showToast(doneMessage);
     }
     refresh();
 }
@@ -233,7 +252,7 @@ void ProfileScreen::exportSummary(ScreenManager& manager, int accountId)
     {
         return;
     }
-    std::vector<Post*> list = app.posts.getPostsBy(accountId, accountId);
+    DynamicArray<Post*> list = app.posts.getPostsBy(accountId, accountId);
     int likes = 0;
     for (std::size_t i = 0; i < list.size(); i++)
     {
@@ -244,7 +263,7 @@ void ProfileScreen::exportSummary(ScreenManager& manager, int accountId)
                            account->getBio(), app.users.countFollowers(accountId),
                            app.users.countFollowing(accountId), static_cast<int>(list.size()), likes,
                            app.badges.getStreak(accountId));
-    std::vector<const Badge*> earned = app.badges.getEarnedBadges(accountId);
+    DynamicArray<const Badge*> earned = app.badges.getEarnedBadges(accountId);
     for (std::size_t i = 0; i < earned.size(); i++)
     {
         summary.addBadge(earned[i]->getName() + " - " + earned[i]->getDescription());
@@ -255,16 +274,15 @@ void ProfileScreen::exportSummary(ScreenManager& manager, int accountId)
                             std::to_string(list[i]->getLikeCount()) + " likes)");
     }
 
-    try
+    std::string fileName = app.text.exportProfile(summary, account->getUsername());
+    if (ErrorState::hasError())
     {
-        std::string fileName = app.text.exportProfile(summary, account->getUsername());
-        app.events.publish(InteractionEvent(InteractionEvent::PROFILE_EXPORTED, accountId, -1, -1, fileName));
-        manager.showToast("Saved data/" + fileName);
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
+        return;
     }
-    catch (const FileException& problem)
-    {
-        manager.showToast(problem.what());
-    }
+    app.events.publish(InteractionEvent(InteractionEvent::PROFILE_EXPORTED, accountId, -1, -1, fileName));
+    manager.showToast("Saved data/" + fileName);
 }
 
 void ProfileScreen::layout(Rectangle area)
@@ -288,7 +306,7 @@ void ProfileScreen::layout(Rectangle area)
     // Name, username and bio.
     nameY = y;
     y += 26.0f + 20.0f;
-    std::vector<std::string> bioLines = Fonts::wrapText(account->getBio(), width, Theme::FONT_BODY);
+    DynamicArray<std::string> bioLines = Fonts::wrapText(account->getBio(), width, Theme::FONT_BODY);
     y += bioLines.size() * 21.0f + Theme::SPACE_M;
 
     // Badges (feature X8).
@@ -347,6 +365,52 @@ void ProfileScreen::layout(Rectangle area)
         y += 48.0f + Theme::SPACE_S;
     }
 
+    // Highlights row (R5): the same visibility rule as posts and stories.
+    DynamicArray<Highlight*> highlights = services().stories.getHighlightsOf(accountId, services().me());
+    highlightIds.clear();
+    for (std::size_t i = 0; i < highlights.size(); i++)
+    {
+        highlightIds.push_back(highlights[i]->getId());
+    }
+    if (highlightCircles.size() != highlightIds.size())
+    {
+        highlightCircles.clear();
+        for (std::size_t i = 0; i < highlightIds.size(); i++)
+        {
+            highlightCircles.push_back(Button("", Button::TEXT));
+        }
+    }
+    storiesCircle.setVisible(isOwnProfile());
+    highlightsTitleY = -1.0f;
+    std::size_t circleCount = highlightIds.size() + (isOwnProfile() ? 1 : 0);
+    if (circleCount > 0)
+    {
+        y += Theme::SPACE_S;
+        highlightsTitleY = y;
+        y += 26.0f;
+        // One row: circles that do not fit are reached by scrolling sideways.
+        highlightsRow = { x - 4.0f, y, width + 8.0f, HIGHLIGHT_ROW };
+        highlightsContentWidth = circleCount * HIGHLIGHT_SLOT;
+        float maxOffset = highlightsContentWidth - highlightsRow.width;
+        if (maxOffset < 0.0f) maxOffset = 0.0f;
+        if (highlightsOffset > maxOffset) highlightsOffset = maxOffset;
+        if (highlightsOffset < 0.0f) highlightsOffset = 0.0f;
+        for (std::size_t i = 0; i < circleCount; i++)
+        {
+            Rectangle slot = { highlightsRow.x + i * HIGHLIGHT_SLOT - highlightsOffset, y,
+                               HIGHLIGHT_SLOT, HIGHLIGHT_ROW };
+            if (isOwnProfile() && i == 0)
+            {
+                storiesCircle.setBounds(slot);
+            }
+            else
+            {
+                highlightCircles[i - (isOwnProfile() ? 1 : 0)].setBounds(slot);
+            }
+        }
+        y += HIGHLIGHT_ROW;
+    }
+
     // Posts grid (feature R1), or a "private" / "blocked" message.
     y += Theme::SPACE_S;
     postsTitleY = y;
@@ -375,6 +439,63 @@ void ProfileScreen::layout(Rectangle area)
     }
 
     scroll.setContentHeight(y + Theme::SPACE_L - scroll.getContentTop());
+}
+
+// R5: moves the highlights row sideways (same rules as Home's story row).
+// The new offset is used by layout() on the next frame.
+void ProfileScreen::scrollHighlightsRow()
+{
+    if (highlightsTitleY < 0.0f)
+    {
+        highlightsDragging = false;
+        return;   // no row on this profile
+    }
+    Vector2 mouse = GetMousePosition();
+    Rectangle visibleRow = GetCollisionRec(highlightsRow, scroll.getBounds());
+    bool overRow = !menuOpen && CheckCollisionPointRec(mouse, visibleRow);
+
+    // A horizontal wheel / touchpad, or Shift + the normal wheel.
+    if (overRow)
+    {
+        Vector2 wheel = GetMouseWheelMoveV();
+        float sideways = wheel.x;
+        if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT))
+        {
+            sideways += wheel.y;
+        }
+        highlightsOffset -= sideways * 40.0f;
+    }
+
+    // Dragging the row with the mouse.
+    if (overRow && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+    {
+        highlightsDragging = true;
+        highlightsDragMoved = false;
+        highlightsDragStartX = mouse.x;
+        highlightsDragStartOffset = highlightsOffset;
+    }
+    if (highlightsDragging)
+    {
+        float moved = mouse.x - highlightsDragStartX;
+        if (moved > 6.0f || moved < -6.0f)
+        {
+            highlightsDragMoved = true;   // a real drag, not a shaky click
+        }
+        if (highlightsDragMoved)
+        {
+            highlightsOffset = highlightsDragStartOffset - moved;
+        }
+        if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        {
+            highlightsDragging = false;
+        }
+    }
+
+    // Keep the offset inside the row (layout() checks it again).
+    float maxOffset = highlightsContentWidth - highlightsRow.width;
+    if (maxOffset < 0.0f) maxOffset = 0.0f;
+    if (highlightsOffset > maxOffset) highlightsOffset = maxOffset;
+    if (highlightsOffset < 0.0f) highlightsOffset = 0.0f;
 }
 
 void ProfileScreen::update(Rectangle area)
@@ -539,6 +660,40 @@ void ProfileScreen::update(Rectangle area)
     }
     scroll.endInput();
 
+    // The highlights row: scroll it sideways first, then let its circles
+    // react only inside the visible part of the row (circles scrolled out of
+    // the row must not be clickable at the screen's edges).
+    scrollHighlightsRow();
+    if (highlightsTitleY >= 0.0f)
+    {
+        Widget::setInputClip(GetCollisionRec(highlightsRow, scroll.getBounds()));
+        if (storiesCircle.isVisible())
+        {
+            storiesCircle.update();
+        }
+        for (std::size_t i = 0; i < highlightCircles.size(); i++)
+        {
+            highlightCircles[i].update();
+        }
+        Widget::clearInputClip();
+    }
+
+    // R5 / S1: your stories and highlights, or one highlight in the viewer.
+    // (Letting go after dragging the row is not a click.)
+    if (storiesCircle.isVisible() && storiesCircle.wasClicked() && !highlightsDragMoved)
+    {
+        manager.push(new YourStoriesScreen(manager));
+        return;
+    }
+    for (std::size_t i = 0; i < highlightCircles.size() && i < highlightIds.size(); i++)
+    {
+        if (highlightCircles[i].wasClicked() && !highlightsDragMoved)
+        {
+            manager.push(new StoryViewerScreen(manager, highlightIds[i]));
+            return;
+        }
+    }
+
     // ----- React -----
     if (followersButton.wasClicked())
     {
@@ -575,14 +730,15 @@ void ProfileScreen::update(Rectangle area)
     }
     if (!isOwnProfile() && messageButton.wasClicked())
     {
-        try
+        Chat* chat = app.chats.openChat(app.me(), accountId);
+        if (ErrorState::hasError() || chat == nullptr)
         {
-            Chat* chat = app.chats.openChat(app.me(), accountId);
-            manager.push(new ChatScreen(manager, chat->getId()));
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
         }
-        catch (const ValidationException& problem)
+        else
         {
-            manager.showToast(problem.what());
+            manager.push(new ChatScreen(manager, chat->getId()));
         }
     }
     for (std::size_t i = 0; i < tiles.size(); i++)
@@ -651,7 +807,7 @@ void ProfileScreen::draw(Rectangle area) const
         handle += "  -  " + account->getRollNumberText();
     }
     Fonts::drawText(handle, x, nameY + 26.0f, Theme::FONT_META, textMuted);
-    std::vector<std::string> bioLines = Fonts::wrapText(account->getBio(), area.width - Theme::SPACE_L * 2.0f,
+    DynamicArray<std::string> bioLines = Fonts::wrapText(account->getBio(), area.width - Theme::SPACE_L * 2.0f,
                                                         Theme::FONT_BODY);
     for (std::size_t i = 0; i < bioLines.size(); i++)
     {
@@ -730,6 +886,54 @@ void ProfileScreen::draw(Rectangle area) const
             Fonts::drawTextCentred(countText, countPill, Theme::FONT_FINE, WHITE, true);
         }
         Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
+    }
+
+    // Highlights row (R5).
+    if (highlightsTitleY >= 0.0f)
+    {
+        drawSectionTitle("HIGHLIGHTS", x, highlightsTitleY);
+
+        // Circles scrolled sideways out of the row are cut off at its edges.
+        // raylib's scissor areas do not nest, so the scroll view's own clip
+        // is switched on again after the row (scroll.beginDraw()).
+        Rectangle rowClip = GetCollisionRec(highlightsRow, scroll.getBounds());
+        BeginScissorMode(static_cast<int>(rowClip.x), static_cast<int>(rowClip.y),
+                         static_cast<int>(rowClip.width), static_cast<int>(rowClip.height));
+        if (storiesCircle.isVisible())
+        {
+            Rectangle slot = storiesCircle.getBounds();
+            Vector2 centre = { slot.x + slot.width / 2.0f, slot.y + 30.0f };
+            DrawRing(centre, 27.0f, 28.5f, 0.0f, 360.0f, 48, Widget::toRaylib(theme.getBorder()));
+            DrawCircleV(centre, 25.0f, Widget::toRaylib(storiesCircle.isHovered() ? theme.getPrimarySoft()
+                                                                                   : theme.getSurface()));
+            Icons::draw(Icons::PLUS, centre, 20.0f, Widget::toRaylib(theme.getTextMain()));
+            Fonts::drawTextCentred("Stories", { slot.x, slot.y + 64.0f, slot.width, 14.0f }, Theme::FONT_FINE,
+                                   Widget::toRaylib(theme.getTextMain()));
+        }
+        for (std::size_t i = 0; i < highlightCircles.size() && i < highlightIds.size(); i++)
+        {
+            const Highlight* highlight = app.stories.findVisibleHighlight(highlightIds[i], app.me());
+            if (highlight == nullptr)
+            {
+                continue;
+            }
+            Rectangle slot = highlightCircles[i].getBounds();
+            Vector2 centre = { slot.x + slot.width / 2.0f, slot.y + 30.0f };
+            DrawRing(centre, 27.0f, 28.5f, 0.0f, 360.0f, 48, Widget::toRaylib(theme.getBorder()));
+            if (!TextureCache::drawCircle(highlight->getCoverImageName(), centre, 25.0f))
+            {
+                DrawCircleV(centre, 25.0f, Widget::toRaylib(theme.getPrimarySoft()));
+            }
+            if (highlightCircles[i].isHovered())
+            {
+                DrawCircleV(centre, 25.0f, Widget::toRaylib(theme.getOverlay(), 0.15f));
+            }
+            Fonts::drawTextCentred(Fonts::fitText(highlight->getTitle(), slot.width - 4.0f, Theme::FONT_FINE),
+                                   { slot.x, slot.y + 64.0f, slot.width, 14.0f }, Theme::FONT_FINE,
+                                   Widget::toRaylib(theme.getTextMain()));
+        }
+        EndScissorMode();
+        scroll.beginDraw();
     }
 
     // Posts grid or a message.

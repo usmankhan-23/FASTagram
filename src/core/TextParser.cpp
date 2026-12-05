@@ -1,11 +1,11 @@
 #include "core/TextParser.h"
 
-std::vector<std::string> TextParser::findTags(const std::string& text)
+DynamicArray<std::string> TextParser::findTags(const std::string& text)
 {
     return findWordsAfter(text, '#');
 }
 
-std::vector<std::string> TextParser::findMentions(const std::string& text)
+DynamicArray<std::string> TextParser::findMentions(const std::string& text)
 {
     return findWordsAfter(text, '@');
 }
@@ -35,9 +35,9 @@ bool TextParser::isNameCharacter(char c)
     return letter || digit || c == '_' || c == '.';
 }
 
-std::vector<std::string> TextParser::findWordsAfter(const std::string& text, char marker)
+DynamicArray<std::string> TextParser::findWordsAfter(const std::string& text, char marker)
 {
-    std::vector<std::string> words;
+    DynamicArray<std::string> words;
     std::size_t i = 0;
     while (i < text.size())
     {

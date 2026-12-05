@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/PostPainter.h"
 #include "models/Post.h"
@@ -66,7 +66,7 @@ public:
     // --- PostPainter: called by the post's paint() ---
     int getViewerId() const override;
     void showPicture(const std::string& imageName) override;
-    void showPictures(const std::vector<std::string>& imageNames) override;
+    void showPictures(const DynamicArray<std::string>& imageNames) override;
     void showLargeText() override;
     void showPollOption(const std::string& text, int votes, bool isMyVote) override;
     void showNotice(const std::string& title) override;
@@ -82,6 +82,7 @@ public:
 
     // --- What happened this frame ---
     bool wasOpenRequested() const;      // comment icon or "View all comments"
+    bool wasShareRequested() const;     // I4: the paper plane (send the post in a chat)
     bool wasAuthorClicked() const;
     bool wasBodyClicked() const;        // e.g. the pinned notice opens the campus board
     bool wasLikeChanged() const;        // the screen calls PostManager::toggleLike
@@ -125,10 +126,10 @@ private:
     int likeCount;
     bool liked;
     int commentCount;
-    std::vector<std::string> pictures;
+    DynamicArray<std::string> pictures;
     int currentPicture;
-    std::vector<std::string> pollOptions;
-    std::vector<int> pollVotes;
+    DynamicArray<std::string> pollOptions;
+    DynamicArray<int> pollVotes;
     int myVote;               // -1 = not voted yet (also the viewer's event answer, X3)
     std::string eventWhen;    // X3
     int eventCounts[RSVP_COUNT];
@@ -140,6 +141,7 @@ private:
     Avatar avatar;
     Button likeButton;
     Button commentButton;
+    Button shareButton;               // I4
     Button previousButton;
     Button nextButton;
     Button pollButtons[MAX_POLL_OPTIONS];
@@ -152,12 +154,13 @@ private:
     Rectangle bodyArea;
     Rectangle commentLinkArea;
     float actionsY;
-    std::vector<std::string> captionWords;
-    std::vector<Rectangle> captionWordAreas;
+    DynamicArray<std::string> captionWords;
+    DynamicArray<Rectangle> captionWordAreas;
     int captionFontSize;
 
     // Results of this frame
     bool openRequested;
+    bool shareRequested;
     bool authorClicked;
     bool bodyClicked;
     bool likeChanged;

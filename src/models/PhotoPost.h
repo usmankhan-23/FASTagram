@@ -14,7 +14,7 @@ public:
     std::uint8_t getTypeTag() const override;
     std::string getKindName() const override;
     void paint(PostPainter& painter) const override;
-    std::vector<std::string> getImageNames() const override;
+    DynamicArray<std::string> getImageNames() const override;
 
     std::string getImageName() const;
 

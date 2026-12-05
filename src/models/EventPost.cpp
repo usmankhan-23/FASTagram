@@ -1,9 +1,8 @@
 #include "models/EventPost.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/PostPainter.h"
-#include "core/ValidationException.h"
 
 EventPost::EventPost(int authorId, int groupId, const std::string& eventTitle, const Time& when,
                      const std::string& where, const std::string& details)
@@ -14,17 +13,24 @@ EventPost::EventPost(int authorId, int groupId, const std::string& eventTitle, c
 {
     if (eventTitle.empty())
     {
-        throw ValidationException("Give the event a title.");
+        ErrorState::report(ErrorState::VALIDATION, "Give the event a title.");
+        return;
     }
     if (where.empty())
     {
-        throw ValidationException("Say where the event takes place.");
+        ErrorState::report(ErrorState::VALIDATION, "Say where the event takes place.");
+        return;
     }
     checkTextLength(eventTitle, MAX_TITLE_LENGTH, "The title");
     checkTextLength(where, MAX_VENUE_LENGTH, "The venue");
     if (!(Time::now() < when))
     {
-        throw ValidationException("The event must be in the future.");
+        ErrorState::report(ErrorState::VALIDATION, "The event must be in the future.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
     }
     takeNextId();   // all checks passed
 }
@@ -178,13 +184,15 @@ void EventPost::read(std::istream& in)
     if (title.empty() || static_cast<int>(title.size()) > MAX_TITLE_LENGTH || venue.empty() ||
         static_cast<int>(venue.size()) > MAX_VENUE_LENGTH)
     {
-        throw FileException("posts.dat: an event record is damaged.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: an event record is damaged.");
+        return;
     }
 
     std::int32_t count = BinaryIO::readInt32(in);
     if (count < 0 || count > 1000000)
     {
-        throw FileException("posts.dat: an event has a damaged answer count.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: an event has a damaged answer count.");
+        return;
     }
     answerIds.clear();
     answers.clear();
@@ -194,7 +202,8 @@ void EventPost::read(std::istream& in)
         int answer = BinaryIO::readInt32(in);
         if (answer < 0 || answer >= ANSWER_COUNT)
         {
-            throw FileException("posts.dat: an event answer is damaged.");
+            ErrorState::report(ErrorState::FILE, "posts.dat: an event answer is damaged.");
+            return;
         }
         answerIds.push_back(accountId);
         answers.push_back(answer);

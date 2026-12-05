@@ -47,7 +47,7 @@ void SearchHistory::clear()
     entries.clear();
 }
 
-const std::vector<std::string>& SearchHistory::getEntries() const
+const DynamicArray<std::string>& SearchHistory::getEntries() const
 {
     return entries;
 }

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <map>
+#include "core/SortedMap.h"
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/AppConfig.h"
 #include "core/InteractionEvent.h"
@@ -19,7 +19,7 @@ class ProfileSummary;
 //   export_<name>.txt- a profile summary written on request (D5)
 //
 // Text is written with STREAM INSERTION (operator<<), e.g. "out << config;".
-// A damaged file raises a FileException; all of them are caught in one place
+// A damaged file reports a file error (ErrorState); all of them are handled in one place
 // (the Application's startup check, D3).
 //
 // Text files are meant to be read by people, so they are plain and simple.
@@ -33,17 +33,17 @@ public:
     void saveConfig(const AppConfig& config) const;
 
     // users_index.txt, rewritten whenever users.dat is saved.
-    void saveUsersIndex(const std::vector<Account*>& accounts) const;
+    void saveUsersIndex(const DynamicArray<Account*>& accounts) const;
 
     // tags.txt. loadTags returns false if the file is missing; a damaged
-    // file throws FileException (the PostManager then rebuilds it).
-    bool loadTags(std::map<std::string, std::vector<int>>& tagIndex) const;
-    void saveTags(const std::map<std::string, std::vector<int>>& tagIndex) const;
+    // file reports a file error (ErrorState) (the PostManager then rebuilds it).
+    bool loadTags(SortedMap<std::string, DynamicArray<int>>& tagIndex) const;
+    void saveTags(const SortedMap<std::string, DynamicArray<int>>& tagIndex) const;
 
     // activity.log (N3): adds one line at the end of the file.
     void appendActivity(const InteractionEvent& event) const;
     // The last "maxLines" lines, newest first.
-    std::vector<std::string> readRecentActivity(int maxLines) const;
+    DynamicArray<std::string> readRecentActivity(int maxLines) const;
 
     // D5: writes export_<username>.txt and returns its file name.
     std::string exportProfile(const ProfileSummary& summary, const std::string& username) const;

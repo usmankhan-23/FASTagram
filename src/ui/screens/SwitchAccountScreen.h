@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -24,7 +24,7 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    std::vector<Button> rows;
+    DynamicArray<Button> rows;
     Button addAccountButton;
     float listTitleY;
 };

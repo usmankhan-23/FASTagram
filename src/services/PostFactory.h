@@ -15,9 +15,9 @@
 class PostFactory
 {
 public:
-    // Throws ValidationException if the draft breaks a post's rules.
+    // Reports a validation error (ErrorState) if the draft breaks a post's rules.
     static Post* createFromDraft(const PostDraft& draft, int authorId);
 
-    // Throws FileException for an unknown tag.
+    // Reports a file error (ErrorState) for an unknown tag.
     static Post* createEmpty(std::uint8_t typeTag);
 };

@@ -1,6 +1,6 @@
 #include "core/RollNumber.h"
 
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 RollNumber::RollNumber()
     : value("")
@@ -12,7 +12,8 @@ RollNumber::RollNumber(const std::string& text)
 {
     if (!isValid(text))
     {
-        throw ValidationException("Use the campus format, for example i26-1234.");
+        ErrorState::report(ErrorState::VALIDATION, "Use the campus format, for example i26-1234.");
+        return;   // the roll number stays empty
     }
     value = toLowercase(text);
 }

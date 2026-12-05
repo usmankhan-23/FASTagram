@@ -33,7 +33,7 @@ void SwitchAccountScreen::update(Rectangle area)
 {
     // One row button per open account (the Session keeps the list, A7).
     AppServices& app = services();
-    const std::vector<int>& open = app.session.getOpenAccountIds();
+    const DynamicArray<int>& open = app.session.getOpenAccountIds();
     while (rows.size() < open.size())
     {
         rows.push_back(Button("", Button::TEXT));
@@ -90,7 +90,7 @@ void SwitchAccountScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
     AppServices& app = services();
-    const std::vector<int>& open = app.session.getOpenAccountIds();
+    const DynamicArray<int>& open = app.session.getOpenAccountIds();
     drawSectionTitle("OPEN ACCOUNTS", area.x + Theme::SPACE_L, listTitleY);
 
     for (std::size_t i = 0; i < rows.size() && i < open.size(); i++)

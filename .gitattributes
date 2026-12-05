@@ -1,0 +1,8 @@
+# Binary files: Git must never change their line endings.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.ttf binary
+*.dat binary

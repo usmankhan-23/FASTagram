@@ -1,6 +1,6 @@
 #include "ui/widgets/Modal.h"
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Theme.h"
 #include "ui/widgets/Easing.h"
@@ -83,7 +83,7 @@ Rectangle Modal::getCardRect() const
     // Height: padding + title + gap + message + gap + buttons + padding.
     // (The message height depends on the width, which is already known here.)
     float textWidth = width - CARD_PADDING * 2.0f;
-    std::vector<std::string> lines = Fonts::wrapText(message, textWidth, Theme::FONT_BODY);
+    DynamicArray<std::string> lines = Fonts::wrapText(message, textWidth, Theme::FONT_BODY);
     float messageHeight = lines.size() * (Theme::FONT_BODY + 6.0f);
     float height = CARD_PADDING + Theme::FONT_TITLE + 12.0f + messageHeight + 20.0f
                    + Theme::BUTTON_HEIGHT + CARD_PADDING;
@@ -158,7 +158,7 @@ void Modal::draw() const
 
     // The message, wrapped onto as many lines as it needs.
     float textWidth = card.width - CARD_PADDING * 2.0f;
-    std::vector<std::string> lines = Fonts::wrapText(message, textWidth, Theme::FONT_BODY);
+    DynamicArray<std::string> lines = Fonts::wrapText(message, textWidth, Theme::FONT_BODY);
     for (std::size_t i = 0; i < lines.size(); i++)
     {
         Fonts::drawText(lines[i], x, y, Theme::FONT_BODY, toRaylib(theme.getTextMuted()));

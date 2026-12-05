@@ -1,8 +1,7 @@
 #include "models/Post.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 int Post::nextId = 1;
 int Post::loadingVersion = Post::RECORD_VERSION;
@@ -55,9 +54,9 @@ bool Post::isPinned() const
     return false;
 }
 
-std::vector<std::string> Post::getImageNames() const
+DynamicArray<std::string> Post::getImageNames() const
 {
-    return std::vector<std::string>();   // no pictures
+    return DynamicArray<std::string>();   // no pictures
 }
 
 std::string Post::getSearchText() const
@@ -113,13 +112,18 @@ void Post::checkTextLength(const std::string& text, int maxLength, const std::st
 {
     if (static_cast<int>(text.size()) > maxLength)
     {
-        throw ValidationException(what + " is at most " + std::to_string(maxLength) + " characters.");
+        ErrorState::report(ErrorState::VALIDATION, what + " is at most " + std::to_string(maxLength) + " characters.");
+        return;
     }
 }
 
 void Post::setCaption(const std::string& newCaption)
 {
     checkTextLength(newCaption, MAX_CAPTION_LENGTH, "The caption");
+    if (ErrorState::hasError())
+    {
+        return;   // too long: the caption stays as it was
+    }
     caption = newCaption;
 }
 
@@ -142,7 +146,7 @@ void Post::addComment(Comment* comment)
     comments.push_back(comment);
 }
 
-const std::vector<Comment*>& Post::getComments() const
+const DynamicArray<Comment*>& Post::getComments() const
 {
     return comments;
 }
@@ -265,7 +269,8 @@ void Post::read(std::istream& in)
         std::uint8_t pinnedByte = BinaryIO::readUInt8(in);
         if (archivedByte > 1 || pinnedByte > 1 || (archivedByte == 1 && pinnedByte == 1))
         {
-            throw FileException("posts.dat: a post has damaged archive/pin states.");
+            ErrorState::report(ErrorState::FILE, "posts.dat: a post has damaged archive/pin states.");
+            return;
         }
         archived = archivedByte == 1;
         pinnedToProfile = pinnedByte == 1;
@@ -273,7 +278,8 @@ void Post::read(std::istream& in)
 
     if (id <= 0 || authorId <= 0 || static_cast<int>(loadedCaption.size()) > MAX_CAPTION_LENGTH)
     {
-        throw FileException("posts.dat: a post record is damaged.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a post record is damaged.");
+        return;
     }
     caption = loadedCaption;
     if (id >= nextId)

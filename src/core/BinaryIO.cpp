@@ -1,6 +1,6 @@
 #include "core/BinaryIO.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 // ---------------------------------------------------------------------------
 // Private helpers
@@ -10,21 +10,40 @@
 // (for example, writing fails if the disk is full).
 void BinaryIO::writeBytes(std::ostream& out, const char* data, std::size_t count)
 {
+    if (ErrorState::hasFileError())
+    {
+        return;   // writing already failed: the caller will not use this file
+    }
     out.write(data, static_cast<std::streamsize>(count));
     if (!out)
     {
-        throw FileException("Could not write to the file.");
+        ErrorState::report(ErrorState::FILE, "Could not write to the file.");
     }
 }
 
 // Reads exactly "count" bytes. If fewer bytes were available, the file
-// ended too early (it is damaged or cut short), so we throw an exception.
+// ended too early (it is damaged or cut short), so a FILE error is reported.
+// Once a file error is waiting, nothing more is read: the bytes are set to
+// zero, so every later read gives 0, false or "" and the loading code stops
+// without using a damaged size or count.
 void BinaryIO::readBytes(std::istream& in, char* data, std::size_t count)
 {
+    if (ErrorState::hasFileError())
+    {
+        for (std::size_t i = 0; i < count; i++)
+        {
+            data[i] = 0;
+        }
+        return;
+    }
     in.read(data, static_cast<std::streamsize>(count));
     if (!in || in.gcount() != static_cast<std::streamsize>(count))
     {
-        throw FileException("The file ended too early (it may be damaged).");
+        for (std::size_t i = 0; i < count; i++)
+        {
+            data[i] = 0;
+        }
+        ErrorState::report(ErrorState::FILE, "The file ended too early (it may be damaged).");
     }
 }
 
@@ -74,7 +93,8 @@ void BinaryIO::writeString(std::ostream& out, const std::string& text)
     // limit as readString(), so anything we save can always be loaded again.
     if (text.size() > static_cast<std::size_t>(MAX_STRING_LENGTH))
     {
-        throw FileException("The text is too long to be saved.");
+        ErrorState::report(ErrorState::FILE, "The text is too long to be saved.");
+        return;
     }
 
     std::int32_t length = static_cast<std::int32_t>(text.size());
@@ -124,7 +144,8 @@ bool BinaryIO::readBool(std::istream& in)
     {
         return false;
     }
-    throw FileException("The file contains an invalid true/false value.");
+    ErrorState::report(ErrorState::FILE, "The file contains an invalid true/false value.");
+    return false;
 }
 
 std::string BinaryIO::readString(std::istream& in)
@@ -135,7 +156,8 @@ std::string BinaryIO::readString(std::istream& in)
     // A negative or huge length can only come from a damaged file.
     if (length < 0 || length > MAX_STRING_LENGTH)
     {
-        throw FileException("The file contains an invalid text length.");
+        ErrorState::report(ErrorState::FILE, "The file contains an invalid text length.");
+        return "";
     }
 
     // Make a string of the right size, then read the characters into it.

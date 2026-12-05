@@ -1,8 +1,7 @@
 #include "services/AccountFactory.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/RollNumber.h"
-#include "core/ValidationException.h"
 #include "models/AdminAccount.h"
 #include "models/BotAccount.h"
 #include "models/FacultyAccount.h"
@@ -19,7 +18,8 @@ Account* AccountFactory::createEmpty(std::uint8_t typeTag)
     case Account::TAG_ADMIN:   return new AdminAccount();
     case Account::TAG_BOT:     return new BotAccount();
     }
-    throw FileException("users.dat: unknown account type tag " + std::to_string(typeTag) + ".");
+    ErrorState::report(ErrorState::FILE, "users.dat: unknown account type tag " + std::to_string(typeTag) + ".");
+    return nullptr;
 }
 
 Account* AccountFactory::createNew(std::uint8_t typeTag, const std::string& username,
@@ -29,20 +29,41 @@ Account* AccountFactory::createNew(std::uint8_t typeTag, const std::string& user
     switch (typeTag)
     {
     case Account::TAG_STUDENT:
+    {
         if (rollNumberText.empty())
         {
-            throw ValidationException("Students need a roll number.");
+            ErrorState::report(ErrorState::VALIDATION, "Students need a roll number.");
+            return nullptr;
         }
-        // RollNumber checks its own format (throws if wrong).
-        return new StudentAccount(username, displayName, password, RollNumber(rollNumberText));
-    case Account::TAG_FACULTY:
-        return new FacultyAccount(username, displayName, password, "");
-    case Account::TAG_SOCIETY:
-        return new SocietyAccount(username, displayName, password);
-    case Account::TAG_ADMIN:
-        return new AdminAccount(username, displayName, password);
-    case Account::TAG_BOT:
-        return new BotAccount(username, displayName, password);
+        // RollNumber checks its own format (reports an error if wrong).
+        RollNumber rollNumber(rollNumberText);
+        if (ErrorState::hasError())
+        {
+            return nullptr;
+        }
+        return keepIfValid(new StudentAccount(username, displayName, password, rollNumber));
     }
-    throw ValidationException("Please choose an account type.");
+    case Account::TAG_FACULTY:
+        return keepIfValid(new FacultyAccount(username, displayName, password, ""));
+    case Account::TAG_SOCIETY:
+        return keepIfValid(new SocietyAccount(username, displayName, password));
+    case Account::TAG_ADMIN:
+        return keepIfValid(new AdminAccount(username, displayName, password));
+    case Account::TAG_BOT:
+        return keepIfValid(new BotAccount(username, displayName, password));
+    }
+    ErrorState::report(ErrorState::VALIDATION, "Please choose an account type.");
+    return nullptr;
+}
+
+// A constructor that found a broken rule has reported it: the half-made
+// account is deleted here, so an invalid account never leaves the factory.
+Account* AccountFactory::keepIfValid(Account* account)
+{
+    if (ErrorState::hasError())
+    {
+        delete account;
+        return nullptr;
+    }
+    return account;
 }

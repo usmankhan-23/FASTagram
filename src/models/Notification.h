@@ -32,6 +32,10 @@ public:
     static const std::uint8_t TAG_FOLLOW_REQUEST = 7;
     static const std::uint8_t TAG_REQUEST_ACCEPTED = 8;
     static const std::uint8_t TAG_NOTICE = 9;
+    static const std::uint8_t TAG_STORY_REACTION = 10;     // S2
+    static const std::uint8_t TAG_STORY_REPLY = 11;        // S4
+    static const std::uint8_t TAG_MESSAGE_REACTION = 12;   // M4
+    static const std::uint8_t TAG_MESSAGE_REQUEST = 13;    // M5
 
     ~Notification() override;
 
@@ -41,7 +45,7 @@ public:
     virtual std::uint8_t getTypeTag() const = 0;
     // The text after the actor's name, e.g. "liked your post."
     virtual std::string getText() const = 0;
-    // Which icon to draw: "heart", "comment", "user", "megaphone", "check".
+    // Which icon to draw: "heart", "comment", "user", "megaphone", "check", "send".
     virtual std::string getIconName() const = 0;
     // N1: what happens when it is clicked.
     virtual void onClick(NotificationNavigator& navigator) const = 0;

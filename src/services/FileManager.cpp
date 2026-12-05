@@ -4,10 +4,10 @@
 #include <fstream>
 #include <sstream>
 #include <system_error>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Time.h"
 
 // The four characters every FASTagram .dat file starts with.
@@ -16,13 +16,14 @@ static const char MAGIC_TEXT[4] = { 'F', 'T', 'G', '1' };
 
 // D4: the data files a backup holds. The first nine are REQUIRED (a
 // backup without one of them is incomplete); tags.txt can be rebuilt and
-// activity.log only grows, so they are copied when they exist.
-static const int DATA_FILE_COUNT = 11;
+// activity.log only grows, so they are copied when they exist. stories.dat
+// (S1, R5) is optional too: backups made before stories existed have none.
+static const int DATA_FILE_COUNT = 12;
 static const int REQUIRED_FILE_COUNT = 9;
 static const char* DATA_FILES[DATA_FILE_COUNT] = {
     "users.dat", "follows.dat", "groups.dat", "posts.dat", "comments.dat",
     "messages.dat", "notifications.dat", "config.txt", "users_index.txt",
-    "tags.txt", "activity.log"
+    "tags.txt", "activity.log", "stories.dat"
 };
 static const char* RESTORE_MARKER = "restore_pending.txt";
 
@@ -30,9 +31,10 @@ static const char* RESTORE_MARKER = "restore_pending.txt";
 // that write the files hold the same numbers, e.g. follows.dat = version 2.)
 static std::int32_t newestVersionOf(const std::string& fileName)
 {
-    if (fileName == "follows.dat" || fileName == "posts.dat")
+    if (fileName == "follows.dat" || fileName == "posts.dat" || fileName == "messages.dat")
     {
-        return 2;   // follows.dat: Relation Ids; posts.dat: P9 states
+        return 2;   // follows.dat: Relation Ids; posts.dat: P9 states;
+                    // messages.dat: reactions, unsend and requests (M4, M5)
     }
     return FileManager::FILE_VERSION;
 }
@@ -44,15 +46,16 @@ FileManager::FileManager(const std::string& dataFolderPath)
 
 void FileManager::prepareDataFolder() const
 {
-    // std::error_code receives the error instead of the function throwing
-    // its own exception, so we can throw our own clear FileException.
+    // std::error_code receives the error, so we can report our own clear
+    // message (ErrorState) instead.
     std::error_code error;
     std::filesystem::create_directories(dataFolder, error);
 
     if (error)
     {
-        throw FileException("Could not create the data folder '" + dataFolder +
-                            "': " + error.message());
+        ErrorState::report(ErrorState::FILE, "Could not create the data folder '" + dataFolder +
+                           "': " + error.message());
+        return;
     }
 }
 
@@ -73,14 +76,15 @@ std::string FileManager::getBackupFilePath(const std::string& fileName) const
 
 bool FileManager::pathExists(const std::string& path) const
 {
-    // The error_code version does not throw. A path that simply does not
-    // exist is NOT an error (it just returns false); "error" is only set
-    // when the check itself failed.
+    // The error_code version reports problems through "error". A path that
+    // simply does not exist is NOT an error (it just returns false); "error"
+    // is only set when the check itself failed.
     std::error_code error;
     bool exists = std::filesystem::exists(path, error);
     if (error)
     {
-        throw FileException("Could not check the file '" + path + "': " + error.message());
+        ErrorState::report(ErrorState::FILE, "Could not check the file '" + path + "': " + error.message());
+        return false;
     }
     return exists;
 }
@@ -108,7 +112,7 @@ void FileManager::writeRecord(std::ostream& out, std::uint8_t typeTag,
     out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     if (!out)
     {
-        throw FileException("Could not write a record to the data file.");
+        ErrorState::report(ErrorState::FILE, "Could not write a record to the data file.");
     }
 }
 
@@ -119,9 +123,14 @@ std::string FileManager::readRecordBytes(std::istream& in, std::uint8_t& typeTag
 
     // A damaged size could ask for gigabytes; no real record is that big.
     const std::int32_t MAX_RECORD_SIZE = 10000000;
+    if (ErrorState::hasError())
+    {
+        return "";   // the tag or size could not be read
+    }
     if (size < 0 || size > MAX_RECORD_SIZE)
     {
-        throw FileException("A record in the data file has an impossible size.");
+        ErrorState::report(ErrorState::FILE, "A record in the data file has an impossible size.");
+        return "";
     }
 
     std::string bytes(static_cast<std::size_t>(size), '\0');
@@ -130,7 +139,8 @@ std::string FileManager::readRecordBytes(std::istream& in, std::uint8_t& typeTag
         in.read(&bytes[0], size);
         if (in.gcount() != size)
         {
-            throw FileException("The data file ends in the middle of a record (it is too short).");
+            ErrorState::report(ErrorState::FILE, "The data file ends in the middle of a record (it is too short).");
+            return "";
         }
     }
     return bytes;
@@ -141,12 +151,16 @@ void FileManager::readRecordInto(const std::string& bytes, Serializable& record,
 {
     std::istringstream recordIn(bytes, std::ios::binary);
     record.read(recordIn);
+    if (ErrorState::hasError())
+    {
+        return;   // the object found a problem in its own record
+    }
 
     // After reading, nothing may be left over: peek() returns EOF only if
     // the object used every byte of its record.
     if (recordIn.peek() != std::char_traits<char>::eof())
     {
-        throw FileException(fileName + ": a record is longer than its kind expects (damaged file).");
+        ErrorState::report(ErrorState::FILE, fileName + ": a record is longer than its kind expects (damaged file).");
     }
 }
 
@@ -165,7 +179,8 @@ void FileManager::writeHeader(std::ostream& out, std::int32_t recordCount, std::
     // so refuse it before writing anything.
     if (recordCount < 0)
     {
-        throw FileException("Cannot write a header with a negative record count.");
+        ErrorState::report(ErrorState::FILE, "Cannot write a header with a negative record count.");
+        return;
     }
 
     // Write the four magic characters one byte at a time.
@@ -191,24 +206,39 @@ std::int32_t FileManager::readHeader(std::istream& in, std::int32_t newestVersio
     for (int i = 0; i < 4; i++)
     {
         std::uint8_t byte = BinaryIO::readUInt8(in);
+        if (ErrorState::hasError())
+        {
+            return 0;   // the file is too short for a header
+        }
         if (byte != static_cast<std::uint8_t>(MAGIC_TEXT[i]))
         {
-            throw FileException("This is not a FASTagram data file (wrong header).");
+            ErrorState::report(ErrorState::FILE, "This is not a FASTagram data file (wrong header).");
+            return 0;
         }
     }
 
     // 2. The version must be one this program understands (1 to newestVersion).
     version = BinaryIO::readInt32(in);
+    if (ErrorState::hasError())
+    {
+        return 0;
+    }
     if (version < 1 || version > newestVersion)
     {
-        throw FileException("The data file has an unsupported version number.");
+        ErrorState::report(ErrorState::FILE, "The data file has an unsupported version number.");
+        return 0;
     }
 
     // 3. A record count can never be negative.
     std::int32_t recordCount = BinaryIO::readInt32(in);
+    if (ErrorState::hasError())
+    {
+        return 0;
+    }
     if (recordCount < 0)
     {
-        throw FileException("The data file has an invalid record count.");
+        ErrorState::report(ErrorState::FILE, "The data file has an invalid record count.");
+        return 0;
     }
 
     return recordCount;
@@ -246,33 +276,50 @@ void FileManager::replaceWithTempFile(const std::string& fileName) const
     std::error_code error;
 
     // The new data must exist before we touch the old file.
-    if (!pathExists(tempPath))
+    bool tempExists = pathExists(tempPath);
+    if (ErrorState::hasError())
     {
-        throw FileException("Cannot save '" + fileName + "': the temporary file is missing.");
+        return;
+    }
+    if (!tempExists)
+    {
+        ErrorState::report(ErrorState::FILE, "Cannot save '" + fileName + "': the temporary file is missing.");
+        return;
     }
 
     // Step 1: remove an old backup so that Step 2 has a free name to use.
-    if (pathExists(backupPath))
+    bool backupExists = pathExists(backupPath);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    if (backupExists)
     {
         std::filesystem::remove(backupPath, error);
         if (error)
         {
-            throw FileException("Cannot save '" + fileName +
-                                "': could not remove the old backup: " + error.message());
+            ErrorState::report(ErrorState::FILE, "Cannot save '" + fileName +
+                               "': could not remove the old backup: " + error.message());
+            return;
         }
     }
 
     // Step 2: move the current file out of the way (only if it exists;
     // the very first save has no old file).
     bool hadOldFile = pathExists(realPath);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     if (hadOldFile)
     {
         std::filesystem::rename(realPath, backupPath, error);
         if (error)
         {
             // Nothing has changed yet: the old file is still in place.
-            throw FileException("Cannot save '" + fileName +
-                                "': could not back up the old file: " + error.message());
+            ErrorState::report(ErrorState::FILE, "Cannot save '" + fileName +
+                               "': could not back up the old file: " + error.message());
+            return;
         }
     }
 
@@ -291,11 +338,13 @@ void FileManager::replaceWithTempFile(const std::string& fileName) const
             {
                 // The old data is still safe in the .bak file, and
                 // restoreMissingFilesFromBackups() will put it back at the next start.
-                throw FileException("Cannot save '" + fileName + "': " + problem +
-                                    " (the previous data is kept in the backup file)");
+                ErrorState::report(ErrorState::FILE, "Cannot save '" + fileName + "': " + problem +
+                                   " (the previous data is kept in the backup file)");
+                return;
             }
         }
-        throw FileException("Cannot save '" + fileName + "': " + problem);
+        ErrorState::report(ErrorState::FILE, "Cannot save '" + fileName + "': " + problem);
+        return;
     }
 
     // Step 4: the save worked, so the backup is no longer needed.
@@ -313,14 +362,25 @@ void FileManager::restoreBackupIfNeeded(const std::string& fileName) const
 
     // Only act when the real file is missing AND a backup exists.
     // If the real file exists, it is the newest good data, so we leave it.
-    if (!pathExists(realPath) && pathExists(backupPath))
+    bool realExists = pathExists(realPath);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    bool backupExists = pathExists(backupPath);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    if (!realExists && backupExists)
     {
         std::error_code error;
         std::filesystem::rename(backupPath, realPath, error);
         if (error)
         {
-            throw FileException("Could not restore the backup of '" + fileName +
-                                "': " + error.message());
+            ErrorState::report(ErrorState::FILE, "Could not restore the backup of '" + fileName +
+                               "': " + error.message());
+            return;
         }
     }
 }
@@ -332,18 +392,19 @@ void FileManager::restoreMissingFilesFromBackups() const
     std::filesystem::directory_iterator folder(dataFolder, error);
     if (error)
     {
-        throw FileException("Could not read the data folder '" + dataFolder +
-                            "': " + error.message());
+        ErrorState::report(ErrorState::FILE, "Could not read the data folder '" + dataFolder +
+                           "': " + error.message());
+        return;
     }
 
     // First collect the names, then restore. Renaming files while still
     // walking through the same folder could confuse the iterator.
-    std::vector<std::string> backedUpFiles;
+    DynamicArray<std::string> backedUpFiles;
 
     // A default-constructed directory_iterator means "the end of the folder".
     // We use a plain while loop (instead of a range-for loop) so that we can
-    // pass "error" when moving to the next entry; the range-for version would
-    // throw a std::filesystem error instead of giving us a FileException.
+    // pass "error" when moving to the next entry; the range-for version could
+    // not report a problem that way.
     std::filesystem::directory_iterator endOfFolder;
     while (folder != endOfFolder)
     {
@@ -352,8 +413,9 @@ void FileManager::restoreMissingFilesFromBackups() const
         bool isFile = entry.is_regular_file(error);
         if (error)
         {
-            throw FileException("Could not read the data folder '" + dataFolder +
-                                "': " + error.message());
+            ErrorState::report(ErrorState::FILE, "Could not read the data folder '" + dataFolder +
+                               "': " + error.message());
+            return;
         }
 
         // Example: "posts.dat.bak" has the extension ".bak" and the
@@ -361,31 +423,27 @@ void FileManager::restoreMissingFilesFromBackups() const
         std::filesystem::path path = entry.path();
         if (isFile && path.extension() == ".bak")
         {
-            // Converting a file name to std::string can fail for unusual
-            // characters. Like every other file problem, this is reported
-            // as a FileException so the startup code can show it.
-            try
-            {
-                backedUpFiles.push_back(path.stem().string());
-            }
-            catch (const std::system_error& problem)
-            {
-                throw FileException("Could not read a backup file name in the data folder '" +
-                                    dataFolder + "': " + problem.what());
-            }
+            // u8string() gives the name as UTF-8 text; unlike string() it
+            // cannot fail for unusual characters.
+            backedUpFiles.push_back(path.stem().u8string());
         }
 
         folder.increment(error);
         if (error)
         {
-            throw FileException("Could not read the data folder '" + dataFolder +
-                                "': " + error.message());
+            ErrorState::report(ErrorState::FILE, "Could not read the data folder '" + dataFolder +
+                               "': " + error.message());
+            return;
         }
     }
 
     for (const std::string& fileName : backedUpFiles)
     {
         restoreBackupIfNeeded(fileName);
+        if (ErrorState::hasError())
+        {
+            return;
+        }
     }
 }
 
@@ -413,7 +471,8 @@ std::string FileManager::makeNewBackupFolder(const std::string& kind) const
     std::filesystem::create_directories(getBackupsRoot(), error);   // data/backups itself may exist already
     if (error)
     {
-        throw FileException("Could not create the backups folder: " + error.message());
+        ErrorState::report(ErrorState::FILE, "Could not create the backups folder: " + error.message());
+        return "";
     }
 
     std::string base = std::to_string(Time::now().getSeconds()) + "_" + kind;
@@ -427,7 +486,8 @@ std::string FileManager::makeNewBackupFolder(const std::string& kind) const
         bool madeNewFolder = std::filesystem::create_directory(getBackupFolderPath(name), error);
         if (error)
         {
-            throw FileException("Could not create the backup folder: " + error.message());
+            ErrorState::report(ErrorState::FILE, "Could not create the backup folder: " + error.message());
+            return "";
         }
         if (madeNewFolder)
         {
@@ -435,7 +495,8 @@ std::string FileManager::makeNewBackupFolder(const std::string& kind) const
         }
         // The name is taken: try the next one.
     }
-    throw FileException("Could not find a free name for the backup folder.");
+    ErrorState::report(ErrorState::FILE, "Could not find a free name for the backup folder.");
+    return "";
 }
 
 // Copies every data file that exists into a backup folder.
@@ -445,7 +506,12 @@ void FileManager::copyDataFilesInto(const std::string& folderName) const
     for (int i = 0; i < DATA_FILE_COUNT; i++)
     {
         std::string fileName = DATA_FILES[i];
-        if (!fileExists(fileName))
+        bool exists = fileExists(fileName);
+        if (ErrorState::hasError())
+        {
+            return;
+        }
+        if (!exists)
         {
             continue;
         }
@@ -454,7 +520,8 @@ void FileManager::copyDataFilesInto(const std::string& folderName) const
                                    std::filesystem::copy_options::overwrite_existing, error);
         if (error)
         {
-            throw FileException("Could not copy " + fileName + ": " + error.message());
+            ErrorState::report(ErrorState::FILE, "Could not copy " + fileName + ": " + error.message());
+            return;
         }
     }
 }
@@ -464,32 +531,43 @@ std::string FileManager::createBackup() const
     // A backup of incomplete data would be useless, so check first.
     for (int i = 0; i < REQUIRED_FILE_COUNT; i++)
     {
-        if (!fileExists(DATA_FILES[i]))
+        bool exists = fileExists(DATA_FILES[i]);
+        if (ErrorState::hasError())
         {
-            throw FileException(std::string("Cannot make a backup: ") + DATA_FILES[i] + " is missing.");
+            return "";
+        }
+        if (!exists)
+        {
+            ErrorState::report(ErrorState::FILE, std::string("Cannot make a backup: ") + DATA_FILES[i] + " is missing.");
+            return "";
         }
     }
 
     std::string name = makeNewBackupFolder("backup");
-    try
+    if (ErrorState::hasError())
     {
-        copyDataFilesInto(name);
+        return "";
+    }
+    copyDataFilesInto(name);
+    if (!ErrorState::hasError())
+    {
         validateBackup(name);   // the copy itself must be complete and readable
     }
-    catch (const FileException&)
+    if (ErrorState::hasError())
     {
-        // Never leave a half-made backup behind.
+        // Never leave a half-made backup behind. The error stays reported.
         std::error_code ignored;
         std::filesystem::remove_all(getBackupFolderPath(name), ignored);
-        throw;
+        return "";
     }
     return name;
 }
 
-std::vector<std::string> FileManager::listBackups() const
+DynamicArray<std::string> FileManager::listBackups() const
 {
-    std::vector<std::string> names;
-    if (!pathExists(getBackupsRoot()))
+    DynamicArray<std::string> names;
+    bool rootExists = pathExists(getBackupsRoot());
+    if (ErrorState::hasError() || !rootExists)
     {
         return names;
     }
@@ -506,7 +584,8 @@ std::vector<std::string> FileManager::listBackups() const
     }
     if (error)
     {
-        throw FileException("Could not read the backups folder: " + error.message());
+        ErrorState::report(ErrorState::FILE, "Could not read the backups folder: " + error.message());
+        return names;
     }
 
     // Newest first. The names start with the time in seconds (always the
@@ -531,20 +610,33 @@ void FileManager::validateBackup(const std::string& backupName) const
     if (backupName.empty() || backupName.find('/') != std::string::npos ||
         backupName.find('\\') != std::string::npos || backupName.find("..") != std::string::npos)
     {
-        throw FileException("That is not a valid backup name.");
+        ErrorState::report(ErrorState::FILE, "That is not a valid backup name.");
+        return;
     }
     std::string folder = getBackupFolderPath(backupName);
-    if (!pathExists(folder))
+    bool folderExists = pathExists(folder);
+    if (ErrorState::hasError())
     {
-        throw FileException("The backup " + backupName + " does not exist.");
+        return;
+    }
+    if (!folderExists)
+    {
+        ErrorState::report(ErrorState::FILE, "The backup " + backupName + " does not exist.");
+        return;
     }
 
     // 1. Complete: every required file is there.
     for (int i = 0; i < REQUIRED_FILE_COUNT; i++)
     {
-        if (!pathExists(folder + DATA_FILES[i]))
+        bool exists = pathExists(folder + DATA_FILES[i]);
+        if (ErrorState::hasError())
         {
-            throw FileException(std::string("The backup is incomplete: ") + DATA_FILES[i] + " is missing.");
+            return;
+        }
+        if (!exists)
+        {
+            ErrorState::report(ErrorState::FILE, std::string("The backup is incomplete: ") + DATA_FILES[i] + " is missing.");
+            return;
         }
     }
 
@@ -559,25 +651,27 @@ void FileManager::validateBackup(const std::string& backupName) const
         std::ifstream in(folder + fileName, std::ios::binary);
         if (!in)
         {
-            throw FileException("The backup's " + fileName + " cannot be opened.");
+            ErrorState::report(ErrorState::FILE, "The backup's " + fileName + " cannot be opened.");
+            return;
         }
-        try
+        std::int32_t version = 0;
+        std::int32_t count = readHeader(in, newestVersionOf(fileName), version);
+        for (std::int32_t r = 0; r < count && !ErrorState::hasError(); r++)
         {
-            std::int32_t version = 0;
-            std::int32_t count = readHeader(in, newestVersionOf(fileName), version);
-            for (std::int32_t r = 0; r < count; r++)
-            {
-                std::uint8_t tag = 0;
-                readRecordBytes(in, tag);
-            }
-            if (in.peek() != std::char_traits<char>::eof())
-            {
-                throw FileException("there are extra bytes after the last record.");
-            }
+            std::uint8_t tag = 0;
+            readRecordBytes(in, tag);
         }
-        catch (const FileException& problem)
+        if (!ErrorState::hasError() && in.peek() != std::char_traits<char>::eof())
         {
-            throw FileException("The backup's " + fileName + " is damaged: " + problem.what());
+            ErrorState::report(ErrorState::FILE, "there are extra bytes after the last record.");
+        }
+        if (ErrorState::hasError())
+        {
+            // The same message as before: which file, and what is wrong with it.
+            std::string problem = ErrorState::getMessage();
+            ErrorState::clear();
+            ErrorState::report(ErrorState::FILE, "The backup's " + fileName + " is damaged: " + problem);
+            return;
         }
     }
 }
@@ -585,12 +679,17 @@ void FileManager::validateBackup(const std::string& backupName) const
 void FileManager::scheduleRestore(const std::string& backupName) const
 {
     validateBackup(backupName);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     std::ofstream out(getTempFilePath(RESTORE_MARKER));
     out << backupName << "\n";
     out.close();
     if (!out)
     {
-        throw FileException("Could not schedule the restore.");
+        ErrorState::report(ErrorState::FILE, "Could not schedule the restore.");
+        return;
     }
     replaceWithTempFile(RESTORE_MARKER);
 }
@@ -613,7 +712,7 @@ void FileManager::cancelScheduledRestore() const
     std::filesystem::remove(getFilePath(RESTORE_MARKER), error);
     if (error)
     {
-        throw FileException("Could not cancel the scheduled restore: " + error.message());
+        ErrorState::report(ErrorState::FILE, "Could not cancel the scheduled restore: " + error.message());
     }
 }
 
@@ -625,8 +724,20 @@ void FileManager::copyBackupIntoData(const std::string& folderPath) const
     for (int i = 0; i < DATA_FILE_COUNT; i++)
     {
         std::string fileName = DATA_FILES[i];
-        if (!pathExists(folderPath + fileName))
+        bool exists = pathExists(folderPath + fileName);
+        if (ErrorState::hasError())
         {
+            return;
+        }
+        if (!exists)
+        {
+            // A backup from before stories existed restores "no stories":
+            // the current stories.dat (already kept in the safety copy) goes.
+            if (fileName == "stories.dat")
+            {
+                std::error_code ignored;
+                std::filesystem::remove(getFilePath(fileName), ignored);
+            }
             continue;
         }
         std::error_code error;
@@ -634,39 +745,55 @@ void FileManager::copyBackupIntoData(const std::string& folderPath) const
                                    std::filesystem::copy_options::overwrite_existing, error);
         if (error)
         {
-            throw FileException("Could not copy " + fileName + " from the backup: " + error.message());
+            ErrorState::report(ErrorState::FILE, "Could not copy " + fileName + " from the backup: " + error.message());
+            return;
         }
         replaceWithTempFile(fileName);
+        if (ErrorState::hasError())
+        {
+            return;
+        }
     }
 }
 
 std::string FileManager::applyRestore(const std::string& backupName) const
 {
     validateBackup(backupName);
+    if (ErrorState::hasError())
+    {
+        return "";
+    }
 
     // 1. Keep the current data safe first.
     std::string safetyName = makeNewBackupFolder("before-restore");
+    if (ErrorState::hasError())
+    {
+        return "";
+    }
     copyDataFilesInto(safetyName);
+    if (ErrorState::hasError())
+    {
+        return "";
+    }
 
     // 2. Copy the backup in. If anything fails, put the safety copy back.
-    try
+    copyBackupIntoData(getBackupFolderPath(backupName));
+    if (ErrorState::hasError())
     {
-        copyBackupIntoData(getBackupFolderPath(backupName));
-    }
-    catch (const FileException& problem)
-    {
-        try
+        std::string problem = ErrorState::getMessage();
+        ErrorState::clear();
+        copyBackupIntoData(getBackupFolderPath(safetyName));
+        if (ErrorState::hasError())
         {
-            copyBackupIntoData(getBackupFolderPath(safetyName));
+            ErrorState::clear();
+            ErrorState::report(ErrorState::FILE, std::string("The restore failed (") + problem +
+                               ") and the previous data could not be put back automatically. It is kept in data/backups/" +
+                               safetyName + ".");
+            return "";
         }
-        catch (const FileException&)
-        {
-            throw FileException(std::string("The restore failed (") + problem.what() +
-                                ") and the previous data could not be put back automatically. It is kept in data/backups/" +
-                                safetyName + ".");
-        }
-        throw FileException(std::string("The restore failed (") + problem.what() +
-                            "). Your previous data was put back.");
+        ErrorState::report(ErrorState::FILE, std::string("The restore failed (") + problem +
+                           "). Your previous data was put back.");
+        return "";
     }
     return safetyName;
 }

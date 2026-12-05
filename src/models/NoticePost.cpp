@@ -1,8 +1,7 @@
 #include "models/NoticePost.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 NoticePost::NoticePost(int authorId, const std::string& noticeTitle, const std::string& body)
     : Post(authorId, NO_GROUP, body),
@@ -10,13 +9,19 @@ NoticePost::NoticePost(int authorId, const std::string& noticeTitle, const std::
 {
     if (noticeTitle.empty())
     {
-        throw ValidationException("A notice needs a title.");
+        ErrorState::report(ErrorState::VALIDATION, "A notice needs a title.");
+        return;
     }
     if (body.empty())
     {
-        throw ValidationException("Write the notice text.");
+        ErrorState::report(ErrorState::VALIDATION, "Write the notice text.");
+        return;
     }
     checkTextLength(noticeTitle, MAX_TITLE_LENGTH, "The title");
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
+    }
     takeNextId();   // all checks passed
 }
 
@@ -72,6 +77,7 @@ void NoticePost::read(std::istream& in)
     title = BinaryIO::readString(in);
     if (title.empty())
     {
-        throw FileException("posts.dat: a notice has no title.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a notice has no title.");
+        return;
     }
 }

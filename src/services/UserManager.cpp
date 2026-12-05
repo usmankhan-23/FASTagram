@@ -1,12 +1,12 @@
 #include "services/UserManager.h"
 
 #include <fstream>
+#include <iostream>
 #include <sstream>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/RollNumber.h"
 #include "core/TextParser.h"
-#include "core/ValidationException.h"
 #include "services/AccountFactory.h"
 
 UserManager::UserManager(EventHub& eventHub)
@@ -35,31 +35,42 @@ UserManager::~UserManager()
 
 bool UserManager::loadAccounts(const FileManager& files)
 {
-    if (!files.fileExists("users.dat"))
+    bool fileFound = files.fileExists("users.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("users.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open users.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open users.dat.");
+        return false;
     }
 
     int count = files.readHeader(in);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     for (int i = 0; i < count; i++)
     {
         // Tag -> FACTORY makes the right class -> the object reads itself.
         std::uint8_t tag = 0;
         std::string bytes = files.readRecordBytes(in, tag);
-        Account* account = AccountFactory::createEmpty(tag);
-        try
+        if (ErrorState::hasError())
         {
-            files.readRecordInto(bytes, *account, "users.dat");
+            return false;
         }
-        catch (const FileException&)
+        Account* account = AccountFactory::createEmpty(tag);
+        if (account == nullptr)
+        {
+            return false;   // unknown tag: the factory reported it
+        }
+        files.readRecordInto(bytes, *account, "users.dat");
+        if (ErrorState::hasError())
         {
             delete account;   // do not leak the half-read object
-            throw;            // pass the same exception on
+            return false;
         }
         accounts.push_back(account);
     }
@@ -68,49 +79,57 @@ bool UserManager::loadAccounts(const FileManager& files)
 
 bool UserManager::loadRelations(const FileManager& files)
 {
-    if (!files.fileExists("follows.dat"))
+    bool fileFound = files.fileExists("follows.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("follows.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open follows.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open follows.dat.");
+        return false;
     }
 
     // The header says which layout the records use (version 1 or 2).
     std::int32_t version = 0;
     int count = files.readHeader(in, RELATIONS_FILE_VERSION, version);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
         std::string bytes = files.readRecordBytes(in, tag);
+        if (ErrorState::hasError())
+        {
+            return false;
+        }
         if (tag != Relation::TAG_RELATION)
         {
-            throw FileException("follows.dat: unknown record tag.");
+            ErrorState::report(ErrorState::FILE, "follows.dat: unknown record tag.");
+            return false;
         }
         Relation* relation = new Relation();
-        try
+        if (version == RELATIONS_FILE_VERSION)
         {
-            if (version == RELATIONS_FILE_VERSION)
+            files.readRecordInto(bytes, *relation, "follows.dat");   // current layout
+        }
+        else
+        {
+            // Version 1: read the old layout; the relation gets a new Id.
+            std::istringstream recordIn(bytes, std::ios::binary);
+            relation->readVersion1(recordIn);
+            if (!ErrorState::hasError() && recordIn.peek() != std::char_traits<char>::eof())
             {
-                files.readRecordInto(bytes, *relation, "follows.dat");   // current layout
-            }
-            else
-            {
-                // Version 1: read the old layout; the relation gets a new Id.
-                std::istringstream recordIn(bytes, std::ios::binary);
-                relation->readVersion1(recordIn);
-                if (recordIn.peek() != std::char_traits<char>::eof())
-                {
-                    throw FileException("follows.dat: a record is longer than its kind expects (damaged file).");
-                }
+                ErrorState::report(ErrorState::FILE, "follows.dat: a record is longer than its kind expects (damaged file).");
             }
         }
-        catch (const FileException&)
+        if (ErrorState::hasError())
         {
-            delete relation;
-            throw;
+            delete relation;   // do not leak the half-read object
+            return false;
         }
 
         // Relations of accounts that no longer exist are dropped.
@@ -145,9 +164,18 @@ void UserManager::saveAccounts(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write users.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write users.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a record could not be written: keep the old file
     }
     files.replaceWithTempFile("users.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     accountsChanged = false;
 }
 
@@ -162,9 +190,18 @@ void UserManager::saveRelations(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write follows.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write follows.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;
     }
     files.replaceWithTempFile("follows.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     relationsChanged = false;
 }
 
@@ -195,11 +232,13 @@ void UserManager::checkUnique(const std::string& username, const std::string& ro
         }
         if (accounts[i]->getUsername() == wanted)
         {
-            throw ValidationException("That username is already taken.");
+            ErrorState::report(ErrorState::VALIDATION, "That username is already taken.");
+            return;
         }
         if (!wantedRoll.empty() && accounts[i]->getRollNumberText() == wantedRoll)
         {
-            throw ValidationException("An account with this roll number already exists.");
+            ErrorState::report(ErrorState::VALIDATION, "An account with this roll number already exists.");
+            return;
         }
     }
 }
@@ -215,9 +254,17 @@ Account* UserManager::signUp(std::uint8_t typeTag, const std::string& username,
         roll = rollNumberText;
     }
     checkUnique(username, roll, -1);
+    if (ErrorState::hasError())
+    {
+        return nullptr;
+    }
 
     // The factory picks the class; the class checks its own rules.
     Account* account = AccountFactory::createNew(typeTag, username, displayName, password, roll);
+    if (account == nullptr)
+    {
+        return nullptr;   // a rule was broken: the factory reported it
+    }
     accounts.push_back(account);
     accountsChanged = true;
 
@@ -228,12 +275,54 @@ Account* UserManager::signUp(std::uint8_t typeTag, const std::string& username,
 
 int UserManager::logIn(const std::string& username, const std::string& password)
 {
+    if (password.empty())
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Please enter your password.");
+        return 0;
+    }
     Account* account = findByUsername(username);
     // The same message for both mistakes, so nobody can find out which
     // usernames exist by trying.
-    if (account == nullptr || !account->checkPassword(password))
+    if (account == nullptr)
     {
-        throw ValidationException("Wrong username or password.");
+        ErrorState::report(ErrorState::VALIDATION, "Wrong username or password.");
+        return 0;
+    }
+    PasswordHasher::Result result = account->verifyPassword(password);
+    if (result == PasswordHasher::DAMAGED)
+    {
+        // Never guess with a record that cannot be read: say so clearly
+        // instead of pretending the password was wrong.
+        std::cout << "[FASTagram] The password record of account " << account->getId()
+                  << " is damaged or uses an unknown format." << std::endl;
+        ErrorState::report(ErrorState::VALIDATION,
+                           "This account's sign-in data is damaged. Restore a backup (Settings) to sign in.");
+        return 0;
+    }
+    if (result != PasswordHasher::MATCH)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Wrong username or password.");
+        return 0;
+    }
+
+    // B6 migration: an old FNV-1a record is replaced by a PBKDF2 record now
+    // that the password is known to be right. If that fails, the log-in still
+    // works with the old record and the upgrade is tried again next time.
+    if (account->needsPasswordUpgrade())
+    {
+        account->upgradePasswordRecord(password);
+        if (ErrorState::hasError())
+        {
+            std::cout << "[FASTagram] Could not upgrade a password record: "
+                      << ErrorState::getMessage() << std::endl;
+            ErrorState::clear();
+        }
+        else
+        {
+            accountsChanged = true;   // saved at the end of this frame (D1)
+            std::cout << "[FASTagram] Password storage of account " << account->getId()
+                      << " upgraded to PBKDF2-HMAC-SHA256." << std::endl;
+        }
     }
     events.publish(InteractionEvent(InteractionEvent::LOGGED_IN, account->getId(), -1, -1, ""));
     return account->getId();
@@ -268,7 +357,7 @@ Account* UserManager::findByUsername(const std::string& username) const
     return nullptr;
 }
 
-const std::vector<Account*>& UserManager::getAccounts() const
+const DynamicArray<Account*>& UserManager::getAccounts() const
 {
     return accounts;
 }
@@ -294,12 +383,25 @@ void UserManager::updateProfile(int accountId, const std::string& displayName,
 
     // Check every value first, so a mistake changes NOTHING.
     std::string cleanName = Account::cleanUsername(username);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     Account::checkDisplayName(displayName);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     if (static_cast<int>(bio.size()) > Account::MAX_BIO_LENGTH)
     {
-        throw ValidationException("The bio is at most 150 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "The bio is at most 150 characters.");
+        return;
     }
     checkUnique(cleanName, "", accountId);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
 
     account->setDisplayName(displayName);
     account->setUsername(cleanName);
@@ -314,6 +416,10 @@ void UserManager::changePassword(int accountId, const std::string& newPassword)
     if (account != nullptr)
     {
         account->setPassword(newPassword);
+        if (ErrorState::hasError())
+        {
+            return;
+        }
         accountsChanged = true;
     }
 }
@@ -324,6 +430,10 @@ void UserManager::setAvatar(int accountId, const std::string& imageName)
     if (account != nullptr)
     {
         account->setAvatarName(imageName);
+        if (ErrorState::hasError())
+        {
+            return;
+        }
         accountsChanged = true;
         events.publish(InteractionEvent(InteractionEvent::PROFILE_EDITED, accountId, -1, -1, "avatar"));
     }
@@ -342,7 +452,7 @@ void UserManager::setPrivate(int accountId, bool makePrivate)
     // A public account has no reason to keep people waiting.
     if (!makePrivate)
     {
-        std::vector<int> requesters = getRequesterIds(accountId);
+        DynamicArray<int> requesters = getRequesterIds(accountId);
         for (std::size_t i = 0; i < requesters.size(); i++)
         {
             acceptRequest(accountId, requesters[i]);
@@ -446,7 +556,8 @@ bool UserManager::follow(int fromId, int toId)
     }
     if (isBlockedEitherWay(fromId, toId))
     {
-        throw ValidationException("You cannot follow this account.");
+        ErrorState::report(ErrorState::VALIDATION, "You cannot follow this account.");
+        return false;
     }
     if (isFollowing(fromId, toId))
     {
@@ -521,9 +632,9 @@ bool UserManager::hasRequested(int fromId, int toId) const
     return findRelation(Relation::REQUEST, fromId, toId) != nullptr;
 }
 
-std::vector<int> UserManager::getFollowerIds(int accountId) const
+DynamicArray<int> UserManager::getFollowerIds(int accountId) const
 {
-    std::vector<int> ids;
+    DynamicArray<int> ids;
     for (std::size_t i = 0; i < relations.size(); i++)
     {
         if (relations[i]->getKind() == Relation::FOLLOW && relations[i]->getToId() == accountId)
@@ -534,9 +645,9 @@ std::vector<int> UserManager::getFollowerIds(int accountId) const
     return ids;
 }
 
-std::vector<int> UserManager::getFollowingIds(int accountId) const
+DynamicArray<int> UserManager::getFollowingIds(int accountId) const
 {
-    std::vector<int> ids;
+    DynamicArray<int> ids;
     for (std::size_t i = 0; i < relations.size(); i++)
     {
         if (relations[i]->getKind() == Relation::FOLLOW && relations[i]->getFromId() == accountId)
@@ -547,9 +658,9 @@ std::vector<int> UserManager::getFollowingIds(int accountId) const
     return ids;
 }
 
-std::vector<int> UserManager::getRequesterIds(int accountId) const
+DynamicArray<int> UserManager::getRequesterIds(int accountId) const
 {
-    std::vector<int> ids;
+    DynamicArray<int> ids;
     for (std::size_t i = 0; i < relations.size(); i++)
     {
         if (relations[i]->getKind() == Relation::REQUEST && relations[i]->getToId() == accountId)
@@ -560,9 +671,9 @@ std::vector<int> UserManager::getRequesterIds(int accountId) const
     return ids;
 }
 
-std::vector<int> UserManager::getDeclinedIds(int accountId) const
+DynamicArray<int> UserManager::getDeclinedIds(int accountId) const
 {
-    std::vector<int> ids;
+    DynamicArray<int> ids;
     for (std::size_t i = 0; i < relations.size(); i++)
     {
         if (relations[i]->getKind() == Relation::DECLINED && relations[i]->getToId() == accountId)

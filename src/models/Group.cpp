@@ -1,8 +1,7 @@
 #include "models/Group.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 int Group::nextId = 1;
 
@@ -16,11 +15,13 @@ Group::Group(Kind groupKind, const std::string& groupName, const std::string& gr
 {
     if (groupName.empty())
     {
-        throw ValidationException("Give the group a name.");
+        ErrorState::report(ErrorState::VALIDATION, "Give the group a name.");
+        return;
     }
     if (static_cast<int>(groupName.size()) > MAX_NAME_LENGTH)
     {
-        throw ValidationException("Group names are at most 40 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Group names are at most 40 characters.");
+        return;
     }
     // In a study group, the creator is the first member and the owner.
     if (kind == STUDY)
@@ -72,7 +73,7 @@ int Group::getOwnerId() const
     return ownerId;
 }
 
-const std::vector<int>& Group::getMemberIds() const
+const DynamicArray<int>& Group::getMemberIds() const
 {
     return memberIds;
 }
@@ -182,7 +183,8 @@ void Group::read(std::istream& in)
     if (id <= 0 || name.empty() || count < 0 || count > 100000 ||
         (kindNumber != SOCIETY && kindNumber != STUDY))
     {
-        throw FileException("groups.dat: a group record is damaged.");
+        ErrorState::report(ErrorState::FILE, "groups.dat: a group record is damaged.");
+        return;
     }
     kind = static_cast<Kind>(kindNumber);
     memberIds.clear();

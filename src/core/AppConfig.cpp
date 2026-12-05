@@ -1,6 +1,6 @@
 #include "core/AppConfig.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 AppConfig::AppConfig()
     : darkMode(true),
@@ -61,13 +61,13 @@ void AppConfig::setUsageLimitMinutes(int minutes)
 
 int AppConfig::getNextId(const std::string& kind) const
 {
-    // map::find returns end() if the key is not in the map.
-    std::map<std::string, int>::const_iterator found = nextIds.find(kind);
-    if (found == nextIds.end())
+    // indexOf returns -1 if the key is not in the map.
+    int found = nextIds.indexOf(kind);
+    if (found == -1)
     {
         return 1;
     }
-    return found->second;
+    return nextIds.valueAt(static_cast<std::size_t>(found));
 }
 
 void AppConfig::setNextId(const std::string& kind, int nextId)
@@ -79,14 +79,16 @@ int AppConfig::toNumber(const std::string& name, const std::string& text)
 {
     if (text.empty() || text.size() > 9)
     {
-        throw FileException("config.txt: \"" + name + "\" needs a number.");
+        ErrorState::report(ErrorState::FILE, "config.txt: \"" + name + "\" needs a number.");
+        return 0;
     }
     int number = 0;
     for (std::size_t i = 0; i < text.size(); i++)
     {
         if (text[i] < '0' || text[i] > '9')
         {
-            throw FileException("config.txt: \"" + name + "\" needs a number, not \"" + text + "\".");
+            ErrorState::report(ErrorState::FILE, "config.txt: \"" + name + "\" needs a number, not \"" + text + "\".");
+            return 0;
         }
         number = number * 10 + (text[i] - '0');
     }
@@ -108,10 +110,10 @@ std::ostream& operator<<(std::ostream& out, const AppConfig& config)
     out << "window_height=" << config.windowHeight << "\n";
     out << "usage_limit_minutes=" << config.usageLimitMinutes << "\n";
 
-    std::map<std::string, int>::const_iterator item;
-    for (item = config.nextIds.begin(); item != config.nextIds.end(); ++item)
+    // Key order (sorted), as before.
+    for (std::size_t i = 0; i < config.nextIds.size(); i++)
     {
-        out << "next_" << item->first << "_id=" << item->second << "\n";
+        out << "next_" << config.nextIds.keyAt(i) << "_id=" << config.nextIds.valueAt(i) << "\n";
     }
     return out;
 }
@@ -134,7 +136,8 @@ std::istream& operator>>(std::istream& in, AppConfig& config)
         std::size_t equals = line.find('=');
         if (equals == std::string::npos)
         {
-            throw FileException("config.txt: the line \"" + line + "\" has no '='.");
+            ErrorState::report(ErrorState::FILE, "config.txt: the line \"" + line + "\" has no '='.");
+            return in;
         }
         std::string name = line.substr(0, equals);
         std::string value = line.substr(equals + 1);
@@ -143,27 +146,48 @@ std::istream& operator>>(std::istream& in, AppConfig& config)
         {
             if (value != "light" && value != "dark")
             {
-                throw FileException("config.txt: theme must be light or dark.");
+                ErrorState::report(ErrorState::FILE, "config.txt: theme must be light or dark.");
+                return in;
             }
             config.darkMode = value == "dark";
         }
         else if (name == "window_width")
         {
-            config.setWindowSize(AppConfig::toNumber(name, value), config.windowHeight);
+            int number = AppConfig::toNumber(name, value);
+            if (ErrorState::hasError())
+            {
+                return in;   // not a number: stop reading, change nothing more
+            }
+            config.setWindowSize(number, config.windowHeight);
         }
         else if (name == "window_height")
         {
-            config.setWindowSize(config.windowWidth, AppConfig::toNumber(name, value));
+            int number = AppConfig::toNumber(name, value);
+            if (ErrorState::hasError())
+            {
+                return in;
+            }
+            config.setWindowSize(config.windowWidth, number);
         }
         else if (name == "usage_limit_minutes")
         {
-            config.usageLimitMinutes = AppConfig::toNumber(name, value);
+            int number = AppConfig::toNumber(name, value);
+            if (ErrorState::hasError())
+            {
+                return in;
+            }
+            config.usageLimitMinutes = number;
         }
         else if (name.size() > 8 && name.substr(0, 5) == "next_" && name.substr(name.size() - 3) == "_id")
         {
             // "next_post_id" -> kind "post"
             std::string kind = name.substr(5, name.size() - 8);
-            config.nextIds[kind] = AppConfig::toNumber(name, value);
+            int number = AppConfig::toNumber(name, value);
+            if (ErrorState::hasError())
+            {
+                return in;
+            }
+            config.nextIds[kind] = number;
         }
         // Unknown names are ignored, so an older program can read a newer file.
     }

@@ -26,7 +26,7 @@ public:
     bool canRemoveMembers() const;         // moderators and the owner
 
     std::uint8_t toNumber() const;
-    static GroupRole fromNumber(std::uint8_t number);   // throws FileException for a bad number
+    static GroupRole fromNumber(std::uint8_t number);   // reports a file error (ErrorState) for a bad number
 
 private:
     Kind kind;

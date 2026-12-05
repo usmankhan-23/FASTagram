@@ -2,9 +2,8 @@
 
 #include <fstream>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/TextParser.h"
-#include "core/ValidationException.h"
 #include "services/NewestFirstOrder.h"
 #include "services/PostFactory.h"
 
@@ -36,34 +35,43 @@ PostManager::~PostManager()
 
 bool PostManager::loadPosts(const FileManager& files)
 {
-    if (!files.fileExists("posts.dat"))
+    bool fileFound = files.fileExists("posts.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("posts.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open posts.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open posts.dat.");
+        return false;
     }
     std::int32_t version = 0;
     int count = files.readHeader(in, POSTS_FILE_VERSION, version);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     // P9: every post reads its record in the layout of this file's version.
     Post::setLoadingVersion(version);
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
         Post* post = nullptr;
-        try
+        std::string bytes = files.readRecordBytes(in, tag);
+        if (!ErrorState::hasError())
         {
-            std::string bytes = files.readRecordBytes(in, tag);
             post = PostFactory::createEmpty(tag);   // the factory resolves the tag
+        }
+        if (post != nullptr)
+        {
             files.readRecordInto(bytes, *post, "posts.dat");
         }
-        catch (const FileException&)
+        if (ErrorState::hasError())
         {
-            delete post;
+            delete post;   // do not leak the half-read object (nullptr is fine)
             Post::setLoadingVersion(Post::RECORD_VERSION);
-            throw;
+            return false;
         }
         posts.push_back(post);
     }
@@ -77,33 +85,41 @@ bool PostManager::loadPosts(const FileManager& files)
 
 bool PostManager::loadComments(const FileManager& files)
 {
-    if (!files.fileExists("comments.dat"))
+    bool fileFound = files.fileExists("comments.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("comments.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open comments.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open comments.dat.");
+        return false;
     }
     int count = files.readHeader(in);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
         std::string bytes = files.readRecordBytes(in, tag);
+        if (ErrorState::hasError())
+        {
+            return false;
+        }
         if (tag != Comment::TAG_COMMENT)
         {
-            throw FileException("comments.dat: unknown record tag.");
+            ErrorState::report(ErrorState::FILE, "comments.dat: unknown record tag.");
+            return false;
         }
         Comment* comment = new Comment();
-        try
-        {
-            files.readRecordInto(bytes, *comment, "comments.dat");
-        }
-        catch (const FileException&)
+        files.readRecordInto(bytes, *comment, "comments.dat");
+        if (ErrorState::hasError())
         {
             delete comment;
-            throw;
+            return false;
         }
 
         // Attach it to its post, or to its parent comment. Comments are
@@ -142,14 +158,23 @@ void PostManager::savePosts(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write posts.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write posts.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a record could not be written: keep the old file
     }
     files.replaceWithTempFile("posts.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     postsChanged = false;
 }
 
 // Puts a comment and then all its replies (parents first) into "list".
-static void collectComments(const Comment* comment, std::vector<const Comment*>& list)
+static void collectComments(const Comment* comment, DynamicArray<const Comment*>& list)
 {
     list.push_back(comment);
     for (std::size_t i = 0; i < comment->getReplies().size(); i++)
@@ -160,7 +185,7 @@ static void collectComments(const Comment* comment, std::vector<const Comment*>&
 
 void PostManager::saveComments(const FileManager& files)
 {
-    std::vector<const Comment*> all;
+    DynamicArray<const Comment*> all;
     for (std::size_t p = 0; p < posts.size(); p++)
     {
         for (std::size_t c = 0; c < posts[p]->getComments().size(); c++)
@@ -178,25 +203,34 @@ void PostManager::saveComments(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write comments.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write comments.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;
     }
     files.replaceWithTempFile("comments.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     commentsChanged = false;
 }
 
 bool PostManager::loadTags(const TextStore& textStore)
 {
-    try
-    {
-        if (textStore.loadTags(tagIndex))
-        {
-            removeArchivedFromTagIndex();   // P9: an older tags.txt may still list them
-            return true;
-        }
-    }
-    catch (const FileException&)
+    bool loaded = textStore.loadTags(tagIndex);
+    if (ErrorState::hasFileError())
     {
         // A damaged tags.txt is not a disaster: it is rebuilt from the posts.
+        ErrorState::clear();
+        loaded = false;
+    }
+    if (loaded)
+    {
+        removeArchivedFromTagIndex();   // P9: an older tags.txt may still list them
+        return true;
     }
     rebuildTagIndex();
     return false;
@@ -206,21 +240,21 @@ bool PostManager::loadTags(const TextStore& textStore)
 // are left without posts). Marks tags.txt for saving if anything changed.
 void PostManager::removeArchivedFromTagIndex()
 {
-    std::map<std::string, std::vector<int>> cleaned;
+    SortedMap<std::string, DynamicArray<int>> cleaned;
     bool removedSomething = false;
-    std::map<std::string, std::vector<int>>::const_iterator item;
-    for (item = tagIndex.begin(); item != tagIndex.end(); ++item)
+    for (std::size_t t = 0; t < tagIndex.size(); t++)
     {
-        for (std::size_t i = 0; i < item->second.size(); i++)
+        const DynamicArray<int>& ids = tagIndex.valueAt(t);
+        for (std::size_t i = 0; i < ids.size(); i++)
         {
-            Post* post = findPost(item->second[i]);
+            Post* post = findPost(ids[i]);
             if (post != nullptr && post->isArchived())
             {
                 removedSomething = true;
             }
             else
             {
-                cleaned[item->first].push_back(item->second[i]);
+                cleaned[tagIndex.keyAt(t)].push_back(ids[i]);
             }
         }
     }
@@ -264,7 +298,7 @@ void PostManager::rebuildTagIndex()
             continue;
         }
         // The ONE text parser (P6) finds the tags.
-        std::vector<std::string> tags = TextParser::findTags(posts[i]->getSearchText());
+        DynamicArray<std::string> tags = TextParser::findTags(posts[i]->getSearchText());
         for (std::size_t t = 0; t < tags.size(); t++)
         {
             tagIndex[tags[t]].push_back(posts[i]->getId());
@@ -282,23 +316,30 @@ Post* PostManager::createPost(int authorId, const PostDraft& draft)
     Account* author = users.findAccount(authorId);
     if (author == nullptr)
     {
-        throw ValidationException("Please sign in first.");
+        ErrorState::report(ErrorState::VALIDATION, "Please sign in first.");
+        return nullptr;
     }
     // X2: the ACCOUNT is asked (polymorphism), not checked by type.
     if (draft.kind == PostDraft::NOTICE && !author->canPostNotice())
     {
-        throw ValidationException("Only Faculty, Society and Admin accounts can post notices.");
+        ErrorState::report(ErrorState::VALIDATION, "Only Faculty, Society and Admin accounts can post notices.");
+        return nullptr;
     }
     if (draft.groupId != Post::NO_GROUP)
     {
         Group* group = groups.findGroup(draft.groupId);
         if (group == nullptr || !group->getRoleOf(authorId).canPost())
         {
-            throw ValidationException("Only members can post in this group.");
+            ErrorState::report(ErrorState::VALIDATION, "Only members can post in this group.");
+            return nullptr;
         }
     }
 
-    Post* post = PostFactory::createFromDraft(draft, authorId);   // may throw
+    Post* post = PostFactory::createFromDraft(draft, authorId);   // may report a broken rule
+    if (post == nullptr)
+    {
+        return nullptr;
+    }
     posts.push_back(post);
     postsChanged = true;
     rebuildTagIndex();
@@ -315,7 +356,7 @@ Post* PostManager::createPost(int authorId, const PostDraft& draft)
 
 void PostManager::publishMentions(const std::string& text, int authorId, int postId)
 {
-    std::vector<std::string> names = TextParser::findMentions(text);
+    DynamicArray<std::string> names = TextParser::findMentions(text);
     for (std::size_t i = 0; i < names.size(); i++)
     {
         Account* mentioned = users.findByUsername(names[i]);
@@ -338,12 +379,12 @@ Post* PostManager::findPost(int postId) const
     return nullptr;
 }
 
-const std::vector<Post*>& PostManager::getAllPosts() const
+const DynamicArray<Post*>& PostManager::getAllPosts() const
 {
     return posts;
 }
 
-void PostManager::sortPosts(std::vector<Post*>& list, const FeedOrder& order)
+void PostManager::sortPosts(DynamicArray<Post*>& list, const FeedOrder& order)
 {
     // Insertion sort: take each post and move it left while the ORDER
     // (a functor) says it should come before its neighbour.
@@ -360,9 +401,9 @@ void PostManager::sortPosts(std::vector<Post*>& list, const FeedOrder& order)
     }
 }
 
-std::vector<Post*> PostManager::getHomeFeed(int viewerId, const FeedOrder& order) const
+DynamicArray<Post*> PostManager::getHomeFeed(int viewerId, const FeedOrder& order) const
 {
-    std::vector<Post*> feed;
+    DynamicArray<Post*> feed;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         Post* post = posts[i];
@@ -383,7 +424,7 @@ std::vector<Post*> PostManager::getHomeFeed(int viewerId, const FeedOrder& order
 
 Post* PostManager::getPinnedNotice(int viewerId) const
 {
-    std::vector<Post*> notices = getNotices(viewerId);
+    DynamicArray<Post*> notices = getNotices(viewerId);
     if (notices.empty())
     {
         return nullptr;
@@ -391,9 +432,9 @@ Post* PostManager::getPinnedNotice(int viewerId) const
     return notices[0];
 }
 
-std::vector<Post*> PostManager::getNotices(int viewerId) const
+DynamicArray<Post*> PostManager::getNotices(int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         if (posts[i]->isPinned() && visibility.canSeePost(viewerId, *posts[i]))
@@ -405,11 +446,11 @@ std::vector<Post*> PostManager::getNotices(int viewerId) const
     return list;
 }
 
-std::vector<EventPost*> PostManager::getEvents(int viewerId) const
+DynamicArray<EventPost*> PostManager::getEvents(int viewerId) const
 {
     Time now = Time::now();
-    std::vector<EventPost*> upcoming;
-    std::vector<EventPost*> started;
+    DynamicArray<EventPost*> upcoming;
+    DynamicArray<EventPost*> started;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         // Only posts with the event tag are events, so the cast is safe.
@@ -455,7 +496,7 @@ std::vector<EventPost*> PostManager::getEvents(int viewerId) const
 
 EventPost* PostManager::getNextEventBy(int authorId, int viewerId) const
 {
-    std::vector<EventPost*> list = getEvents(viewerId);
+    DynamicArray<EventPost*> list = getEvents(viewerId);
     Time now = Time::now();
     for (std::size_t i = 0; i < list.size(); i++)
     {
@@ -469,9 +510,9 @@ EventPost* PostManager::getNextEventBy(int authorId, int viewerId) const
     return nullptr;
 }
 
-std::vector<Post*> PostManager::getLostAndFound(int viewerId) const
+DynamicArray<Post*> PostManager::getLostAndFound(int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         if (posts[i]->getTypeTag() == Post::TAG_LOST_FOUND && !posts[i]->isArchived() &&
@@ -484,9 +525,9 @@ std::vector<Post*> PostManager::getLostAndFound(int viewerId) const
     return list;
 }
 
-std::vector<Post*> PostManager::getExplorePosts(int viewerId) const
+DynamicArray<Post*> PostManager::getExplorePosts(int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         Post* post = posts[i];
@@ -506,9 +547,9 @@ std::vector<Post*> PostManager::getExplorePosts(int viewerId) const
     return list;
 }
 
-std::vector<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
+DynamicArray<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     if (!visibility.canSeePostsOf(viewerId, authorId))
     {
         return list;   // private or blocked: nothing
@@ -525,7 +566,7 @@ std::vector<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
     sortPosts(list, NewestFirstOrder());
 
     // P9: the posts pinned to the profile come first (each part stays newest first).
-    std::vector<Post*> pinnedFirst;
+    DynamicArray<Post*> pinnedFirst;
     for (std::size_t i = 0; i < list.size(); i++)
     {
         if (list[i]->isPinnedToProfile())
@@ -543,9 +584,9 @@ std::vector<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
     return pinnedFirst;
 }
 
-std::vector<Post*> PostManager::getGroupPosts(int groupId, int viewerId) const
+DynamicArray<Post*> PostManager::getGroupPosts(int groupId, int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         if (posts[i]->getGroupId() == groupId && visibility.canSeePost(viewerId, *posts[i]))
@@ -557,7 +598,7 @@ std::vector<Post*> PostManager::getGroupPosts(int groupId, int viewerId) const
     return list;
 }
 
-std::vector<Post*> PostManager::getPostsWithTag(const std::string& tag, int viewerId) const
+DynamicArray<Post*> PostManager::getPostsWithTag(const std::string& tag, int viewerId) const
 {
     std::string key = TextParser::toLowercase(tag);
     if (!key.empty() && key[0] == '#')
@@ -565,16 +606,17 @@ std::vector<Post*> PostManager::getPostsWithTag(const std::string& tag, int view
         key = key.substr(1);
     }
 
-    std::vector<Post*> list;
-    std::map<std::string, std::vector<int>>::const_iterator found = tagIndex.find(key);
-    if (found == tagIndex.end())
+    DynamicArray<Post*> list;
+    int found = tagIndex.indexOf(key);
+    if (found == -1)
     {
         return list;
     }
     // The tag index (tags.txt) answers the lookup (Q2).
-    for (std::size_t i = 0; i < found->second.size(); i++)
+    const DynamicArray<int>& ids = tagIndex.valueAt(static_cast<std::size_t>(found));
+    for (std::size_t i = 0; i < ids.size(); i++)
     {
-        Post* post = findPost(found->second[i]);
+        Post* post = findPost(ids[i]);
         if (post != nullptr && visibility.showsInDiscovery(viewerId, *post))   // also hides muted (R4)
         {
             list.push_back(post);
@@ -584,9 +626,9 @@ std::vector<Post*> PostManager::getPostsWithTag(const std::string& tag, int view
     return list;
 }
 
-std::vector<Post*> PostManager::searchPosts(const std::string& text, int viewerId) const
+DynamicArray<Post*> PostManager::searchPosts(const std::string& text, int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     if (text.empty())
     {
         return list;
@@ -603,21 +645,21 @@ std::vector<Post*> PostManager::searchPosts(const std::string& text, int viewerI
     return list;
 }
 
-std::vector<std::string> PostManager::findTags(const std::string& text, int viewerId) const
+DynamicArray<std::string> PostManager::findTags(const std::string& text, int viewerId) const
 {
     std::string wanted = TextParser::toLowercase(text);
     if (!wanted.empty() && wanted[0] == '#')
     {
         wanted = wanted.substr(1);
     }
-    std::vector<std::string> result;
-    std::map<std::string, std::vector<int>>::const_iterator item;
-    for (item = tagIndex.begin(); item != tagIndex.end(); ++item)
+    DynamicArray<std::string> result;
+    for (std::size_t t = 0; t < tagIndex.size(); t++)
     {
         // Only a tag the viewer can see a post of (no hints about hidden posts).
-        if (item->first.find(wanted) != std::string::npos && countPostsWithTag(item->first, viewerId) > 0)
+        const std::string& tagName = tagIndex.keyAt(t);
+        if (tagName.find(wanted) != std::string::npos && countPostsWithTag(tagName, viewerId) > 0)
         {
-            result.push_back(item->first);
+            result.push_back(tagName);
         }
     }
     return result;
@@ -625,17 +667,18 @@ std::vector<std::string> PostManager::findTags(const std::string& text, int view
 
 int PostManager::countPostsWithTag(const std::string& tag, int viewerId) const
 {
-    std::map<std::string, std::vector<int>>::const_iterator found = tagIndex.find(TextParser::toLowercase(tag));
-    if (found == tagIndex.end())
+    int found = tagIndex.indexOf(TextParser::toLowercase(tag));
+    if (found == -1)
     {
         return 0;
     }
+    const DynamicArray<int>& ids = tagIndex.valueAt(static_cast<std::size_t>(found));
     // The same rule as the tag page (getPostsWithTag): only posts this viewer
     // may discover are counted.
     int count = 0;
-    for (std::size_t i = 0; i < found->second.size(); i++)
+    for (std::size_t i = 0; i < ids.size(); i++)
     {
-        Post* post = findPost(found->second[i]);
+        Post* post = findPost(ids[i]);
         if (post != nullptr && visibility.showsInDiscovery(viewerId, *post))
         {
             count++;
@@ -644,9 +687,9 @@ int PostManager::countPostsWithTag(const std::string& tag, int viewerId) const
     return count;
 }
 
-std::vector<Comment*> PostManager::getVisibleComments(const Post& post, int viewerId) const
+DynamicArray<Comment*> PostManager::getVisibleComments(const Post& post, int viewerId) const
 {
-    std::vector<Comment*> list;
+    DynamicArray<Comment*> list;
     for (std::size_t i = 0; i < post.getComments().size(); i++)
     {
         if (visibility.canSeeComment(viewerId, post, *post.getComments()[i]))
@@ -696,11 +739,13 @@ Comment* PostManager::addComment(int postId, int authorId, const std::string& te
     Post* post = findPost(postId);
     if (post == nullptr)
     {
-        throw ValidationException("This post no longer exists.");
+        ErrorState::report(ErrorState::VALIDATION, "This post no longer exists.");
+        return nullptr;
     }
     if (users.isBlockedEitherWay(authorId, post->getAuthorId()))
     {
-        throw ValidationException("You cannot comment on this post.");
+        ErrorState::report(ErrorState::VALIDATION, "You cannot comment on this post.");
+        return nullptr;
     }
 
     Comment* parent = nullptr;
@@ -709,11 +754,17 @@ Comment* PostManager::addComment(int postId, int authorId, const std::string& te
         parent = post->findComment(parentId);
         if (parent == nullptr)
         {
-            throw ValidationException("That comment was deleted.");
+            ErrorState::report(ErrorState::VALIDATION, "That comment was deleted.");
+            return nullptr;
         }
     }
 
-    Comment* comment = new Comment(postId, parentId, authorId, text);   // may throw
+    Comment* comment = new Comment(postId, parentId, authorId, text);   // may report a broken rule
+    if (ErrorState::hasError())
+    {
+        delete comment;   // the comment broke a rule: it is not kept
+        return nullptr;
+    }
     if (parent != nullptr)
     {
         parent->addReply(comment);   // the comment holds its replies
@@ -783,9 +834,14 @@ void PostManager::editCaption(int postId, int byAccountId, const std::string& ne
     Account* account = users.findAccount(byAccountId);
     if (post == nullptr || account == nullptr || !post->canBeEditedBy(*account))
     {
-        throw ValidationException("Only the owner can edit this post.");
+        ErrorState::report(ErrorState::VALIDATION, "Only the owner can edit this post.");
+        return;
     }
     post->setCaption(newCaption);   // validated by the post itself
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     postsChanged = true;
     rebuildTagIndex();
     events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, ""));
@@ -795,24 +851,29 @@ void PostManager::editCaption(int postId, int byAccountId, const std::string& ne
 // P9: archive and pin to the profile
 // ---------------------------------------------------------------------------
 
-// The checks every P9 step shares. Returns the post, or throws.
+// The checks every P9 step shares. Returns the post, or reports the
+// problem and returns nullptr.
 static Post* checkOwnProfilePost(Post* post, int byAccountId)
 {
     if (post == nullptr)
     {
-        throw ValidationException("This post no longer exists.");
+        ErrorState::report(ErrorState::VALIDATION, "This post no longer exists.");
+        return nullptr;
     }
     if (post->getAuthorId() != byAccountId)
     {
-        throw ValidationException("Only the author can archive or pin this post.");
+        ErrorState::report(ErrorState::VALIDATION, "Only the author can archive or pin this post.");
+        return nullptr;
     }
     if (post->getGroupId() != Post::NO_GROUP)
     {
-        throw ValidationException("Study-group posts cannot be archived or pinned.");
+        ErrorState::report(ErrorState::VALIDATION, "Study-group posts cannot be archived or pinned.");
+        return nullptr;
     }
     if (post->isPinned())
     {
-        throw ValidationException("Notices cannot be archived or pinned.");
+        ErrorState::report(ErrorState::VALIDATION, "Notices cannot be archived or pinned.");
+        return nullptr;
     }
     return post;
 }
@@ -820,6 +881,10 @@ static Post* checkOwnProfilePost(Post* post, int byAccountId)
 void PostManager::archivePost(int postId, int byAccountId)
 {
     Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    if (post == nullptr)
+    {
+        return;
+    }
     post->archive();   // the defined step (also unpins)
     postsChanged = true;
     rebuildTagIndex();
@@ -829,6 +894,10 @@ void PostManager::archivePost(int postId, int byAccountId)
 void PostManager::unarchivePost(int postId, int byAccountId)
 {
     Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    if (post == nullptr)
+    {
+        return;
+    }
     post->unarchive();
     postsChanged = true;
     rebuildTagIndex();
@@ -851,17 +920,23 @@ int PostManager::countProfilePins(int authorId) const
 void PostManager::pinToProfile(int postId, int byAccountId)
 {
     Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    if (post == nullptr)
+    {
+        return;
+    }
     if (post->isPinnedToProfile())
     {
         return;   // already pinned
     }
     if (post->isArchived())
     {
-        throw ValidationException("An archived post cannot be pinned.");
+        ErrorState::report(ErrorState::VALIDATION, "An archived post cannot be pinned.");
+        return;
     }
     if (countProfilePins(byAccountId) >= MAX_PROFILE_PINS)
     {
-        throw ValidationException("You can pin at most " + std::to_string(MAX_PROFILE_PINS) + " posts.");
+        ErrorState::report(ErrorState::VALIDATION, "You can pin at most " + std::to_string(MAX_PROFILE_PINS) + " posts.");
+        return;
     }
     post->pinToProfile();   // the defined step
     postsChanged = true;
@@ -871,14 +946,18 @@ void PostManager::pinToProfile(int postId, int byAccountId)
 void PostManager::unpinFromProfile(int postId, int byAccountId)
 {
     Post* post = checkOwnProfilePost(findPost(postId), byAccountId);
+    if (post == nullptr)
+    {
+        return;
+    }
     post->unpinFromProfile();
     postsChanged = true;
     events.publish(InteractionEvent(InteractionEvent::POST_EDITED, byAccountId, -1, postId, "unpinned"));
 }
 
-std::vector<Post*> PostManager::getArchivedPosts(int ownerId, int viewerId) const
+DynamicArray<Post*> PostManager::getArchivedPosts(int ownerId, int viewerId) const
 {
-    std::vector<Post*> list;
+    DynamicArray<Post*> list;
     if (ownerId != viewerId)
     {
         return list;   // nobody else ever sees someone's archive
@@ -961,7 +1040,7 @@ void PostManager::finishDeletingPost(Post* post, int byAccountId)
     events.publish(InteractionEvent(InteractionEvent::POST_DELETED, byAccountId, post->getAuthorId(), post->getId(),
                                     post->getShortText()));
 
-    std::vector<std::string> pictures = post->getImageNames();
+    DynamicArray<std::string> pictures = post->getImageNames();
     delete post;   // takes its comments (and their replies and likes) with it
 
     // Its picture files go too, if nothing else uses them. (The post is
@@ -1007,7 +1086,7 @@ bool PostManager::usesImage(const std::string& imageName) const
 {
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        std::vector<std::string> pictures = posts[i]->getImageNames();
+        DynamicArray<std::string> pictures = posts[i]->getImageNames();
         for (std::size_t p = 0; p < pictures.size(); p++)
         {
             if (pictures[p] == imageName)
@@ -1034,7 +1113,7 @@ void PostManager::onEvent(const InteractionEvent& event)
 void PostManager::removeEverythingOf(int accountId)
 {
     // 1. Their posts (with all comments on them).
-    std::vector<Post*> theirPosts;
+    DynamicArray<Post*> theirPosts;
     for (std::size_t i = 0; i < posts.size();)
     {
         if (posts[i]->getAuthorId() == accountId)

@@ -2,7 +2,7 @@
 
 #include <ostream>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Time.h"
 
@@ -38,7 +38,7 @@ private:
     int postCount;
     int likeCount;
     int streak;
-    std::vector<std::string> badges;
-    std::vector<std::string> postLines;
+    DynamicArray<std::string> badges;
+    DynamicArray<std::string> postLines;
     Time createdAt;
 };

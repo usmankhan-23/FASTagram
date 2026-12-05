@@ -2,7 +2,7 @@
 
 #include "core/RollNumber.h"
 #include "core/Theme.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
@@ -119,31 +119,25 @@ void SignUpScreen::tryCreateAccount()
     // Each rule is asked from the class that owns it, so every mistake can be
     // shown under its own box at the same time (A1, X1).
     bool problem = false;
-    try
+    Account::cleanUsername(usernameBox.getText());
+    if (ErrorState::hasError())
     {
-        Account::cleanUsername(usernameBox.getText());
-    }
-    catch (const ValidationException& error)
-    {
-        usernameBox.setError(error.what());
+        usernameBox.setError(ErrorState::getMessage());
+        ErrorState::clear();
         problem = true;
     }
-    try
+    Account::checkDisplayName(displayNameBox.getText());
+    if (ErrorState::hasError())
     {
-        Account::checkDisplayName(displayNameBox.getText());
-    }
-    catch (const ValidationException& error)
-    {
-        displayNameBox.setError(error.what());
+        displayNameBox.setError(ErrorState::getMessage());
+        ErrorState::clear();
         problem = true;
     }
-    try
+    Account::checkPasswordRule(passwordBox.getText());
+    if (ErrorState::hasError())
     {
-        Account::checkPasswordRule(passwordBox.getText());
-    }
-    catch (const ValidationException& error)
-    {
-        passwordBox.setError(error.what());
+        passwordBox.setError(ErrorState::getMessage());
+        ErrorState::clear();
         problem = true;
     }
     if (isStudentSelected())
@@ -166,16 +160,14 @@ void SignUpScreen::tryCreateAccount()
 
     // The account kinds offered by the form, in chip order (A3).
     std::uint8_t tags[TYPE_COUNT] = { Account::TAG_STUDENT, Account::TAG_FACULTY, Account::TAG_SOCIETY };
-    try
+    // The UserManager creates the account (through the AccountFactory)
+    // and refuses a username or roll number that is already taken.
+    services().users.signUp(tags[selectedType], usernameBox.getText(), displayNameBox.getText(),
+                            passwordBox.getText(), rollNumberBox.getText());
+    if (ErrorState::hasError())
     {
-        // The UserManager creates the account (through the AccountFactory)
-        // and refuses a username or roll number that is already taken.
-        services().users.signUp(tags[selectedType], usernameBox.getText(), displayNameBox.getText(),
-                                passwordBox.getText(), rollNumberBox.getText());
-    }
-    catch (const ValidationException& error)
-    {
-        std::string message = error.what();
+        std::string message = ErrorState::getMessage();
+        ErrorState::clear();
         if (message.find("roll number") != std::string::npos)
         {
             rollNumberBox.setError(message);

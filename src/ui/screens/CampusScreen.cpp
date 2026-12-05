@@ -36,15 +36,15 @@ void CampusScreen::refresh()
 
     // Keep the old cards for a moment so the new ones can continue their
     // animations (the heart pop after a like). Only when the lists are rebuilt.
-    std::vector<PostCard> oldNotices = notices;
-    std::vector<PostCard> oldEvents = events;
-    std::vector<PostCard> oldItems = items;
+    DynamicArray<PostCard> oldNotices = notices;
+    DynamicArray<PostCard> oldEvents = events;
+    DynamicArray<PostCard> oldItems = items;
     notices.clear();
     events.clear();
     items.clear();
     claimButtons.clear();
 
-    std::vector<Post*> noticePosts = app.posts.getNotices(app.me());
+    DynamicArray<Post*> noticePosts = app.posts.getNotices(app.me());
     for (std::size_t i = 0; i < noticePosts.size(); i++)
     {
         PostCard card;
@@ -53,7 +53,7 @@ void CampusScreen::refresh()
     }
 
     // X3: the PostManager sorts the events (upcoming first).
-    std::vector<EventPost*> eventPosts = app.posts.getEvents(app.me());
+    DynamicArray<EventPost*> eventPosts = app.posts.getEvents(app.me());
     for (std::size_t i = 0; i < eventPosts.size(); i++)
     {
         PostCard card;
@@ -61,7 +61,7 @@ void CampusScreen::refresh()
         events.push_back(card);
     }
 
-    std::vector<Post*> itemPosts = app.posts.getLostAndFound(app.me());
+    DynamicArray<Post*> itemPosts = app.posts.getLostAndFound(app.me());
     for (std::size_t i = 0; i < itemPosts.size(); i++)
     {
         PostCard card;

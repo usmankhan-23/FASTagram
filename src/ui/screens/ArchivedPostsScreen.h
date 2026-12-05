@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -31,7 +31,7 @@ private:
     void refresh();
 
     ScrollView scroll;
-    std::vector<PostCard> cards;
-    std::vector<Button> tiles;   // invisible buttons over the tiles
+    DynamicArray<PostCard> cards;
+    DynamicArray<Button> tiles;   // invisible buttons over the tiles
     float hintY;
 };

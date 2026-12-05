@@ -5,6 +5,7 @@
 #include <ostream>
 #include <string>
 
+#include "core/PasswordHasher.h"
 #include "core/Serializable.h"
 #include "core/Time.h"
 
@@ -20,7 +21,7 @@
 //
 // OOP concepts:
 // - ENCAPSULATION: all data is private. It can only change through the
-//   validated setters below, which throw a ValidationException when a rule
+//   validated setters below, which throw a validation error when a rule
 //   is broken (A1, A4). So no screen can ever create or edit an invalid account.
 // - CONSTRUCTOR establishing INVARIANTS: a new account is created with a
 //   username, display name and password that are all checked.
@@ -91,7 +92,7 @@ public:
     // the viewer follows, which this class cannot know by itself.)
     bool showsContentTo(int viewerId, bool viewerFollows) const;
 
-    // --- Validated setters (each throws ValidationException) ---
+    // --- Validated setters (each reports a validation error (ErrorState)) ---
     void setUsername(const std::string& newUsername);
     void setDisplayName(const std::string& newDisplayName);
     void setBio(const std::string& newBio);
@@ -101,6 +102,20 @@ public:
 
     // A2: true if "password" is this account's password.
     bool checkPassword(const std::string& password) const;
+
+    // A2 + B6: the full answer of the check, including a DAMAGED record that
+    // cannot be checked at all (see PasswordHasher).
+    PasswordHasher::Result verifyPassword(const std::string& password) const;
+
+    // B6: true if the stored record is an old FNV-1a hash (or an older
+    // PBKDF2 setting) that should be replaced by a current record.
+    bool needsPasswordUpgrade() const;
+
+    // B6 migration: stores a NEW salt and a current PBKDF2 record for a
+    // password that verifyPassword() has just accepted. The password rules
+    // are not checked again (the account already uses this password).
+    // Reports an error (ErrorState) and keeps the old record on failure.
+    void upgradePasswordRecord(const std::string& verifiedPassword);
 
     // --- Serializable (D1) ---
     // Writes/reads the base part; derived classes add their own part after it.
@@ -112,7 +127,7 @@ public:
     static void setNextId(int id);
 
     // The rules as separate checks, so a form can test a value before
-    // trying to create an account. Each throws ValidationException.
+    // trying to create an account. Each reports a validation error (ErrorState).
     static std::string cleanUsername(const std::string& username);   // checks + makes lowercase
     static void checkDisplayName(const std::string& displayName);
     static void checkPasswordRule(const std::string& password);
@@ -129,6 +144,9 @@ protected:
     Account();
 
 private:
+    // A new random salt + PBKDF2 record (used by setPassword and the upgrade).
+    void storeNewPasswordRecord(const std::string& password);
+
     static int nextId;
 
     int id;

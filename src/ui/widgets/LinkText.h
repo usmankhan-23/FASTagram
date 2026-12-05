@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/widgets/Widget.h"
 
@@ -39,7 +39,7 @@ private:
 
     std::string text;
     int fontSize;
-    std::vector<std::string> words;
-    std::vector<Rectangle> wordAreas;
+    DynamicArray<std::string> words;
+    DynamicArray<Rectangle> wordAreas;
     std::string clickedLink;
 };

@@ -22,17 +22,17 @@ BadgeManager::~BadgeManager()
     }
 }
 
-const std::vector<Badge*>& BadgeManager::getAllBadges() const
+const DynamicArray<Badge*>& BadgeManager::getAllBadges() const
 {
     return badges;
 }
 
-std::vector<const Badge*> BadgeManager::getEarnedBadges(int accountId) const
+DynamicArray<const Badge*> BadgeManager::getEarnedBadges(int accountId) const
 {
     PostHistory history = posts.getHistory(accountId);
     int today = Time::now().getDayNumber();
 
-    std::vector<const Badge*> earned;
+    DynamicArray<const Badge*> earned;
     for (std::size_t i = 0; i < badges.size(); i++)
     {
         // Each badge decides for itself (virtual call).

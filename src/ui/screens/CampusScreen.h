@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -43,10 +43,10 @@ private:
     int section;               // NOTICES, EVENTS or LOST_FOUND
     Button studyGroupsRow;
 
-    std::vector<PostCard> notices;
-    std::vector<PostCard> events;       // X3
-    std::vector<PostCard> items;
-    std::vector<Button> claimButtons;   // one per item
+    DynamicArray<PostCard> notices;
+    DynamicArray<PostCard> events;       // X3
+    DynamicArray<PostCard> items;
+    DynamicArray<Button> claimButtons;   // one per item
 
     float chipsY;
 };

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Avatar.h"
@@ -65,7 +65,7 @@ private:
     Button requestsRow;
     Button groupsRow;         // own profile: study groups (X6)
     Button archivedRow;       // own profile: archived posts (P9)
-    std::vector<Button> badgeChips;
+    DynamicArray<Button> badgeChips;
     int streakDays;
 
     // "..." menu for other people (feature R4)
@@ -74,8 +74,27 @@ private:
     Button muteButton;
     Button restrictButton;
 
-    std::vector<PostCard> posts;
-    std::vector<Button> tiles;
+    DynamicArray<PostCard> posts;
+    DynamicArray<Button> tiles;
+
+    // R5 highlights row (and, on your own profile, a "Stories" circle that
+    // opens your stories and highlights). Ids only - asked again each frame.
+    Button storiesCircle;
+    DynamicArray<int> highlightIds;
+    DynamicArray<Button> highlightCircles;
+    float highlightsTitleY;
+
+    // The highlights are ONE row that scrolls sideways (horizontal wheel,
+    // Shift + wheel, or drag) - the same rules as the story row on Home.
+    // A drag that moved the row is not also a click on a circle.
+    void scrollHighlightsRow();
+    Rectangle highlightsRow;        // the visible strip (set in layout())
+    float highlightsOffset;         // how far the row is scrolled sideways
+    float highlightsContentWidth;   // all circles side by side
+    bool highlightsDragging;
+    bool highlightsDragMoved;
+    float highlightsDragStartX;
+    float highlightsDragStartOffset;
 
     // Positions worked out in layout()
     float headerY;

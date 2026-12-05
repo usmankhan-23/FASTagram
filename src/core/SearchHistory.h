@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 // SearchHistory - feature Q3 (recent searches).
 //
@@ -26,9 +26,9 @@ public:
     void remove(int index);
     void clear();
 
-    const std::vector<std::string>& getEntries() const;   // newest first
+    const DynamicArray<std::string>& getEntries() const;   // newest first
     int count() const;
 
 private:
-    std::vector<std::string> entries;
+    DynamicArray<std::string> entries;
 };

@@ -23,8 +23,11 @@ public:
     // Shows the Windows "Open" dialog for PNG and JPG pictures.
     //   ownerWindow - the program's window (raylib's GetWindowHandle()), so
     //                 the dialog stays in front of it until it is closed.
+    //   title       - the dialog's title bar text (UTF-8), so each caller
+    //                 can say what the picture is for (post, story, ...).
     // Returns true and fills "chosenPath" (UTF-8 text) if a file was chosen;
     // returns false if the user pressed Cancel or the dialog failed.
     // The program's working folder is NOT changed (see the .cpp file).
-    static bool choosePicture(void* ownerWindow, std::string& chosenPath);
+    static bool choosePicture(void* ownerWindow, std::string& chosenPath,
+                              const std::string& title = "Choose a picture for your post");
 };

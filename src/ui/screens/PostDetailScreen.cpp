@@ -1,7 +1,7 @@
 #include "ui/screens/PostDetailScreen.h"
 
 #include "core/Theme.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -201,7 +201,7 @@ void PostDetailScreen::refresh()
     fillCard(card, *post);
 
     // Top-level comments this viewer may see (R4); each adds its replies.
-    std::vector<Comment*> comments = app.posts.getVisibleComments(*post, app.me());
+    DynamicArray<Comment*> comments = app.posts.getVisibleComments(*post, app.me());
     for (std::size_t i = 0; i < comments.size(); i++)
     {
         addRows(*comments[i], 0);
@@ -215,7 +215,7 @@ void PostDetailScreen::addRows(const Comment& comment, int depth)
     Account* me = app.users.findAccount(app.me());
 
     // The replies this viewer may see.
-    std::vector<const Comment*> replies;
+    DynamicArray<const Comment*> replies;
     for (std::size_t i = 0; i < comment.getReplies().size(); i++)
     {
         if (app.visibility.canSeeComment(app.me(), *post, *comment.getReplies()[i]))
@@ -370,21 +370,20 @@ void PostDetailScreen::sendComment()
     {
         return;
     }
-    try
+    services().posts.addComment(postId, services().me(), text, replyingTo);
+    if (ErrorState::hasError())
     {
-        services().posts.addComment(postId, services().me(), text, replyingTo);
-        if (replyingTo != -1 && !isOpen(replyingTo))
-        {
-            openCommentIds.push_back(replyingTo);   // show the new reply
-        }
-        commentBox.setText("");
-        replyingTo = -1;
-        refresh();
+        commentBox.setError(ErrorState::getMessage());
+        ErrorState::clear();
+        return;
     }
-    catch (const ValidationException& problem)
+    if (replyingTo != -1 && !isOpen(replyingTo))
     {
-        commentBox.setError(problem.what());
+        openCommentIds.push_back(replyingTo);   // show the new reply
     }
+    commentBox.setText("");
+    replyingTo = -1;
+    refresh();
 }
 
 // ---------------------------------------------------------------------------
@@ -480,44 +479,50 @@ void PostDetailScreen::update(Rectangle area)
         if (pinMenuButton.isVisible() && pinMenuButton.wasClicked())
         {
             menuOpen = false;
-            try
+            std::string doneMessage;
+            if (shown->isPinnedToProfile())
             {
-                if (shown->isPinnedToProfile())
-                {
-                    services().posts.unpinFromProfile(postId, services().me());
-                    manager.showToast("Unpinned from your profile.");
-                }
-                else
-                {
-                    services().posts.pinToProfile(postId, services().me());
-                    manager.showToast("Pinned to the top of your profile.");
-                }
+                services().posts.unpinFromProfile(postId, services().me());
+                doneMessage = "Unpinned from your profile.";
             }
-            catch (const ValidationException& problem)
+            else
             {
-                manager.showToast(problem.what());
+                services().posts.pinToProfile(postId, services().me());
+                doneMessage = "Pinned to the top of your profile.";
+            }
+            if (ErrorState::hasError())
+            {
+                manager.showToast(ErrorState::getMessage());
+                ErrorState::clear();
+            }
+            else
+            {
+                manager.showToast(doneMessage);
             }
             return;
         }
         if (archiveMenuButton.isVisible() && archiveMenuButton.wasClicked())
         {
             menuOpen = false;
-            try
+            std::string doneMessage;
+            if (shown->isArchived())
             {
-                if (shown->isArchived())
-                {
-                    services().posts.unarchivePost(postId, services().me());
-                    manager.showToast("Restored to your profile.");
-                }
-                else
-                {
-                    services().posts.archivePost(postId, services().me());
-                    manager.showToast("Archived. Only you can see it now.");
-                }
+                services().posts.unarchivePost(postId, services().me());
+                doneMessage = "Restored to your profile.";
             }
-            catch (const ValidationException& problem)
+            else
             {
-                manager.showToast(problem.what());
+                services().posts.archivePost(postId, services().me());
+                doneMessage = "Archived. Only you can see it now.";
+            }
+            if (ErrorState::hasError())
+            {
+                manager.showToast(ErrorState::getMessage());
+                ErrorState::clear();
+            }
+            else
+            {
+                manager.showToast(doneMessage);
             }
             return;
         }
@@ -561,17 +566,18 @@ void PostDetailScreen::update(Rectangle area)
         scroll.endInput();
         if (saveEditButton.wasClicked() || captionEditBox.wasSubmitted())
         {
-            try
+            services().posts.editCaption(postId, services().me(), captionEditBox.getText());
+            if (ErrorState::hasError())
             {
-                services().posts.editCaption(postId, services().me(), captionEditBox.getText());
+                captionEditBox.setError(ErrorState::getMessage());
+                ErrorState::clear();
+            }
+            else
+            {
                 editing = false;
                 manager.showToast("Caption updated");
                 refresh();
                 layoutAll(area);
-            }
-            catch (const ValidationException& problem)
-            {
-                captionEditBox.setError(problem.what());
             }
         }
         else if (cancelEditButton.wasClicked())

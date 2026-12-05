@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/PostPainter.h"
 #include "core/Time.h"
@@ -64,7 +64,7 @@ public:
 
     // --- Optional behaviour with a default ---
     virtual bool isPinned() const;                      // true for notices (X2: pinned above every FEED)
-    virtual std::vector<std::string> getImageNames() const;   // pictures it uses
+    virtual DynamicArray<std::string> getImageNames() const;   // pictures it uses
     virtual std::string getSearchText() const;          // text that search looks in
     virtual std::string getShortText() const;           // one line for lists and exports
 
@@ -90,7 +90,7 @@ public:
 
     // --- Comments (owned) ---
     void addComment(Comment* comment);           // takes ownership
-    const std::vector<Comment*>& getComments() const;
+    const DynamicArray<Comment*>& getComments() const;
     Comment* findComment(int commentId);         // searches replies too
     bool deleteComment(int commentId);           // deletes it and its replies
     int countComments() const;                   // comments + all replies
@@ -132,7 +132,7 @@ public:
     static void setNextId(int id);
 
 protected:
-    // For a new post. Throws ValidationException. (The derived class takes
+    // For a new post. Reports a validation error (ErrorState). (The derived class takes
     // the Id with takeNextId() after its own checks.)
     Post(int authorId, int groupId, const std::string& caption);
     // For loading.
@@ -155,5 +155,5 @@ private:
     Time createdAt;
     bool archived;            // P9
     bool pinnedToProfile;     // P9
-    std::vector<Comment*> comments;
+    DynamicArray<Comment*> comments;
 };

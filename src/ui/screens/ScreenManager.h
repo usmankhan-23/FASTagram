@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "raylib.h"
 #include "core/UsageListener.h"
@@ -146,19 +146,19 @@ private:
     void drawStartupError(Rectangle column) const;
 
     // Closes every screen on a stack except the first "keep" ones.
-    void closeScreens(std::vector<Screen*>& stack, std::size_t keep);
+    void closeScreens(DynamicArray<Screen*>& stack, std::size_t keep);
 
     AppServices& services;
     ScreenAction* actions[ACTION_COUNT];
 
-    std::vector<Screen*> authStack;
+    DynamicArray<Screen*> authStack;
     Screen* tabs[BottomBar::TAB_COUNT];
-    std::vector<Screen*> detailStack;
+    DynamicArray<Screen*> detailStack;
     int currentTab;
     bool inMainWindow;
 
     // Requests written down during the frame (see DEFERRED CHANGES above).
-    std::vector<Screen*> pendingPush;
+    DynamicArray<Screen*> pendingPush;
     int pendingBackCount;
     int pendingTab;          // -1 = no tab change requested
     int pendingMode;         // 0 = no change, 1 = enter main window, 2 = log out

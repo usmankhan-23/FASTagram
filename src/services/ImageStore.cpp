@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <system_error>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Time.h"
 #include "raylib.h"
 
@@ -15,10 +15,9 @@ ImageStore::ImageStore()
 ImageStore::~ImageStore()
 {
     // The store owns every loaded picture.
-    std::map<std::string, Picture*>::iterator item;
-    for (item = loaded.begin(); item != loaded.end(); ++item)
+    for (std::size_t i = 0; i < loaded.size(); i++)
     {
-        delete item->second;
+        delete loaded.valueAt(i);
     }
 }
 
@@ -38,9 +37,9 @@ bool ImageStore::exists(const std::string& imageName) const
     return !imageName.empty() && std::filesystem::exists(getFilePath(imageName), error);
 }
 
-std::vector<std::string> ImageStore::listAppImages() const
+DynamicArray<std::string> ImageStore::listAppImages() const
 {
-    std::vector<std::string> names;
+    DynamicArray<std::string> names;
     const char* folders[2] = { "art", "posts" };
     for (int f = 0; f < 2; f++)
     {
@@ -84,10 +83,10 @@ Picture ImageStore::readPictureFile(const std::string& path) const
 
 const Picture& ImageStore::getPicture(const std::string& imageName)
 {
-    std::map<std::string, Picture*>::iterator found = loaded.find(imageName);
-    if (found != loaded.end())
+    int found = loaded.indexOf(imageName);
+    if (found != -1)
     {
-        return *found->second;
+        return *loaded.valueAt(static_cast<std::size_t>(found));
     }
     Picture* picture = new Picture(readPictureFile(getFilePath(imageName)));
     loaded[imageName] = picture;
@@ -106,6 +105,11 @@ std::string ImageStore::saveChatPicture(const Picture& picture)
     return saveUserPicture(picture, "chat", "chat_");
 }
 
+std::string ImageStore::saveStoryPicture(const Picture& picture)
+{
+    return saveUserPicture(picture, "stories", "story_");
+}
+
 // Shared by savePostPicture() and saveChatPicture(): the same PNG, the same
 // size limit and the same naming, only the folder and prefix differ.
 std::string ImageStore::saveUserPicture(const Picture& picture, const std::string& folder,
@@ -113,7 +117,8 @@ std::string ImageStore::saveUserPicture(const Picture& picture, const std::strin
 {
     if (picture.isEmpty())
     {
-        throw FileException("There is no picture to save.");
+        ErrorState::report(ErrorState::FILE, "There is no picture to save.");
+        return "";
     }
 
     std::error_code error;
@@ -139,7 +144,8 @@ std::string ImageStore::saveUserPicture(const Picture& picture, const std::strin
     image.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
     if (!ExportImage(image, getFilePath(name).c_str()))
     {
-        throw FileException("Could not save the picture " + name + ".");
+        ErrorState::report(ErrorState::FILE, "Could not save the picture " + name + ".");
+        return "";
     }
     return name;
 }
@@ -148,7 +154,8 @@ std::string ImageStore::saveAvatarPicture(const Picture& picture, int accountId)
 {
     if (picture.isEmpty())
     {
-        throw FileException("There is no picture to save.");
+        ErrorState::report(ErrorState::FILE, "There is no picture to save.");
+        return "";
     }
 
     std::error_code error;
@@ -183,7 +190,8 @@ std::string ImageStore::saveAvatarPicture(const Picture& picture, int accountId)
     UnloadImage(avatar);   // raylib's copy is ours to free
     if (!written)
     {
-        throw FileException("Could not save the picture " + name + ".");
+        ErrorState::report(ErrorState::FILE, "Could not save the picture " + name + ".");
+        return "";
     }
     return name;
 }
@@ -199,21 +207,22 @@ void ImageStore::deleteUploadedAvatar(const std::string& imageName)
     std::error_code error;
     std::filesystem::remove(getFilePath(imageName), error);
 
-    std::map<std::string, Picture*>::iterator found = loaded.find(imageName);
-    if (found != loaded.end())
+    int found = loaded.indexOf(imageName);
+    if (found != -1)
     {
-        delete found->second;
-        loaded.erase(found);
+        delete loaded.valueAt(static_cast<std::size_t>(found));
+        loaded.removeAt(static_cast<std::size_t>(found));
     }
 }
 
 void ImageStore::deleteIfUnused(const std::string& imageName)
 {
-    // Only pictures saved by users (published posts and chat pictures) may be
-    // deleted, never sample art.
+    // Only pictures saved by users (published posts, chat pictures and
+    // story pictures) may be deleted, never sample art.
     bool postPicture = imageName.size() > 6 && imageName.substr(0, 6) == "posts/";
     bool chatPicture = imageName.size() > 5 && imageName.substr(0, 5) == "chat/";
-    if (!postPicture && !chatPicture)
+    bool storyPicture = imageName.size() > 8 && imageName.substr(0, 8) == "stories/";
+    if (!postPicture && !chatPicture && !storyPicture)
     {
         return;
     }
@@ -228,10 +237,10 @@ void ImageStore::deleteIfUnused(const std::string& imageName)
     std::error_code error;
     std::filesystem::remove(getFilePath(imageName), error);
 
-    std::map<std::string, Picture*>::iterator found = loaded.find(imageName);
-    if (found != loaded.end())
+    int found = loaded.indexOf(imageName);
+    if (found != -1)
     {
-        delete found->second;
-        loaded.erase(found);
+        delete loaded.valueAt(static_cast<std::size_t>(found));
+        loaded.removeAt(static_cast<std::size_t>(found));
     }
 }

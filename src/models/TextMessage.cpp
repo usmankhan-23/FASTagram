@@ -1,8 +1,7 @@
 #include "models/TextMessage.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 TextMessage::TextMessage(int chatId, int senderId, const std::string& messageText)
     : Message(chatId, senderId),
@@ -10,11 +9,17 @@ TextMessage::TextMessage(int chatId, int senderId, const std::string& messageTex
 {
     if (messageText.empty())
     {
-        throw ValidationException("Write a message first.");
+        ErrorState::report(ErrorState::VALIDATION, "Write a message first.");
+        return;
     }
     if (static_cast<int>(messageText.size()) > MAX_LENGTH)
     {
-        throw ValidationException("Messages are at most 500 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Messages are at most 500 characters.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
     }
     takeNextId();   // all checks passed
 }
@@ -29,14 +34,19 @@ std::uint8_t TextMessage::getTypeTag() const
     return TAG_TEXT;
 }
 
-void TextMessage::paint(MessagePainter& painter) const
+void TextMessage::paintContent(MessagePainter& painter) const
 {
     painter.paintText(text);
 }
 
-std::string TextMessage::getPreviewText() const
+std::string TextMessage::getContentPreview() const
 {
     return text;
+}
+
+void TextMessage::clearContent()
+{
+    text.clear();   // an unsent text is gone for both people
 }
 
 std::string TextMessage::getText() const
@@ -53,9 +63,15 @@ void TextMessage::write(std::ostream& out) const
 void TextMessage::read(std::istream& in)
 {
     Message::read(in);
-    text = BinaryIO::readString(in);
-    if (text.empty())
+    if (ErrorState::hasError())
     {
-        throw FileException("messages.dat: a text message is empty.");
+        return;
+    }
+    text = BinaryIO::readString(in);
+    // Only an unsent message may have an empty text.
+    if (text.empty() && !isUnsent())
+    {
+        ErrorState::report(ErrorState::FILE, "messages.dat: a text message is empty.");
+        return;
     }
 }

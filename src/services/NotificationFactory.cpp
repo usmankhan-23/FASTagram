@@ -1,15 +1,19 @@
 #include "services/NotificationFactory.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "models/CommentLikeNotification.h"
 #include "models/CommentNotification.h"
 #include "models/FollowNotification.h"
 #include "models/FollowRequestNotification.h"
 #include "models/LikeNotification.h"
 #include "models/MentionNotification.h"
+#include "models/MessageReactionNotification.h"
+#include "models/MessageRequestNotification.h"
 #include "models/NoticeNotification.h"
 #include "models/ReplyNotification.h"
 #include "models/RequestAcceptedNotification.h"
+#include "models/StoryReactionNotification.h"
+#include "models/StoryReplyNotification.h"
 
 Notification* NotificationFactory::createForEvent(const InteractionEvent& event, int recipientId)
 {
@@ -26,6 +30,10 @@ Notification* NotificationFactory::createForEvent(const InteractionEvent& event,
     case InteractionEvent::FOLLOW_REQUESTED: return new FollowRequestNotification(recipientId, actor, -1);
     case InteractionEvent::REQUEST_ACCEPTED: return new RequestAcceptedNotification(recipientId, actor, -1);
     case InteractionEvent::NOTICE_PUBLISHED: return new NoticeNotification(recipientId, actor, post);
+    case InteractionEvent::STORY_REACTED:    return new StoryReactionNotification(recipientId, actor, -1);
+    case InteractionEvent::STORY_REPLIED:    return new StoryReplyNotification(recipientId, actor, -1);
+    case InteractionEvent::MESSAGE_REACTED:  return new MessageReactionNotification(recipientId, actor, -1);
+    case InteractionEvent::MESSAGE_REQUESTED: return new MessageRequestNotification(recipientId, actor, -1);
     default:
         return nullptr;   // this event does not make a notification
     }
@@ -44,6 +52,11 @@ Notification* NotificationFactory::createEmpty(std::uint8_t typeTag)
     case Notification::TAG_FOLLOW_REQUEST:   return new FollowRequestNotification();
     case Notification::TAG_REQUEST_ACCEPTED: return new RequestAcceptedNotification();
     case Notification::TAG_NOTICE:           return new NoticeNotification();
+    case Notification::TAG_STORY_REACTION:   return new StoryReactionNotification();
+    case Notification::TAG_STORY_REPLY:      return new StoryReplyNotification();
+    case Notification::TAG_MESSAGE_REACTION: return new MessageReactionNotification();
+    case Notification::TAG_MESSAGE_REQUEST:  return new MessageRequestNotification();
     }
-    throw FileException("notifications.dat: unknown notification tag " + std::to_string(typeTag) + ".");
+    ErrorState::report(ErrorState::FILE, "notifications.dat: unknown notification tag " + std::to_string(typeTag) + ".");
+    return nullptr;
 }

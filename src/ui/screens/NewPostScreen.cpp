@@ -3,10 +3,9 @@
 #include "core/BlurFilter.h"
 #include "core/BrightnessFilter.h"
 #include "core/ContrastFilter.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/GrayscaleFilter.h"
 #include "core/Theme.h"
-#include "core/ValidationException.h"
 #include "models/CarouselPost.h"
 #include "models/EventPost.h"
 #include "models/LostFoundPost.h"
@@ -122,7 +121,7 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
     strengthSlider.setValue(filterStrength[0]);
 
     // C2: the pictures in the app image folder.
-    std::vector<std::string> all = services().images.listAppImages();
+    DynamicArray<std::string> all = services().images.listAppImages();
     for (std::size_t i = 0; i < all.size() && static_cast<int>(i) < MAX_APP_IMAGES; i++)
     {
         appImages.push_back(all[i]);
@@ -589,54 +588,59 @@ void NewPostScreen::share()
     }
     // Pictures saved by THIS share. If publishing fails after saving, they
     // are removed again, so a failed Share leaves no unused files.
-    std::vector<std::string> savedNow;
-    try
+    DynamicArray<std::string> savedNow;
+    if (kind == PostDraft::CAROUSEL)
     {
-        if (kind == PostDraft::CAROUSEL)
+        // In order: app images by name; dropped pictures are saved now.
+        for (std::size_t i = 0; i < carouselPictures.size(); i++)
         {
-            // In order: app images by name; dropped pictures are saved now.
-            for (std::size_t i = 0; i < carouselPictures.size(); i++)
+            std::string name = carouselPictures[i];
+            if (name.empty())
             {
-                std::string name = carouselPictures[i];
-                if (name.empty())
+                name = app.images.savePostPicture(carouselDropped[i]);
+                if (ErrorState::hasError())
                 {
-                    name = app.images.savePostPicture(carouselDropped[i]);
-                    savedNow.push_back(name);
+                    break;   // a picture could not be saved: stop here
                 }
-                draft.imageNames.push_back(name);
+                savedNow.push_back(name);
             }
+            draft.imageNames.push_back(name);
         }
-        if (kind == PostDraft::PHOTO)
+    }
+    if (kind == PostDraft::PHOTO && !ErrorState::hasError())
+    {
+        if (!hasPicture)
         {
-            if (!hasPicture)
-            {
-                throw ValidationException("Pick a picture first.");
-            }
+            ErrorState::report(ErrorState::VALIDATION, "Pick a picture first.");
+        }
+        else
+        {
             // C2-C4: the full-size crop and filters, saved (copied) into
             // resources/images/posts by the ImageStore.
             setUpEditor(editor);
             std::string name = app.images.savePostPicture(editor.makeResult());
-            savedNow.push_back(name);
-            draft.imageNames.push_back(name);
+            if (!ErrorState::hasError())
+            {
+                savedNow.push_back(name);
+                draft.imageNames.push_back(name);
+            }
         }
+    }
+    if (!ErrorState::hasError())
+    {
         app.posts.createPost(app.me(), draft);   // the post classes check every rule
     }
-    catch (const ValidationException& problem)
+    if (ErrorState::hasError())
     {
-        for (std::size_t i = 0; i < savedNow.size(); i++)
-        {
-            app.images.deleteIfUnused(savedNow[i]);   // no post uses them
-        }
-        manager.showToast(problem.what());
-        return;
-    }
-    catch (const FileException& problem)
-    {
+        // Not published: the problem is shown and the pictures saved by this
+        // share are removed again (no post uses them).
+        std::string message = ErrorState::getMessage();
+        ErrorState::clear();
         for (std::size_t i = 0; i < savedNow.size(); i++)
         {
             app.images.deleteIfUnused(savedNow[i]);
         }
-        manager.showToast(problem.what());
+        manager.showToast(message);
         return;
     }
 
