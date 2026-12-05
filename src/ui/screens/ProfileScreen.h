@@ -56,6 +56,16 @@ private:
 
     ScrollView scroll;
     Avatar avatar;
+
+    // S1 on the profile: a story ring around the profile picture while this
+    // account has an active story the viewer may see. Asked from the one
+    // StoryManager EVERY frame (no copy), so creating, deleting or expiring
+    // a story changes the ring at once. Clicking the picture then opens the
+    // same story viewer as Home, with all of this account's active stories.
+    void refreshStoryRing();
+    bool hasStoryRing;       // at least one active, visible story
+    bool storyRingUnseen;    // someone else's story the viewer has not seen yet
+    float storyRingTurn;     // turns the coloured ring slowly (like Home)
     Button followersButton;
     Button followingButton;
     Button editButton;
