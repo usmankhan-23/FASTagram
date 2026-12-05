@@ -1,9 +1,10 @@
 #pragma once
 
 #include <istream>
-#include <map>
 #include <ostream>
 #include <string>
+
+#include "core/SortedMap.h"
 
 // AppConfig holds the settings kept in config.txt (handbook section 5):
 // the theme, the window size, the next free Id of each record kind and the
@@ -17,7 +18,7 @@
 //
 // The text format is written and read with STREAM OPERATORS (non-member
 // operator<< and operator>>), so saving is simply  file << config;
-// A damaged line (for example "window_width=abc") throws a FileException.
+// A damaged line (for example "window_width=abc") reports a file error (ErrorState).
 class AppConfig
 {
 public:
@@ -50,5 +51,5 @@ private:
     int windowWidth;
     int windowHeight;
     int usageLimitMinutes;
-    std::map<std::string, int> nextIds;
+    SortedMap<std::string, int> nextIds;
 };

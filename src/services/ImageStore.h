@@ -1,8 +1,8 @@
 #pragma once
 
-#include <map>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
+#include "core/SortedMap.h"
 
 #include "core/Picture.h"
 #include "services/ImageUser.h"
@@ -43,7 +43,7 @@ public:
 
     // C2 "choose from the app image folder": every picture in images/art
     // and images/posts, as names.
-    std::vector<std::string> listAppImages() const;
+    DynamicArray<std::string> listAppImages() const;
 
     // Loads a picture by name (once; later calls return the same buffer).
     // Returns an empty picture if the file is missing or not a picture.
@@ -55,19 +55,19 @@ public:
     Picture readPictureFile(const std::string& path) const;
 
     // Saves a finished picture into images/posts and returns its new name.
-    // Throws FileException if it cannot be written.
+    // Reports a file error (ErrorState) if it cannot be written.
     std::string savePostPicture(const Picture& picture);
     // B10 in chat: saves a picture chosen from the computer for a photo
     // message, the same way as a post picture (PNG, at most SAVED_MAX_SIDE),
     // but in images/chat with a name such as "chat/chat_1764000000_1.png"
     // (returned). Chat pictures are private: listAppImages() does not list
-    // them. Throws FileException if it cannot be written.
+    // them. Reports a file error (ErrorState) if it cannot be written.
     std::string saveChatPicture(const Picture& picture);
 
     // A4 + B10: saves a profile picture chosen from the computer. The picture
     // is cut to a centred square and resized to exactly AVATAR_SIDE x
     // AVATAR_SIDE, then saved as a PNG in images/avatars with a new name such
-    // as "avatars/user_3_1764000000_1.png" (returned). Throws FileException
+    // as "avatars/user_3_1764000000_1.png" (returned). Reports a file error (ErrorState)
     // if there is no picture or the file cannot be written.
     std::string saveAvatarPicture(const Picture& picture, int accountId);
 
@@ -85,7 +85,7 @@ private:
     std::string saveUserPicture(const Picture& picture, const std::string& folder,
                                 const std::string& prefix);
 
-    std::map<std::string, Picture*> loaded;
-    std::vector<const ImageUser*> users;
+    SortedMap<std::string, Picture*> loaded;
+    DynamicArray<const ImageUser*> users;
     int savedCount;
 };

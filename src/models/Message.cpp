@@ -1,7 +1,7 @@
 #include "models/Message.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 int Message::nextId = 1;
 
@@ -97,7 +97,8 @@ void Message::read(std::istream& in)
     status = DeliveryStatus::fromNumber(BinaryIO::readUInt8(in));
     if (id <= 0 || chatId <= 0 || senderId <= 0)
     {
-        throw FileException("messages.dat: a message record is damaged.");
+        ErrorState::report(ErrorState::FILE, "messages.dat: a message record is damaged.");
+        return;
     }
     if (id >= nextId)
     {

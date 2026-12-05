@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 // TextParser finds #tags and @names inside a piece of text (feature P6).
 //
@@ -17,8 +17,8 @@
 class TextParser
 {
 public:
-    static std::vector<std::string> findTags(const std::string& text);
-    static std::vector<std::string> findMentions(const std::string& text);
+    static DynamicArray<std::string> findTags(const std::string& text);
+    static DynamicArray<std::string> findMentions(const std::string& text);
 
     // Lowercase copy of a text (used to compare without caring about case).
     static std::string toLowercase(const std::string& text);
@@ -32,5 +32,5 @@ public:
 private:
     // Shared code of findTags and findMentions; "marker" is '#' or '@'.
     // Each word is returned only once.
-    static std::vector<std::string> findWordsAfter(const std::string& text, char marker);
+    static DynamicArray<std::string> findWordsAfter(const std::string& text, char marker);
 };

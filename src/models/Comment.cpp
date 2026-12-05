@@ -1,8 +1,7 @@
 #include "models/Comment.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 int Comment::nextId = 1;
 
@@ -16,11 +15,13 @@ Comment::Comment(int post, int parentCommentId, int author, const std::string& c
 {
     if (commentText.empty())
     {
-        throw ValidationException("Write something first.");
+        ErrorState::report(ErrorState::VALIDATION, "Write something first.");
+        return;
     }
     if (static_cast<int>(commentText.size()) > MAX_LENGTH)
     {
-        throw ValidationException("Comments are at most 300 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Comments are at most 300 characters.");
+        return;
     }
     id = nextId;
     nextId++;
@@ -80,7 +81,7 @@ void Comment::addReply(Comment* reply)
     replies.push_back(reply);
 }
 
-const std::vector<Comment*>& Comment::getReplies() const
+const DynamicArray<Comment*>& Comment::getReplies() const
 {
     return replies;
 }
@@ -173,7 +174,8 @@ void Comment::read(std::istream& in)
 
     if (id <= 0 || postId <= 0 || authorId <= 0 || text.empty())
     {
-        throw FileException("comments.dat: a comment record is damaged.");
+        ErrorState::report(ErrorState::FILE, "comments.dat: a comment record is damaged.");
+        return;
     }
     if (id >= nextId)
     {

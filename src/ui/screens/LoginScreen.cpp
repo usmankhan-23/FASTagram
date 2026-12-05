@@ -1,7 +1,7 @@
 #include "ui/screens/LoginScreen.h"
 
 #include "core/Theme.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SignUpScreen.h"
 #include "ui/widgets/AppMark.h"
@@ -133,14 +133,12 @@ void LoginScreen::tryLogIn()
     passwordBox.setText("");
 
     int accountId = -1;
-    try
+    // A2: the UserManager compares the password with the stored hash.
+    accountId = app.users.logIn(username, password);
+    if (ErrorState::hasError())
     {
-        // A2: the UserManager compares the password with the stored hash.
-        accountId = app.users.logIn(username, password);
-    }
-    catch (const ValidationException& problem)
-    {
-        passwordBox.setError(problem.what());
+        passwordBox.setError(ErrorState::getMessage());
+        ErrorState::clear();
         return;
     }
 

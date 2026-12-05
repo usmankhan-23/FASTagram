@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "raylib.h"
 #include "core/ThemeColour.h"
@@ -112,5 +112,5 @@ private:
     static bool clipActive;
     static Rectangle clipArea;
     static bool layoutOverlayOn;
-    static std::vector<Rectangle> frameWidgetBounds;   // collected for the overlay
+    static DynamicArray<Rectangle> frameWidgetBounds;   // collected for the overlay
 };

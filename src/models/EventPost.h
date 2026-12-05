@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Time.h"
 #include "models/Post.h"
@@ -25,7 +25,7 @@ public:
     static const int MAX_TITLE_LENGTH = 60;
     static const int MAX_VENUE_LENGTH = 60;
 
-    // For a new event. Throws ValidationException: empty or too long title
+    // For a new event. Reports a validation error (ErrorState): empty or too long title
     // or venue, or a time that has already passed.
     EventPost(int authorId, int groupId, const std::string& title, const Time& startsAt,
               const std::string& venue, const std::string& details);
@@ -61,6 +61,6 @@ private:
     std::string title;
     std::string venue;
     Time startsAt;
-    std::vector<int> answerIds;   // entry i: who answered ...
-    std::vector<int> answers;     // ... and what
+    DynamicArray<int> answerIds;   // entry i: who answered ...
+    DynamicArray<int> answers;     // ... and what
 };

@@ -1,8 +1,7 @@
 #include "models/TextMessage.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 TextMessage::TextMessage(int chatId, int senderId, const std::string& messageText)
     : Message(chatId, senderId),
@@ -10,11 +9,17 @@ TextMessage::TextMessage(int chatId, int senderId, const std::string& messageTex
 {
     if (messageText.empty())
     {
-        throw ValidationException("Write a message first.");
+        ErrorState::report(ErrorState::VALIDATION, "Write a message first.");
+        return;
     }
     if (static_cast<int>(messageText.size()) > MAX_LENGTH)
     {
-        throw ValidationException("Messages are at most 500 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Messages are at most 500 characters.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
     }
     takeNextId();   // all checks passed
 }
@@ -56,6 +61,7 @@ void TextMessage::read(std::istream& in)
     text = BinaryIO::readString(in);
     if (text.empty())
     {
-        throw FileException("messages.dat: a text message is empty.");
+        ErrorState::report(ErrorState::FILE, "messages.dat: a text message is empty.");
+        return;
     }
 }

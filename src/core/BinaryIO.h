@@ -17,7 +17,7 @@
 // Rules this class follows (from the handbook):
 // - A string is written as its LENGTH first, then its characters.
 // - Every read is checked. If the file ends early or holds an impossible
-//   value, a FileException is thrown instead of returning garbage.
+//   value, a file error is reported (ErrorState) instead of returning garbage.
 //
 // All functions are STATIC: they belong to the class itself, so they are
 // called like BinaryIO::writeInt32(out, 5) without creating an object.
@@ -36,7 +36,7 @@ public:
     static void writeBool(std::ostream& out, bool value);
     static void writeString(std::ostream& out, const std::string& text);
 
-    // --- Reading (each one throws FileException on failure) ---
+    // --- Reading (each one reports a file error (ErrorState) on failure) ---
     static std::uint8_t readUInt8(std::istream& in);
     static std::int32_t readInt32(std::istream& in);
     static std::int64_t readInt64(std::istream& in);

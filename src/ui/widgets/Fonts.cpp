@@ -20,7 +20,7 @@ static bool loadInterFile(const char* path, int loadSize, Font& font)
 
     // The characters we need: normal keyboard characters (32 to 126) plus
     // a middle dot, a bullet and an ellipsis for nicer labels.
-    std::vector<int> characters;
+    DynamicArray<int> characters;
     for (int code = 32; code <= 126; code++)
     {
         characters.push_back(code);
@@ -168,10 +168,10 @@ std::string Fonts::fitText(const std::string& text, float maxWidth, int size, bo
     return shorter + "...";
 }
 
-std::vector<std::string> Fonts::wrapText(const std::string& text, float maxWidth,
+DynamicArray<std::string> Fonts::wrapText(const std::string& text, float maxWidth,
                                          int size, bool bold)
 {
-    std::vector<std::string> lines;
+    DynamicArray<std::string> lines;
     std::string currentLine;
     std::string word;
 

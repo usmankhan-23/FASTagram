@@ -1,8 +1,7 @@
 #include "models/PhotoPost.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 PhotoPost::PhotoPost(int authorId, int groupId, const std::string& caption,
                      const std::string& picture)
@@ -11,7 +10,12 @@ PhotoPost::PhotoPost(int authorId, int groupId, const std::string& caption,
 {
     if (picture.empty())
     {
-        throw ValidationException("Pick a picture first.");
+        ErrorState::report(ErrorState::VALIDATION, "Pick a picture first.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
     }
     takeNextId();   // all checks passed
 }
@@ -36,9 +40,9 @@ void PhotoPost::paint(PostPainter& painter) const
     painter.showPicture(imageName);
 }
 
-std::vector<std::string> PhotoPost::getImageNames() const
+DynamicArray<std::string> PhotoPost::getImageNames() const
 {
-    std::vector<std::string> names;
+    DynamicArray<std::string> names;
     names.push_back(imageName);
     return names;
 }
@@ -60,6 +64,7 @@ void PhotoPost::read(std::istream& in)
     imageName = BinaryIO::readString(in);
     if (imageName.empty())
     {
-        throw FileException("posts.dat: a photo post has no picture.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a photo post has no picture.");
+        return;
     }
 }

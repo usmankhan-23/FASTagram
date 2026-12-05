@@ -15,6 +15,6 @@ class NotificationFactory
 public:
     static Notification* createForEvent(const InteractionEvent& event, int recipientId);
 
-    // Throws FileException for an unknown tag.
+    // Reports a file error (ErrorState) for an unknown tag.
     static Notification* createEmpty(std::uint8_t typeTag);
 };

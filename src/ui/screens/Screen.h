@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "raylib.h"
 #include "models/Post.h"
@@ -84,7 +84,7 @@ protected:
     // After a screen rebuilds its post cards (e.g. after a like), each new
     // card continues the animations of the old card for the same post (the
     // heart pop, the like-count tick). Changes nothing else.
-    static void keepCardMotion(std::vector<PostCard>& newCards, const std::vector<PostCard>& oldCards);
+    static void keepCardMotion(DynamicArray<PostCard>& newCards, const DynamicArray<PostCard>& oldCards);
 
     // Small drawing helpers shared by all screens.
     static void drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,

@@ -8,7 +8,7 @@ class TextMessage : public Message
 public:
     static const int MAX_LENGTH = 500;
 
-    // Throws ValidationException for an empty or too long text.
+    // Reports a validation error (ErrorState) for an empty or too long text.
     TextMessage(int chatId, int senderId, const std::string& text);
     TextMessage();
 

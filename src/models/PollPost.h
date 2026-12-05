@@ -15,7 +15,7 @@ public:
     static const int MAX_OPTION_LENGTH = 40;
 
     PollPost(int authorId, int groupId, const std::string& question,
-             const std::vector<std::string>& options);
+             const DynamicArray<std::string>& options);
     PollPost();
 
     std::uint8_t getTypeTag() const override;
@@ -39,7 +39,7 @@ public:
     void read(std::istream& in) override;
 
 private:
-    std::vector<std::string> options;
-    std::vector<int> voterIds;       // entry i: who voted ...
-    std::vector<int> voterChoices;   // ... and for which option
+    DynamicArray<std::string> options;
+    DynamicArray<int> voterIds;       // entry i: who voted ...
+    DynamicArray<int> voterChoices;   // ... and for which option
 };

@@ -1,6 +1,6 @@
 #include "ui/screens/SettingsScreen.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Theme.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/RestoreBackupScreen.h"
@@ -251,14 +251,15 @@ void SettingsScreen::update(Rectangle area)
     // D4: the Application saves everything and the FileManager copies it.
     if (backupRow.wasClicked())
     {
-        try
+        std::string name = services().backups.makeBackup();
+        if (ErrorState::hasError())
         {
-            std::string name = services().backups.makeBackup();
-            manager.showToast("Backup saved: " + RestoreBackupScreen::describeBackup(name));
+            manager.showToast(std::string("Backup failed: ") + ErrorState::getMessage());
+            ErrorState::clear();
         }
-        catch (const FileException& problem)
+        else
         {
-            manager.showToast(std::string("Backup failed: ") + problem.what());
+            manager.showToast("Backup saved: " + RestoreBackupScreen::describeBackup(name));
         }
     }
     if (restoreRow.wasClicked())
@@ -328,7 +329,7 @@ void SettingsScreen::draw(Rectangle area) const
     drawToggleRow(fullScreenRow, fullScreen.getName(), "Shortcut: " + fullScreen.getShortcut(), fullScreenToggle);
     drawToggleRow(overlayRow, overlay.getName(), "Shortcut: " + overlay.getShortcut() + " - outlines every control",
                   overlayToggle);
-    std::vector<std::string> infoLines = Fonts::wrapText(
+    DynamicArray<std::string> infoLines = Fonts::wrapText(
         "The window can be resized (smallest 360 x 640). Esc goes back, Ctrl+N starts a new post.",
         contentWidth - 8.0f, Theme::FONT_FINE);
     for (std::size_t i = 0; i < infoLines.size() && i < 2; i++)

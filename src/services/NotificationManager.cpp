@@ -2,7 +2,7 @@
 
 #include <fstream>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "services/NotificationFactory.h"
 
 NotificationManager::NotificationManager(const UserManager& userManager)
@@ -21,29 +21,40 @@ NotificationManager::~NotificationManager()
 
 bool NotificationManager::loadNotifications(const FileManager& files)
 {
-    if (!files.fileExists("notifications.dat"))
+    bool fileFound = files.fileExists("notifications.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("notifications.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open notifications.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open notifications.dat.");
+        return false;
     }
     int count = files.readHeader(in);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
         std::string bytes = files.readRecordBytes(in, tag);
-        Notification* notification = NotificationFactory::createEmpty(tag);
-        try
+        if (ErrorState::hasError())
         {
-            files.readRecordInto(bytes, *notification, "notifications.dat");
+            return false;
         }
-        catch (const FileException&)
+        Notification* notification = NotificationFactory::createEmpty(tag);
+        if (notification == nullptr)
         {
-            delete notification;
-            throw;
+            return false;   // unknown tag: the factory reported it
+        }
+        files.readRecordInto(bytes, *notification, "notifications.dat");
+        if (ErrorState::hasError())
+        {
+            delete notification;   // do not leak the half-read object
+            return false;
         }
         notifications.push_back(notification);
     }
@@ -66,9 +77,18 @@ void NotificationManager::saveNotifications(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write notifications.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write notifications.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a record could not be written: keep the old file
     }
     files.replaceWithTempFile("notifications.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     notificationsChanged = false;
 }
 
@@ -77,9 +97,9 @@ bool NotificationManager::haveNotificationsChanged() const
     return notificationsChanged;
 }
 
-std::vector<Notification*> NotificationManager::getNotificationsFor(int recipientId) const
+DynamicArray<Notification*> NotificationManager::getNotificationsFor(int recipientId) const
 {
-    std::vector<Notification*> list;
+    DynamicArray<Notification*> list;
     // Walk backwards: newer notifications were added later.
     for (int i = static_cast<int>(notifications.size()) - 1; i >= 0; i--)
     {
@@ -95,7 +115,7 @@ std::vector<Notification*> NotificationManager::getNotificationsFor(int recipien
 
 int NotificationManager::countUnread(int recipientId) const
 {
-    std::vector<Notification*> list = getNotificationsFor(recipientId);
+    DynamicArray<Notification*> list = getNotificationsFor(recipientId);
     int count = 0;
     for (std::size_t i = 0; i < list.size(); i++)
     {
@@ -176,7 +196,7 @@ void NotificationManager::onEvent(const InteractionEvent& event)
     case InteractionEvent::NOTICE_PUBLISHED:
     {
         // X2: one notification for every account.
-        const std::vector<Account*>& accounts = users.getAccounts();
+        const DynamicArray<Account*>& accounts = users.getAccounts();
         for (std::size_t i = 0; i < accounts.size(); i++)
         {
             add(event, accounts[i]->getId());

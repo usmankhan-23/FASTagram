@@ -32,7 +32,7 @@ void ArchivedPostsScreen::refresh()
     cards.clear();
     tiles.clear();
     // The owner's own archive (the PostManager gives nothing to anyone else).
-    std::vector<Post*> list = app.posts.getArchivedPosts(app.me(), app.me());
+    DynamicArray<Post*> list = app.posts.getArchivedPosts(app.me(), app.me());
     for (std::size_t i = 0; i < list.size(); i++)
     {
         PostCard card;
@@ -83,7 +83,7 @@ void ArchivedPostsScreen::draw(Rectangle area) const
 {
     const Theme& theme = Theme::current();
     scroll.beginDraw();
-    std::vector<std::string> lines =
+    DynamicArray<std::string> lines =
         Fonts::wrapText("Only you can see these. Open one and use \"...\" to restore it.",
                         area.width - Theme::SPACE_L * 2.0f, Theme::FONT_CAPTION + 1);
     for (std::size_t i = 0; i < lines.size() && i < 2; i++)

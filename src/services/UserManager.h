@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/EventHub.h"
 #include "models/Account.h"
@@ -44,7 +44,7 @@ public:
 
     // --- Files ---
     // Each load returns false if the file does not exist yet (first run).
-    // A damaged file throws FileException (reported by the startup check, D3).
+    // A damaged file reports a file error (ErrorState) (reported by the startup check, D3).
     bool loadAccounts(const FileManager& files);
     bool loadRelations(const FileManager& files);
     void saveAccounts(const FileManager& files);
@@ -54,21 +54,21 @@ public:
 
     // --- Accounts ---
     // A1: creates an account (kind = Account::TAG_...). Throws
-    // ValidationException for any broken rule or a username/roll number
+    // validation error for any broken rule or a username/roll number
     // that is already taken. Returns the new account (still owned here).
     Account* signUp(std::uint8_t typeTag, const std::string& username,
                      const std::string& displayName, const std::string& password,
                      const std::string& rollNumberText);
 
-    // A2: returns the Id of the account, or throws ValidationException.
+    // A2: returns the Id of the account, or reports a validation error (ErrorState).
     int logIn(const std::string& username, const std::string& password);
 
     Account* findAccount(int accountId) const;              // nullptr if not found
     Account* findByUsername(const std::string& username) const;
-    const std::vector<Account*>& getAccounts() const;
+    const DynamicArray<Account*>& getAccounts() const;
     std::string getDisplayName(int accountId) const;        // "Deleted account" if gone
 
-    // A4: changes the profile; throws ValidationException (nothing changes then).
+    // A4: changes the profile; reports a validation error (ErrorState) (nothing changes then).
     void updateProfile(int accountId, const std::string& displayName,
                        const std::string& username, const std::string& bio);
     void changePassword(int accountId, const std::string& newPassword);
@@ -92,10 +92,10 @@ public:
 
     bool isFollowing(int fromId, int toId) const;
     bool hasRequested(int fromId, int toId) const;
-    std::vector<int> getFollowerIds(int accountId) const;
-    std::vector<int> getFollowingIds(int accountId) const;
-    std::vector<int> getRequesterIds(int accountId) const;   // pending requests TO this account
-    std::vector<int> getDeclinedIds(int accountId) const;    // requests this account declined
+    DynamicArray<int> getFollowerIds(int accountId) const;
+    DynamicArray<int> getFollowingIds(int accountId) const;
+    DynamicArray<int> getRequesterIds(int accountId) const;   // pending requests TO this account
+    DynamicArray<int> getDeclinedIds(int accountId) const;    // requests this account declined
     int countFollowers(int accountId) const;
     int countFollowing(int accountId) const;
 
@@ -119,8 +119,8 @@ private:
                      int ignoreAccountId) const;
 
     EventHub& events;
-    std::vector<Account*> accounts;
-    std::vector<Relation*> relations;
+    DynamicArray<Account*> accounts;
+    DynamicArray<Relation*> relations;
     bool accountsChanged;
     bool relationsChanged;
 };

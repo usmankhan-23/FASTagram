@@ -2,7 +2,7 @@
 
 #include <istream>
 #include <ostream>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Serializable.h"
 
@@ -27,7 +27,7 @@ public:
 
     bool isLikedBy(int accountId) const;
     int getLikeCount() const;
-    const std::vector<int>& getLikerIds() const;
+    const DynamicArray<int>& getLikerIds() const;
 
     // Removes an account's like (used when that account is deleted).
     void removeLike(int accountId);
@@ -40,5 +40,5 @@ protected:
     void readLikes(std::istream& in);
 
 private:
-    std::vector<int> likerIds;
+    DynamicArray<int> likerIds;
 };

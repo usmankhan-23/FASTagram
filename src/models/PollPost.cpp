@@ -1,16 +1,16 @@
 #include "models/PollPost.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 PollPost::PollPost(int authorId, int groupId, const std::string& question,
-                   const std::vector<std::string>& pollOptions)
+                   const DynamicArray<std::string>& pollOptions)
     : Post(authorId, groupId, question)
 {
     if (question.empty())
     {
-        throw ValidationException("Write the poll question.");
+        ErrorState::report(ErrorState::VALIDATION, "Write the poll question.");
+        return;
     }
     for (std::size_t i = 0; i < pollOptions.size(); i++)
     {
@@ -23,11 +23,17 @@ PollPost::PollPost(int authorId, int groupId, const std::string& question,
     }
     if (static_cast<int>(options.size()) < MIN_OPTIONS)
     {
-        throw ValidationException("A poll needs at least 2 options.");
+        ErrorState::report(ErrorState::VALIDATION, "A poll needs at least 2 options.");
+        return;
     }
     if (static_cast<int>(options.size()) > MAX_OPTIONS)
     {
-        throw ValidationException("A poll has at most 4 options.");
+        ErrorState::report(ErrorState::VALIDATION, "A poll has at most 4 options.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
     }
     takeNextId();   // all checks passed
 }
@@ -161,7 +167,8 @@ void PollPost::read(std::istream& in)
     std::int32_t optionCount = BinaryIO::readInt32(in);
     if (optionCount < MIN_OPTIONS || optionCount > MAX_OPTIONS)
     {
-        throw FileException("posts.dat: a poll has a damaged option count.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a poll has a damaged option count.");
+        return;
     }
     options.clear();
     for (std::int32_t i = 0; i < optionCount; i++)
@@ -172,7 +179,8 @@ void PollPost::read(std::istream& in)
     std::int32_t voteCount = BinaryIO::readInt32(in);
     if (voteCount < 0 || voteCount > 1000000)
     {
-        throw FileException("posts.dat: a poll has a damaged vote count.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a poll has a damaged vote count.");
+        return;
     }
     voterIds.clear();
     voterChoices.clear();
@@ -182,7 +190,8 @@ void PollPost::read(std::istream& in)
         int choice = BinaryIO::readInt32(in);
         if (choice < 0 || choice >= optionCount)
         {
-            throw FileException("posts.dat: a poll vote points to a missing option.");
+            ErrorState::report(ErrorState::FILE, "posts.dat: a poll vote points to a missing option.");
+            return;
         }
         voterIds.push_back(voter);
         voterChoices.push_back(choice);

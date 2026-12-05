@@ -17,7 +17,7 @@
 // The rules (password length, username already taken, roll-number format
 // and duplicates) belong to the Account and RollNumber classes and the
 // UserManager, so no screen can create an invalid account. The form only
-// shows each ValidationException message under the box it belongs to.
+// shows each validation error message under the box it belongs to.
 class SignUpScreen : public Screen
 {
 public:

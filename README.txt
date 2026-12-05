@@ -35,13 +35,18 @@ A layer may include only the layers below it, never the layers above it.
                 Chat, Group, ...
   src/core      Small shared pieces: Serializable, Time, RollNumber,
                 Session, Theme, AppConfig, Picture and the filters,
-                the event/listener classes, exceptions and helpers.
+                the event/listener classes, the ErrorState error channel,
+                the DynamicArray / SortedMap containers and helpers.
                 Core does not use raylib.
 
 Dependency direction: App -> UI -> Services -> Models -> Core.
 
 Each class has its own header and source file, and the file name equals
 the class name.
+
+The one-page class diagram of the main class families (inheritance,
+ownership and the Serializable interface) is FASTagram_Class_Diagram.pdf
+in the project folder.
 
 
 Data files

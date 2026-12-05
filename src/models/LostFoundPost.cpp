@@ -1,8 +1,7 @@
 #include "models/LostFoundPost.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 LostFoundPost::LostFoundPost(int authorId, const std::string& item, const std::string& where,
                              bool isLostItem, const std::string& details)
@@ -14,14 +13,20 @@ LostFoundPost::LostFoundPost(int authorId, const std::string& item, const std::s
 {
     if (item.empty())
     {
-        throw ValidationException("Name the item.");
+        ErrorState::report(ErrorState::VALIDATION, "Name the item.");
+        return;
     }
     if (where.empty())
     {
-        throw ValidationException("Say where it was lost or found.");
+        ErrorState::report(ErrorState::VALIDATION, "Say where it was lost or found.");
+        return;
     }
     checkTextLength(item, MAX_NAME_LENGTH, "The item name");
     checkTextLength(where, MAX_NAME_LENGTH, "The place");
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
+    }
     takeNextId();   // all checks passed
 }
 
@@ -109,7 +114,8 @@ void LostFoundPost::read(std::istream& in)
     place = BinaryIO::readString(in);
     if (statusNumber > CLAIMED || itemName.empty())
     {
-        throw FileException("posts.dat: a lost-and-found record is damaged.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a lost-and-found record is damaged.");
+        return;
     }
     status = static_cast<Status>(statusNumber);
 }

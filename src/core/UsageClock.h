@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/UsageListener.h"
 
@@ -44,5 +44,5 @@ private:
 
     int limitMinutes;
     float secondsCounted;
-    std::vector<UsageListener*> listeners;
+    DynamicArray<UsageListener*> listeners;
 };

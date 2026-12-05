@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -29,6 +29,6 @@ private:
     void refresh();
 
     ScrollView scroll;
-    std::vector<int> chatIds;
-    std::vector<Button> rows;
+    DynamicArray<int> chatIds;
+    DynamicArray<Button> rows;
 };

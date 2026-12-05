@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/EventHub.h"
 #include "core/InteractionListener.h"
@@ -40,8 +40,8 @@ public:
     void leaveSociety(int societyAccountId, int accountId);
 
     // --- Study groups (X6) ---
-    std::vector<Group*> getStudyGroupsOf(int accountId) const;
-    // Creates a group with "ownerId" as its owner. Throws ValidationException.
+    DynamicArray<Group*> getStudyGroupsOf(int accountId) const;
+    // Creates a group with "ownerId" as its owner. Reports a validation error (ErrorState).
     Group* createStudyGroup(const std::string& name, const std::string& description, int ownerId);
     // Adds a member if "byAccountId" may (owner or moderator). Returns false otherwise.
     bool addStudyMember(int groupId, int byAccountId, int newMemberId);
@@ -55,6 +55,6 @@ private:
     void removeFromAllGroups(int accountId);
 
     EventHub& events;
-    std::vector<Group*> groups;
+    DynamicArray<Group*> groups;
     bool groupsChanged;
 };

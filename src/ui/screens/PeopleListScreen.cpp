@@ -2,7 +2,7 @@
 
 #include "core/Theme.h"
 #include "ui/screens/ProfileScreen.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -12,7 +12,7 @@ static const float ROW_HEIGHT = 60.0f;
 static const float SEARCH_HEIGHT = 68.0f;
 
 PeopleListScreen::PeopleListScreen(ScreenManager& screenManager, const std::string& listTitle,
-                                   const std::vector<int>& peopleToShow)
+                                   const DynamicArray<int>& peopleToShow)
     : Screen(screenManager),
       title(listTitle),
       people(peopleToShow),
@@ -102,20 +102,22 @@ void PeopleListScreen::update(Rectangle area)
         if (followButtons[i].wasClicked())
         {
             // Feature R2: one call updates both sides and the counts.
-            try
+            if (app.users.isFollowing(app.me(), person) || app.users.hasRequested(app.me(), person))
             {
-                if (app.users.isFollowing(app.me(), person) || app.users.hasRequested(app.me(), person))
+                app.users.unfollow(app.me(), person);
+            }
+            else
+            {
+                bool following = app.users.follow(app.me(), person);
+                if (ErrorState::hasError())
                 {
-                    app.users.unfollow(app.me(), person);
+                    manager.showToast(ErrorState::getMessage());
+                    ErrorState::clear();
                 }
-                else if (!app.users.follow(app.me(), person))
+                else if (!following)
                 {
                     manager.showToast("Follow request sent.");
                 }
-            }
-            catch (const ValidationException& problem)
-            {
-                manager.showToast(problem.what());
             }
         }
         else if (rows[i].wasClicked() && !followButtons[i].isHovered())

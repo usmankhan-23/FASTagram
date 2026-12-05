@@ -1,6 +1,6 @@
 #include "services/NotificationFactory.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "models/CommentLikeNotification.h"
 #include "models/CommentNotification.h"
 #include "models/FollowNotification.h"
@@ -45,5 +45,6 @@ Notification* NotificationFactory::createEmpty(std::uint8_t typeTag)
     case Notification::TAG_REQUEST_ACCEPTED: return new RequestAcceptedNotification();
     case Notification::TAG_NOTICE:           return new NoticeNotification();
     }
-    throw FileException("notifications.dat: unknown notification tag " + std::to_string(typeTag) + ".");
+    ErrorState::report(ErrorState::FILE, "notifications.dat: unknown notification tag " + std::to_string(typeTag) + ".");
+    return nullptr;
 }

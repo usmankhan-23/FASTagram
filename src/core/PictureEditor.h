@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Filter.h"
 #include "core/Picture.h"
@@ -50,5 +50,5 @@ private:
     float cropZoom;
     float cropOffsetX;
     float cropOffsetY;
-    std::vector<Filter*> filters;
+    DynamicArray<Filter*> filters;
 };

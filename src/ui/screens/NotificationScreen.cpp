@@ -35,7 +35,7 @@ void NotificationScreen::refresh()
 
     // Remember which notifications were already on the list, so only NEW
     // ones fade in (marking as read or coming back does not replay it).
-    std::vector<int> shownBefore = notificationIds;
+    DynamicArray<int> shownBefore = notificationIds;
     rowAge.clear();
     int newRows = 0;
 
@@ -48,7 +48,7 @@ void NotificationScreen::refresh()
     postUnavailable.clear();
     rows.clear();
 
-    std::vector<Notification*> list = app.notifications.getNotificationsFor(app.me());
+    DynamicArray<Notification*> list = app.notifications.getNotificationsFor(app.me());
     for (std::size_t i = 0; i < list.size(); i++)
     {
         Notification* notification = list[i];
@@ -245,7 +245,7 @@ void NotificationScreen::update(Rectangle area)
         app.notifications.markRead(id);   // N2
 
         // N1: the notification itself decides what its click does.
-        std::vector<Notification*> list = app.notifications.getNotificationsFor(app.me());
+        DynamicArray<Notification*> list = app.notifications.getNotificationsFor(app.me());
         for (std::size_t n = 0; n < list.size(); n++)
         {
             if (list[n]->getId() == id)
@@ -321,7 +321,7 @@ void NotificationScreen::draw(Rectangle area) const
         float textX = box.x + 64.0f;
         float textWidth = box.width - 64.0f - 28.0f;
         std::string sentence = name + " " + texts[i];
-        std::vector<std::string> lines = Fonts::wrapText(sentence, textWidth, Theme::FONT_CAPTION + 1);
+        DynamicArray<std::string> lines = Fonts::wrapText(sentence, textWidth, Theme::FONT_CAPTION + 1);
         for (std::size_t line = 0; line < lines.size() && line < 2; line++)
         {
             Fonts::drawText(lines[line], textX, box.y + 14.0f + line * 18.0f, Theme::FONT_CAPTION + 1,

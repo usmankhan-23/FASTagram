@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Avatar.h"
@@ -65,7 +65,7 @@ private:
     Button requestsRow;
     Button groupsRow;         // own profile: study groups (X6)
     Button archivedRow;       // own profile: archived posts (P9)
-    std::vector<Button> badgeChips;
+    DynamicArray<Button> badgeChips;
     int streakDays;
 
     // "..." menu for other people (feature R4)
@@ -74,8 +74,8 @@ private:
     Button muteButton;
     Button restrictButton;
 
-    std::vector<PostCard> posts;
-    std::vector<Button> tiles;
+    DynamicArray<PostCard> posts;
+    DynamicArray<Button> tiles;
 
     // Positions worked out in layout()
     float headerY;

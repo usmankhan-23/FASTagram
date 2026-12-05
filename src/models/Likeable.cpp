@@ -1,7 +1,7 @@
 #include "models/Likeable.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 Likeable::Likeable()
 {
@@ -42,7 +42,7 @@ int Likeable::getLikeCount() const
     return static_cast<int>(likerIds.size());
 }
 
-const std::vector<int>& Likeable::getLikerIds() const
+const DynamicArray<int>& Likeable::getLikerIds() const
 {
     return likerIds;
 }
@@ -70,7 +70,8 @@ void Likeable::readLikes(std::istream& in)
     std::int32_t count = BinaryIO::readInt32(in);
     if (count < 0 || count > 1000000)
     {
-        throw FileException("A like list in the data file is damaged.");
+        ErrorState::report(ErrorState::FILE, "A like list in the data file is damaged.");
+        return;
     }
     likerIds.clear();
     for (std::int32_t i = 0; i < count; i++)

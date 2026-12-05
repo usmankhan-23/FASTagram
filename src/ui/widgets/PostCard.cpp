@@ -128,7 +128,7 @@ void PostCard::showPicture(const std::string& imageName)
     pictures.push_back(imageName);
 }
 
-void PostCard::showPictures(const std::vector<std::string>& imageNames)
+void PostCard::showPictures(const DynamicArray<std::string>& imageNames)
 {
     kind = CAROUSEL;
     pictures = imageNames;
@@ -314,7 +314,7 @@ float PostCard::layoutCard(float x, float y, float width)
     }
     else if (kind == POLL)
     {
-        std::vector<std::string> lines = Fonts::wrapText(caption, width - 32.0f, Theme::FONT_EMPHASIS, true);
+        DynamicArray<std::string> lines = Fonts::wrapText(caption, width - 32.0f, Theme::FONT_EMPHASIS, true);
         float questionHeight = lines.size() * 22.0f;
         bodyArea = { x + 16.0f, cursorY, width - 32.0f, questionHeight };
         cursorY += questionHeight + 10.0f;
@@ -330,7 +330,7 @@ float PostCard::layoutCard(float x, float y, float width)
     {
         // The body text uses the caption layout, so its #tags and @names
         // are links too (P6).
-        std::vector<std::string> titleLines = Fonts::wrapText(title, width - 56.0f, 17, true);
+        DynamicArray<std::string> titleLines = Fonts::wrapText(title, width - 56.0f, 17, true);
         float textY = cursorY + 16.0f + 24.0f + 8.0f + titleLines.size() * 24.0f;
         float bodyHeight = layoutCaption(x + 28.0f, textY, width - 56.0f, Theme::FONT_BODY);
         float height = 16.0f + 24.0f + 8.0f + titleLines.size() * 24.0f + bodyHeight + 16.0f;
@@ -340,7 +340,7 @@ float PostCard::layoutCard(float x, float y, float width)
     else if (kind == EVENT)
     {
         // X3: chip, title, date and time, venue, then the three answers.
-        std::vector<std::string> titleLines = Fonts::wrapText(title, width - 56.0f, 17, true);
+        DynamicArray<std::string> titleLines = Fonts::wrapText(title, width - 56.0f, 17, true);
         float height = 16.0f + 24.0f + 10.0f + titleLines.size() * 24.0f + 22.0f + 22.0f + 12.0f + 34.0f + 16.0f;
         bodyArea = { x + 12.0f, cursorY, width - 24.0f, height };
         const char* names[RSVP_COUNT] = { "Going", "Maybe", "Can't go" };
@@ -708,7 +708,7 @@ void PostCard::drawBody() const
     }
     else if (kind == POLL)
     {
-        std::vector<std::string> lines = Fonts::wrapText(caption, bodyArea.width, Theme::FONT_EMPHASIS, true);
+        DynamicArray<std::string> lines = Fonts::wrapText(caption, bodyArea.width, Theme::FONT_EMPHASIS, true);
         for (std::size_t i = 0; i < lines.size(); i++)
         {
             Fonts::drawText(lines[i], bodyArea.x, bodyArea.y + i * 22.0f, Theme::FONT_EMPHASIS,
@@ -774,7 +774,7 @@ void PostCard::drawBody() const
                         toRaylib(theme.getTextMuted()));
         y += 24.0f + 8.0f;
 
-        std::vector<std::string> titleLines = Fonts::wrapText(title, bodyArea.width - 32.0f, 17, true);
+        DynamicArray<std::string> titleLines = Fonts::wrapText(title, bodyArea.width - 32.0f, 17, true);
         for (std::size_t i = 0; i < titleLines.size(); i++)
         {
             Fonts::drawText(titleLines[i], x, y, 17, toRaylib(theme.getTextMain()), true);
@@ -799,7 +799,7 @@ void PostCard::drawBody() const
         Icons::draw(Icons::CALENDAR, { chip.x + 13.0f, chip.y + 12.0f }, 13.0f, toRaylib(theme.getOnPrimary()));
         Fonts::drawText(chipText, chip.x + 24.0f, chip.y + 5.0f, Theme::FONT_CAPTION, toRaylib(theme.getOnPrimary()), true);
         y += 24.0f + 10.0f;
-        std::vector<std::string> titleLines = Fonts::wrapText(title, bodyArea.width - 32.0f, 17, true);
+        DynamicArray<std::string> titleLines = Fonts::wrapText(title, bodyArea.width - 32.0f, 17, true);
         for (std::size_t i = 0; i < titleLines.size(); i++)
         {
             Fonts::drawText(titleLines[i], x, y, 17, toRaylib(theme.getTextMain()), true);
@@ -990,7 +990,7 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
             text = post.title + " - " + post.eventWhen;
         }
         Fonts::drawText(label, tile.x + padding, tile.y + padding, 11, toRaylib(theme.getTextMuted()), true);
-        std::vector<std::string> lines = Fonts::wrapText(text, tile.width - padding * 2.0f, Theme::FONT_CAPTION + 1);
+        DynamicArray<std::string> lines = Fonts::wrapText(text, tile.width - padding * 2.0f, Theme::FONT_CAPTION + 1);
         for (std::size_t i = 0; i < lines.size() && i < 4; i++)
         {
             Fonts::drawText(lines[i], tile.x + padding, tile.y + padding + 20.0f + i * 18.0f,

@@ -1,7 +1,7 @@
 #include "models/Notification.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 int Notification::nextId = 1;
 
@@ -86,7 +86,8 @@ void Notification::read(std::istream& in)
     readFlag = BinaryIO::readBool(in);
     if (id <= 0 || recipientId <= 0)
     {
-        throw FileException("notifications.dat: a notification record is damaged.");
+        ErrorState::report(ErrorState::FILE, "notifications.dat: a notification record is damaged.");
+        return;
     }
     if (id >= nextId)
     {

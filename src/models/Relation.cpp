@@ -1,9 +1,8 @@
 #include "models/Relation.h"
 
-#include <stdexcept>
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 int Relation::nextId = 1;
 
@@ -55,7 +54,8 @@ void Relation::accept()
 {
     if (kind != REQUEST)
     {
-        throw std::logic_error("Only a pending follow request can be accepted.");
+        ErrorState::report(ErrorState::VALIDATION, "Only a pending follow request can be accepted.");
+        return;   // the state does not change
     }
     kind = FOLLOW;
     createdAt = Time::now();
@@ -65,7 +65,8 @@ void Relation::decline()
 {
     if (kind != REQUEST)
     {
-        throw std::logic_error("Only a pending follow request can be declined.");
+        ErrorState::report(ErrorState::VALIDATION, "Only a pending follow request can be declined.");
+        return;
     }
     kind = DECLINED;
     createdAt = Time::now();
@@ -87,7 +88,8 @@ void Relation::read(std::istream& in)
     readSharedFields(in);
     if (id <= 0)
     {
-        throw FileException("follows.dat: a relation record has a damaged Id.");
+        ErrorState::report(ErrorState::FILE, "follows.dat: a relation record has a damaged Id.");
+        return;
     }
 
     // The next new relation must get a bigger Id than every loaded one.
@@ -114,7 +116,8 @@ void Relation::readSharedFields(std::istream& in)
 
     if (kindNumber < FOLLOW || kindNumber > DECLINED || fromId <= 0 || toId <= 0 || fromId == toId)
     {
-        throw FileException("follows.dat: a relation record is damaged.");
+        ErrorState::report(ErrorState::FILE, "follows.dat: a relation record is damaged.");
+        return;
     }
     kind = static_cast<Kind>(kindNumber);
 }

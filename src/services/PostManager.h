@@ -1,8 +1,8 @@
 #pragma once
 
-#include <map>
+#include "core/SortedMap.h"
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/EventHub.h"
 #include "core/InteractionListener.h"
@@ -66,38 +66,38 @@ public:
     bool haveTagsChanged() const;
 
     // --- Creating and finding ---
-    // C1: the factory decides the class. Throws ValidationException (also
+    // C1: the factory decides the class. Reports a validation error (ErrorState) (also
     // when the account may not post a notice, or not post in the group).
     Post* createPost(int authorId, const PostDraft& draft);
     Post* findPost(int postId) const;
-    const std::vector<Post*>& getAllPosts() const;
+    const DynamicArray<Post*>& getAllPosts() const;
 
     // --- Lists for the screens (each asks the VisibilityRule) ---
     // F1 + F4: posts of followed accounts and your own, in the given order.
-    std::vector<Post*> getHomeFeed(int viewerId, const FeedOrder& order) const;
+    DynamicArray<Post*> getHomeFeed(int viewerId, const FeedOrder& order) const;
     Post* getPinnedNotice(int viewerId) const;       // newest notice (X2), or nullptr
-    std::vector<Post*> getNotices(int viewerId) const;
+    DynamicArray<Post*> getNotices(int viewerId) const;
     // X3: every event the viewer may see, upcoming first (soonest first),
     // then the ones that have started (most recent first).
-    std::vector<EventPost*> getEvents(int viewerId) const;
+    DynamicArray<EventPost*> getEvents(int viewerId) const;
     // X3: the next event one account (a society) has posted, or nullptr.
     EventPost* getNextEventBy(int authorId, int viewerId) const;
-    std::vector<Post*> getLostAndFound(int viewerId) const;
-    std::vector<Post*> getExplorePosts(int viewerId) const;   // F2: public posts
-    std::vector<Post*> getPostsBy(int authorId, int viewerId) const;   // R1
-    std::vector<Post*> getGroupPosts(int groupId, int viewerId) const; // X6
-    std::vector<Post*> getPostsWithTag(const std::string& tag, int viewerId) const;   // Q2
-    std::vector<Post*> searchPosts(const std::string& text, int viewerId) const;      // Q2
+    DynamicArray<Post*> getLostAndFound(int viewerId) const;
+    DynamicArray<Post*> getExplorePosts(int viewerId) const;   // F2: public posts
+    DynamicArray<Post*> getPostsBy(int authorId, int viewerId) const;   // R1
+    DynamicArray<Post*> getGroupPosts(int groupId, int viewerId) const; // X6
+    DynamicArray<Post*> getPostsWithTag(const std::string& tag, int viewerId) const;   // Q2
+    DynamicArray<Post*> searchPosts(const std::string& text, int viewerId) const;      // Q2
     // Q2: tags containing "text" that have at least one post THIS viewer may
     // discover (the visibility rule decides: a private study group's tags are
     // only for its members, a private account's for approved followers, ...).
-    std::vector<std::string> findTags(const std::string& text, int viewerId) const;
+    DynamicArray<std::string> findTags(const std::string& text, int viewerId) const;
     // How many posts with this tag the viewer may discover (popular tags).
     int countPostsWithTag(const std::string& tag, int viewerId) const;
-    std::vector<Comment*> getVisibleComments(const Post& post, int viewerId) const;   // top level
+    DynamicArray<Comment*> getVisibleComments(const Post& post, int viewerId) const;   // top level
 
     // F4: sorts a list with any FeedOrder functor (newest, most liked, ...).
-    static void sortPosts(std::vector<Post*>& list, const FeedOrder& order);
+    static void sortPosts(DynamicArray<Post*>& list, const FeedOrder& order);
 
     // --- Interaction (each publishes an event for notifications and the log) ---
     bool toggleLike(int postId, int accountId);                  // I1: true = liked now
@@ -111,7 +111,7 @@ public:
     // --- P9: archive and pin to the profile ---
     // The RULES live here, once for every screen: only the author, never a
     // study-group post or a notice, and at most MAX_PROFILE_PINS pinned posts
-    // per author. A broken rule throws ValidationException with the reason.
+    // per author. A broken rule reports a validation error (ErrorState) with the reason.
     static const int MAX_PROFILE_PINS = 3;
     void archivePost(int postId, int byAccountId);
     void unarchivePost(int postId, int byAccountId);
@@ -119,7 +119,7 @@ public:
     void unpinFromProfile(int postId, int byAccountId);
     int countProfilePins(int authorId) const;
     // The owner's Archived view: only the owner gets anything back.
-    std::vector<Post*> getArchivedPosts(int ownerId, int viewerId) const;
+    DynamicArray<Post*> getArchivedPosts(int ownerId, int viewerId) const;
 
     // --- Deleting (P5, I7) ---
     // Takes the post out and returns an action that can undo it. The caller
@@ -150,8 +150,8 @@ private:
     const VisibilityRule& visibility;
     ImageStore& images;
 
-    std::vector<Post*> posts;
-    std::map<std::string, std::vector<int>> tagIndex;   // tag -> post Ids
+    DynamicArray<Post*> posts;
+    SortedMap<std::string, DynamicArray<int>> tagIndex;   // tag -> post Ids
     bool postsChanged;
     bool commentsChanged;
     bool tagsChanged;

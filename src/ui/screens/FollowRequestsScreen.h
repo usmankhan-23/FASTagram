@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -23,11 +23,11 @@ public:
 private:
     // The requests shown since the screen opened (answered ones stay listed
     // with their result). Entry i of each list belongs to request i.
-    std::vector<int> requesterIds;
-    std::vector<int> states;            // 0 pending, 1 accepted, 2 declined
-    std::vector<Button> acceptButtons;
-    std::vector<Button> declineButtons;
-    std::vector<float> rowY;
+    DynamicArray<int> requesterIds;
+    DynamicArray<int> states;            // 0 pending, 1 accepted, 2 declined
+    DynamicArray<Button> acceptButtons;
+    DynamicArray<Button> declineButtons;
+    DynamicArray<float> rowY;
     float rowX;
     float rowWidth;
 };

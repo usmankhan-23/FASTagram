@@ -4,7 +4,7 @@
 
 #include "raylib.h"
 #include "resource_dir.h"   // SearchAndSetResourceDir() from the Raylib QuickStart template
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Theme.h"
 #include "models/Account.h"
 #include "models/Chat.h"
@@ -132,24 +132,35 @@ void Application::startUp()
         return;
     }
 
-    // D3: every file problem travels as an exception to this ONE place and
-    // becomes a clear message instead of a crash.
-    try
+    // D3: every file problem is reported (ErrorState) and travels back to this
+    // ONE place, where it becomes a clear message instead of a crash.
+    fileManager.prepareDataFolder();
+    if (!ErrorState::hasError())
     {
-        fileManager.prepareDataFolder();
         // Repair any save that was interrupted last time BEFORE loading.
         fileManager.restoreMissingFilesFromBackups();
+    }
+    if (!ErrorState::hasError())
+    {
         // D4: a restore scheduled last time is carried out now, BEFORE loading.
         applyScheduledRestore();
-        loadAllData();
-        std::cout << "[FASTagram] Data loaded from " << fileManager.getFilePath("") << std::endl;
     }
-    catch (const FileException& problem)
+    if (!ErrorState::hasError())
     {
-        startupError = std::string(problem.what()) +
+        loadAllData();
+    }
+    if (ErrorState::hasError())
+    {
+        std::string problem = ErrorState::getMessage();
+        ErrorState::clear();
+        startupError = problem +
                        " The data files were not changed. Fix or remove the damaged file "
                        "in the data folder and start FASTagram again.";
-        std::cout << "[FASTagram] Startup problem: " << problem.what() << std::endl;
+        std::cout << "[FASTagram] Startup problem: " << problem << std::endl;
+    }
+    else
+    {
+        std::cout << "[FASTagram] Data loaded from " << fileManager.getFilePath("") << std::endl;
     }
     screenManager.setStartupError(startupError);
     if (!restoreMessage.empty())
@@ -162,6 +173,10 @@ void Application::loadAllData()
 {
     // 1. config.txt is read before anything else (theme, window, next Ids).
     textStore.loadConfig(config);
+    if (ErrorState::hasError())
+    {
+        return;   // a damaged config.txt: the startup check shows it
+    }
     Theme::setDarkMode(config.isDarkMode());
     usageClock.setLimitMinutes(config.getUsageLimitMinutes());   // T5
     SetWindowSize(config.getWindowWidth(), config.getWindowHeight());
@@ -177,18 +192,17 @@ void Application::loadAllData()
     // 2. The binary files. "fileName" remembers which file is being read,
     //    so a problem message can say which file is damaged.
     std::string fileName = "users.dat";
-    try
+    loadDataFiles(fileName);
+    if (ErrorState::hasError())
     {
-        loadDataFiles(fileName);
-    }
-    catch (const FileException& problem)
-    {
-        std::string message = problem.what();
+        // Make sure the message names the damaged file.
+        std::string message = ErrorState::getMessage();
         if (message.find(fileName) == std::string::npos)
         {
             message = fileName + ": " + message;
         }
-        throw FileException(message);
+        ErrorState::clear();
+        ErrorState::report(ErrorState::FILE, message);
     }
 }
 
@@ -196,12 +210,22 @@ void Application::loadDataFiles(std::string& fileName)
 {
     // Accounts come first, because everything else refers to accounts by Id.
     bool haveAccounts = users.loadAccounts(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;   // users.dat is damaged: never replace it with sample data
+    }
     if (!haveAccounts)
     {
         // No users.dat: either the very first run, or the file went missing.
-        if (fileManager.fileExists("posts.dat"))
+        bool otherFiles = fileManager.fileExists("posts.dat");
+        if (ErrorState::hasError())
         {
-            throw FileException("users.dat is missing, but other data files exist.");
+            return;
+        }
+        if (otherFiles)
+        {
+            ErrorState::report(ErrorState::FILE, "users.dat is missing, but other data files exist.");
+            return;
         }
         std::cout << "[FASTagram] First run: creating the sample data." << std::endl;
         SampleDataSeeder::seed(services);
@@ -210,16 +234,40 @@ void Application::loadDataFiles(std::string& fileName)
     }
     fileName = "follows.dat";
     users.loadRelations(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     fileName = "groups.dat";
     groups.loadGroups(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     fileName = "posts.dat";
     posts.loadPosts(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     fileName = "comments.dat";
     posts.loadComments(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     fileName = "messages.dat";
     chats.loadMessages(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     fileName = "notifications.dat";
     notifications.loadNotifications(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
 
     // 3. tags.txt is only an index: if it is damaged it is rebuilt.
     if (!posts.loadTags(textStore))
@@ -249,82 +297,126 @@ void Application::saveChangedData()
         return;   // never overwrite files that could not be loaded
     }
 
-    try
+    // Each save runs only while no error is waiting: the first failure stops
+    // the rest, just as before.
+    bool savedSomething = false;
+    if (!ErrorState::hasError() && users.haveAccountsChanged())
     {
-        bool savedSomething = false;
-        if (users.haveAccountsChanged())
+        users.saveAccounts(fileManager);
+        if (!ErrorState::hasError())
         {
-            users.saveAccounts(fileManager);
             textStore.saveUsersIndex(users.getAccounts());
-            savedSomething = true;
         }
-        if (users.haveRelationsChanged())
-        {
-            users.saveRelations(fileManager);
-            savedSomething = true;
-        }
-        if (groups.haveGroupsChanged())
-        {
-            groups.saveGroups(fileManager);
-            savedSomething = true;
-        }
-        if (posts.havePostsChanged())
-        {
-            posts.savePosts(fileManager);
-            savedSomething = true;
-        }
-        if (posts.haveCommentsChanged())
-        {
-            posts.saveComments(fileManager);
-            savedSomething = true;
-        }
-        if (posts.haveTagsChanged())
-        {
-            posts.saveTags(textStore);
-            savedSomething = true;
-        }
-        if (chats.haveMessagesChanged())
-        {
-            chats.saveMessages(fileManager);
-            savedSomething = true;
-        }
-        if (notifications.haveNotificationsChanged())
-        {
-            notifications.saveNotifications(fileManager);
-            savedSomething = true;
-        }
-
-        // New records use up Ids, and the theme (T1) or the usage reminder (T5)
-        // may have been changed: config.txt is written whenever one changed.
-        if (savedSomething || config.isDarkMode() != Theme::isDarkMode() ||
-            config.getUsageLimitMinutes() != usageClock.getLimitMinutes())
-        {
-            updateConfig();
-            textStore.saveConfig(config);
-        }
+        savedSomething = true;
     }
-    catch (const FileException& problem)
+    if (!ErrorState::hasError() && users.haveRelationsChanged())
     {
-        std::cout << "[FASTagram] Could not save: " << problem.what() << std::endl;
+        users.saveRelations(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && groups.haveGroupsChanged())
+    {
+        groups.saveGroups(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && posts.havePostsChanged())
+    {
+        posts.savePosts(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && posts.haveCommentsChanged())
+    {
+        posts.saveComments(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && posts.haveTagsChanged())
+    {
+        posts.saveTags(textStore);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && chats.haveMessagesChanged())
+    {
+        chats.saveMessages(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && notifications.haveNotificationsChanged())
+    {
+        notifications.saveNotifications(fileManager);
+        savedSomething = true;
+    }
+
+    // New records use up Ids, and the theme (T1) or the usage reminder (T5)
+    // may have been changed: config.txt is written whenever one changed.
+    if (!ErrorState::hasError() &&
+        (savedSomething || config.isDarkMode() != Theme::isDarkMode() ||
+         config.getUsageLimitMinutes() != usageClock.getLimitMinutes()))
+    {
+        updateConfig();
+        textStore.saveConfig(config);
+    }
+
+    if (ErrorState::hasFileError())
+    {
+        std::string problem = ErrorState::getMessage();
+        ErrorState::clear();
+        std::cout << "[FASTagram] Could not save: " << problem << std::endl;
         if (!saveErrorShown)
         {
-            screenManager.showToast(std::string("Could not save: ") + problem.what());
+            screenManager.showToast(std::string("Could not save: ") + problem);
             saveErrorShown = true;
         }
     }
 }
 
+// Saves every file in turn and stops at the first one that fails (the
+// problem stays reported for the caller).
 void Application::saveAllData()
 {
     users.saveAccounts(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     textStore.saveUsersIndex(users.getAccounts());
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     users.saveRelations(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     groups.saveGroups(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     posts.savePosts(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     posts.saveComments(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     posts.saveTags(textStore);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     chats.saveMessages(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     notifications.saveNotifications(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     updateConfig();
     textStore.saveConfig(config);
 }
@@ -375,14 +467,15 @@ void Application::shutDown()
             config.setWindowSize(GetScreenWidth(), GetScreenHeight());
         }
         // D1: "written once more when it closes".
-        try
+        saveAllData();
+        if (ErrorState::hasError())
         {
-            saveAllData();
-            std::cout << "[FASTagram] All data saved." << std::endl;
+            std::cout << "[FASTagram] Could not save on exit: " << ErrorState::getMessage() << std::endl;
+            ErrorState::clear();
         }
-        catch (const FileException& problem)
+        else
         {
-            std::cout << "[FASTagram] Could not save on exit: " << problem.what() << std::endl;
+            std::cout << "[FASTagram] All data saved." << std::endl;
         }
     }
 
@@ -400,13 +493,18 @@ std::string Application::makeBackup()
 {
     if (!startupError.empty())
     {
-        throw FileException("The data could not be loaded, so it cannot be backed up.");
+        ErrorState::report(ErrorState::FILE, "The data could not be loaded, so it cannot be backed up.");
+        return "";
     }
     saveAllData();                       // the backup holds everything, saved just now
+    if (ErrorState::hasError())
+    {
+        return "";
+    }
     return fileManager.createBackup();   // the FileManager does the copying
 }
 
-std::vector<std::string> Application::listBackups() const
+DynamicArray<std::string> Application::listBackups() const
 {
     return fileManager.listBackups();
 }
@@ -414,7 +512,15 @@ std::vector<std::string> Application::listBackups() const
 void Application::scheduleRestore(const std::string& backupName)
 {
     fileManager.validateBackup(backupName);   // files, headers and records
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     checkBackupLoads(backupName);              // and the objects themselves
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     fileManager.scheduleRestore(backupName);
 }
 
@@ -445,31 +551,54 @@ void Application::checkBackupLoads(const std::string& backupName) const
     ChatManager trialChats(trialEvents, trialUsers, trialImages);
     NotificationManager trialNotifications(trialUsers);
 
+    // Each step runs only while nothing has failed; "fileName" names the
+    // file being read, for the message.
     std::string fileName = "config.txt";
-    try
+    backupText.loadConfig(backupConfig);
+    if (!ErrorState::hasError())
     {
-        backupText.loadConfig(backupConfig);
         fileName = "users.dat";
-        if (!trialUsers.loadAccounts(backupFiles))
+        bool found = trialUsers.loadAccounts(backupFiles);
+        if (!ErrorState::hasError() && !found)
         {
-            throw FileException("the file is missing.");
+            ErrorState::report(ErrorState::FILE, "the file is missing.");
         }
+    }
+    if (!ErrorState::hasError())
+    {
         fileName = "follows.dat";
         trialUsers.loadRelations(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
         fileName = "groups.dat";
         trialGroups.loadGroups(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
         fileName = "posts.dat";
         trialPosts.loadPosts(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
         fileName = "comments.dat";
         trialPosts.loadComments(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
         fileName = "messages.dat";
         trialChats.loadMessages(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
         fileName = "notifications.dat";
         trialNotifications.loadNotifications(backupFiles);
     }
-    catch (const FileException& problem)
+    if (ErrorState::hasError())
     {
-        throw FileException("The backup's " + fileName + " cannot be loaded: " + problem.what());
+        std::string problem = ErrorState::getMessage();
+        ErrorState::clear();
+        ErrorState::report(ErrorState::FILE, "The backup's " + fileName + " cannot be loaded: " + problem);
     }
 }
 
@@ -482,21 +611,33 @@ void Application::applyScheduledRestore()
     {
         return;
     }
-    try
+    fileManager.validateBackup(backupName);
+    if (!ErrorState::hasError())
     {
-        fileManager.validateBackup(backupName);
         checkBackupLoads(backupName);
-        std::string safetyName = fileManager.applyRestore(backupName);
+    }
+    std::string safetyName = "";
+    if (!ErrorState::hasError())
+    {
+        safetyName = fileManager.applyRestore(backupName);
+    }
+    if (!ErrorState::hasError())
+    {
         fileManager.cancelScheduledRestore();   // only removed once the restore is complete
+    }
+    if (!ErrorState::hasError())
+    {
         restoreMessage = "Backup restored. The data you had before is kept as a safety copy (" + safetyName + ").";
         std::cout << "[FASTagram] Restored backup " << backupName << "; safety copy " << safetyName << std::endl;
     }
-    catch (const FileException& problem)
+    else
     {
         // The backup was refused or the restore failed: the current data is
         // kept, and the restore is not tried again.
+        std::string problem = ErrorState::getMessage();
+        ErrorState::clear();
         fileManager.cancelScheduledRestore();
-        restoreMessage = std::string("The backup was not restored: ") + problem.what();
-        std::cout << "[FASTagram] Restore of " << backupName << " failed: " << problem.what() << std::endl;
+        restoreMessage = std::string("The backup was not restored: ") + problem;
+        std::cout << "[FASTagram] Restore of " << backupName << " failed: " << problem << std::endl;
     }
 }

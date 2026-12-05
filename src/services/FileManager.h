@@ -4,7 +4,7 @@
 #include <istream>
 #include <ostream>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Serializable.h"
 
@@ -40,7 +40,7 @@ public:
     explicit FileManager(const std::string& dataFolderPath);
 
     // Creates the data folder if it does not exist yet.
-    // Throws FileException if the folder cannot be created.
+    // Reports a file error (ErrorState) if the folder cannot be created.
     void prepareDataFolder() const;
 
     // Full path of a data file, e.g. "posts.dat" -> "../data/posts.dat".
@@ -57,7 +57,7 @@ public:
     void writeHeader(std::ostream& out, std::int32_t recordCount, std::int32_t version) const;
 
     // Reads and checks the header. Returns the record count.
-    // Throws FileException if the magic text, version or count is wrong.
+    // Reports a file error (ErrorState) if the magic text, version or count is wrong.
     // Only FILE_VERSION is accepted.
     std::int32_t readHeader(std::istream& in) const;
 
@@ -82,13 +82,13 @@ public:
     std::string readRecordBytes(std::istream& in, std::uint8_t& typeTag) const;
 
     // Lets "record" read itself from the bytes and checks that it used
-    // all of them (no more, no less). Throws FileException otherwise.
+    // all of them (no more, no less). Reports a file error (ErrorState) otherwise.
     void readRecordInto(const std::string& bytes, Serializable& record,
                         const std::string& fileName) const;
 
     // Puts a fully written temporary file in place of the real file.
     // The old data is kept as a backup until the swap has succeeded
-    // (see FileManager.cpp for each step). Throws FileException on failure.
+    // (see FileManager.cpp for each step). Reports a file error (ErrorState) on failure.
     void replaceWithTempFile(const std::string& fileName) const;
 
     // Called before loading a file. If a save was interrupted after the old
@@ -111,12 +111,12 @@ public:
     // the data in memory would otherwise be saved over it on exit.
 
     // Copies every data file into a new backup folder and returns its name.
-    // The caller saves all data first. Throws FileException (and removes
+    // The caller saves all data first. Reports a file error (ErrorState) (and removes
     // the half-made folder) if a copy fails or a required file is missing.
     std::string createBackup() const;
 
     // The backup folder names, newest first.
-    std::vector<std::string> listBackups() const;
+    DynamicArray<std::string> listBackups() const;
 
     // Full path of a backup folder (ends with a slash).
     std::string getBackupFolderPath(const std::string& backupName) const;
@@ -124,7 +124,7 @@ public:
     // Checks a backup WITHOUT changing anything: every required file is
     // there, and every .dat file has a correct header ("FTG1", a known
     // version) and complete records with nothing left over. Throws a
-    // FileException that names the problem.
+    // file error that names the problem.
     void validateBackup(const std::string& backupName) const;
 
     // The marker for a restore at the next start.
@@ -136,8 +136,8 @@ public:
     //   1. the current data is copied to a safety folder ("<seconds>_before-restore");
     //   2. each file of the backup replaces the current one with the safe
     //      temp-file-and-rename save above.
-    // If a copy fails, the safety copy is put back and a FileException is
-    // thrown. Returns the safety folder's name. Running it again with the
+    // If a copy fails, the safety copy is put back and a file error is
+    // reported. Returns the safety folder's name. Running it again with the
     // same backup gives the same result, so an interrupted restore can
     // simply be repeated at the next start.
     std::string applyRestore(const std::string& backupName) const;
@@ -147,8 +147,8 @@ private:
     std::string getBackupFilePath(const std::string& fileName) const;
 
     // True if the file or folder exists. Unlike std::filesystem::exists(path),
-    // a problem while checking (e.g. no permission) becomes a FileException,
-    // so every error from this class is the same, easy-to-catch type.
+    // a problem while checking (e.g. no permission) becomes a file error,
+    // so every error from this class reaches the caller the same way.
     bool pathExists(const std::string& path) const;
 
     // D4 helpers

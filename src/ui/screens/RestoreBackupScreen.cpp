@@ -1,6 +1,6 @@
 #include "ui/screens/RestoreBackupScreen.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Theme.h"
 #include "core/Time.h"
 #include "ui/screens/ScreenManager.h"
@@ -35,14 +35,15 @@ void RestoreBackupScreen::reload()
     backups.clear();
     rows.clear();
     scheduled = "";
-    try
+    backups = services().backups.listBackups();
+    if (!ErrorState::hasError())
     {
-        backups = services().backups.listBackups();
         scheduled = services().backups.getScheduledRestore();
     }
-    catch (const FileException& problem)
+    if (ErrorState::hasError())
     {
-        manager.showToast(problem.what());
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
     }
     for (std::size_t i = 0; i < backups.size(); i++)
     {
@@ -57,17 +58,24 @@ std::string RestoreBackupScreen::describeBackup(const std::string& backupName)
     std::string label = backupName;
     if (underscore != std::string::npos && underscore > 0)
     {
-        bool allDigits = true;
-        for (std::size_t i = 0; i < underscore; i++)
+        // The seconds are read digit by digit (at most 18 digits, so the
+        // number always fits in 64 bits).
+        bool allDigits = underscore <= 18;
+        std::int64_t seconds = 0;
+        for (std::size_t i = 0; i < underscore && allDigits; i++)
         {
             if (backupName[i] < '0' || backupName[i] > '9')
             {
                 allDigits = false;
             }
+            else
+            {
+                seconds = seconds * 10 + (backupName[i] - '0');
+            }
         }
         if (allDigits)
         {
-            label = Time(std::stoll(backupName.substr(0, underscore))).toDateTimeText();
+            label = Time(seconds).toDateTimeText();
         }
     }
     if (backupName.find("before-restore") != std::string::npos)
@@ -84,16 +92,17 @@ void RestoreBackupScreen::onConfirmResult(int requestId, bool confirmed)
     {
         return;
     }
-    try
+    // Checked completely BEFORE anything is scheduled (files, headers,
+    // records and a trial load); a bad backup is refused here.
+    services().backups.scheduleRestore(backups[chosenIndex]);
+    if (ErrorState::hasError())
     {
-        // Checked completely BEFORE anything is scheduled (files, headers,
-        // records and a trial load); a bad backup is refused here.
-        services().backups.scheduleRestore(backups[chosenIndex]);
-        manager.showToast("Restore scheduled: restart FASTagram to finish.", "OK", nullptr, 0, 10.0f);
+        manager.showToast(std::string("Cannot restore: ") + ErrorState::getMessage(), "OK", nullptr, 0, 10.0f);
+        ErrorState::clear();
     }
-    catch (const FileException& problem)
+    else
     {
-        manager.showToast(std::string("Cannot restore: ") + problem.what(), "OK", nullptr, 0, 10.0f);
+        manager.showToast("Restore scheduled: restart FASTagram to finish.", "OK", nullptr, 0, 10.0f);
     }
     reload();
 }
@@ -139,14 +148,15 @@ void RestoreBackupScreen::update(Rectangle area)
 
     if (!scheduled.empty() && cancelScheduledButton.wasClicked())
     {
-        try
+        services().backups.cancelScheduledRestore();
+        if (ErrorState::hasError())
         {
-            services().backups.cancelScheduledRestore();
-            manager.showToast("The scheduled restore was cancelled.");
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
         }
-        catch (const FileException& problem)
+        else
         {
-            manager.showToast(problem.what());
+            manager.showToast("The scheduled restore was cancelled.");
         }
         reload();
         return;

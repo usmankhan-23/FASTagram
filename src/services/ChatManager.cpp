@@ -2,8 +2,7 @@
 
 #include <fstream>
 
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "models/PhotoMessage.h"
 #include "models/TextMessage.h"
 #include "services/MessageFactory.h"
@@ -30,46 +29,54 @@ ChatManager::~ChatManager()
 
 bool ChatManager::loadMessages(const FileManager& files)
 {
-    if (!files.fileExists("messages.dat"))
+    bool fileFound = files.fileExists("messages.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("messages.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open messages.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open messages.dat.");
+        return false;
     }
     int count = files.readHeader(in);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
         std::string bytes = files.readRecordBytes(in, tag);
+        if (ErrorState::hasError())
+        {
+            return false;
+        }
 
         if (tag == Chat::TAG_CHAT)
         {
             Chat* chat = new Chat();
-            try
+            files.readRecordInto(bytes, *chat, "messages.dat");
+            if (ErrorState::hasError())
             {
-                files.readRecordInto(bytes, *chat, "messages.dat");
-            }
-            catch (const FileException&)
-            {
-                delete chat;
-                throw;
+                delete chat;   // do not leak the half-read object
+                return false;
             }
             chats.push_back(chat);
             continue;
         }
 
         Message* message = MessageFactory::createEmpty(tag);
-        try
+        if (message == nullptr)
         {
-            files.readRecordInto(bytes, *message, "messages.dat");
+            return false;   // unknown tag: the factory reported it
         }
-        catch (const FileException&)
+        files.readRecordInto(bytes, *message, "messages.dat");
+        if (ErrorState::hasError())
         {
             delete message;
-            throw;
+            return false;
         }
         Chat* chat = findChat(message->getChatId());
         if (chat == nullptr)
@@ -102,7 +109,7 @@ void ChatManager::saveMessages(const FileManager& files)
     }
     for (std::size_t i = 0; i < chats.size(); i++)
     {
-        const std::vector<Message*>& messages = chats[i]->getMessages();
+        const DynamicArray<Message*>& messages = chats[i]->getMessages();
         for (std::size_t m = 0; m < messages.size(); m++)
         {
             files.writeRecord(out, messages[m]->getTypeTag(), *messages[m]);
@@ -111,9 +118,18 @@ void ChatManager::saveMessages(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write messages.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write messages.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a record could not be written: keep the old file
     }
     files.replaceWithTempFile("messages.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     messagesChanged = false;
 }
 
@@ -126,9 +142,9 @@ bool ChatManager::haveMessagesChanged() const
 // Chats
 // ---------------------------------------------------------------------------
 
-std::vector<Chat*> ChatManager::getChatsFor(int viewerId) const
+DynamicArray<Chat*> ChatManager::getChatsFor(int viewerId) const
 {
-    std::vector<Chat*> list;
+    DynamicArray<Chat*> list;
     for (std::size_t i = 0; i < chats.size(); i++)
     {
         Chat* chat = chats[i];
@@ -181,7 +197,8 @@ Chat* ChatManager::openChat(int viewerId, int partnerId)
 {
     if (users.isBlockedEitherWay(viewerId, partnerId))
     {
-        throw ValidationException("You cannot message this account.");
+        ErrorState::report(ErrorState::VALIDATION, "You cannot message this account.");
+        return nullptr;
     }
     for (std::size_t i = 0; i < chats.size(); i++)
     {
@@ -198,7 +215,7 @@ Chat* ChatManager::openChat(int viewerId, int partnerId)
 
 int ChatManager::countUnreadChats(int viewerId) const
 {
-    std::vector<Chat*> list = getChatsFor(viewerId);
+    DynamicArray<Chat*> list = getChatsFor(viewerId);
     int count = 0;
     for (std::size_t i = 0; i < list.size(); i++)
     {
@@ -219,9 +236,15 @@ void ChatManager::sendText(int chatId, int senderId, const std::string& text)
     Chat* chat = findChat(chatId);
     if (chat == nullptr)
     {
-        throw ValidationException("This chat no longer exists.");
+        ErrorState::report(ErrorState::VALIDATION, "This chat no longer exists.");
+        return;
     }
-    TextMessage* message = new TextMessage(chatId, senderId, text);   // may throw
+    TextMessage* message = new TextMessage(chatId, senderId, text);   // may report a broken rule
+    if (ErrorState::hasError())
+    {
+        delete message;   // not sent
+        return;
+    }
     chat->addMessage(message);
     afterSending(*chat, senderId, text);
 }
@@ -231,9 +254,15 @@ void ChatManager::sendPhoto(int chatId, int senderId, const std::string& imageNa
     Chat* chat = findChat(chatId);
     if (chat == nullptr)
     {
-        throw ValidationException("This chat no longer exists.");
+        ErrorState::report(ErrorState::VALIDATION, "This chat no longer exists.");
+        return;
     }
     PhotoMessage* message = new PhotoMessage(chatId, senderId, imageName);
+    if (ErrorState::hasError())
+    {
+        delete message;   // not sent
+        return;
+    }
     chat->addMessage(message);
     afterSending(*chat, senderId, "");
 }
@@ -320,13 +349,13 @@ void ChatManager::onEvent(const InteractionEvent& event)
         return;
     }
     // Chats go with the account (handbook section 7).
-    std::vector<std::string> pictures;
+    DynamicArray<std::string> pictures;
     for (std::size_t i = 0; i < chats.size();)
     {
         if (chats[i]->involves(event.getActorId()))
         {
             // Remember the photo messages' pictures before deleting the chat.
-            const std::vector<Message*>& messages = chats[i]->getMessages();
+            const DynamicArray<Message*>& messages = chats[i]->getMessages();
             for (std::size_t m = 0; m < messages.size(); m++)
             {
                 if (!messages[m]->getImageName().empty())

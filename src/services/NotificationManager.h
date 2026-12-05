@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/EventHub.h"
 #include "core/InteractionListener.h"
@@ -39,7 +39,7 @@ public:
     bool haveNotificationsChanged() const;
 
     // Newest first.
-    std::vector<Notification*> getNotificationsFor(int recipientId) const;
+    DynamicArray<Notification*> getNotificationsFor(int recipientId) const;
     int countUnread(int recipientId) const;
     void markRead(int notificationId);
     void markAllRead(int recipientId);
@@ -56,7 +56,7 @@ private:
     void markChanged();   // to be saved (D1) + tell the observers (F6)
 
     const UserManager& users;
-    std::vector<Notification*> notifications;
+    DynamicArray<Notification*> notifications;
     bool notificationsChanged;
-    std::vector<NotificationObserver*> observers;
+    DynamicArray<NotificationObserver*> observers;
 };

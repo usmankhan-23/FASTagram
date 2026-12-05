@@ -90,10 +90,13 @@
     <ClInclude Include="src\core\ContrastFilter.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
-    <ClInclude Include="src\core\EventHub.h">
+    <ClInclude Include="src\core\DynamicArray.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
-    <ClInclude Include="src\core\FileException.h">
+    <ClInclude Include="src\core\ErrorState.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\EventHub.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
     <ClInclude Include="src\core\Filter.h">
@@ -138,6 +141,9 @@
     <ClInclude Include="src\core\Session.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
+    <ClInclude Include="src\core\SortedMap.h">
+      <Filter>Header Files\core</Filter>
+    </ClInclude>
     <ClInclude Include="src\core\TextParser.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
@@ -154,9 +160,6 @@
       <Filter>Header Files\core</Filter>
     </ClInclude>
     <ClInclude Include="src\core\UsageListener.h">
-      <Filter>Header Files\core</Filter>
-    </ClInclude>
-    <ClInclude Include="src\core\ValidationException.h">
       <Filter>Header Files\core</Filter>
     </ClInclude>
     <ClInclude Include="src\models\Account.h">
@@ -545,10 +548,10 @@
     <ClCompile Include="src\core\ContrastFilter.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\EventHub.cpp">
+    <ClCompile Include="src\core\ErrorState.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\core\FileException.cpp">
+    <ClCompile Include="src\core\EventHub.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
     <ClCompile Include="src\core\Filter.cpp">
@@ -591,9 +594,6 @@
       <Filter>Source Files\core</Filter>
     </ClCompile>
     <ClCompile Include="src\core\UsageClock.cpp">
-      <Filter>Source Files\core</Filter>
-    </ClCompile>
-    <ClCompile Include="src\core\ValidationException.cpp">
       <Filter>Source Files\core</Filter>
     </ClCompile>
     <ClCompile Include="src\models\Account.cpp">

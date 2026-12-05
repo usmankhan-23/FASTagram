@@ -17,7 +17,7 @@ SearchEngine::SearchEngine(const UserManager& userManager, const PostManager& po
 
 int SearchEngine::countFollowedByFollowings(int viewerId, int accountId) const
 {
-    std::vector<int> following = users.getFollowingIds(viewerId);
+    DynamicArray<int> following = users.getFollowingIds(viewerId);
     int count = 0;
     for (std::size_t i = 0; i < following.size(); i++)
     {
@@ -29,14 +29,14 @@ int SearchEngine::countFollowedByFollowings(int viewerId, int accountId) const
     return count;
 }
 
-std::vector<int> SearchEngine::suggestPeople(int viewerId, int maxCount) const
+DynamicArray<int> SearchEngine::suggestPeople(int viewerId, int maxCount) const
 {
     // 1. Everyone followed by someone the viewer follows (each Id once).
-    std::vector<int> candidates;
-    std::vector<int> following = users.getFollowingIds(viewerId);
+    DynamicArray<int> candidates;
+    DynamicArray<int> following = users.getFollowingIds(viewerId);
     for (std::size_t i = 0; i < following.size(); i++)
     {
-        std::vector<int> theirs = users.getFollowingIds(following[i]);
+        DynamicArray<int> theirs = users.getFollowingIds(following[i]);
         for (std::size_t j = 0; j < theirs.size(); j++)
         {
             int id = theirs[j];
@@ -63,7 +63,7 @@ std::vector<int> SearchEngine::suggestPeople(int viewerId, int maxCount) const
     // 3. Rank: more of the viewer's followings first; a tie goes to the
     //    smaller Id, so the order is always the same. (Insertion sort: move
     //    each candidate left while it should come before its neighbour.)
-    std::vector<int> counts;
+    DynamicArray<int> counts;
     for (std::size_t i = 0; i < candidates.size(); i++)
     {
         counts.push_back(countFollowedByFollowings(viewerId, candidates[i]));
@@ -100,32 +100,32 @@ void SearchEngine::rememberSearch(int accountId, const std::string& query)
     histories[accountId].remember(query);   // [] makes an empty history the first time
 }
 
-const std::vector<std::string>& SearchEngine::getRecentSearches(int accountId) const
+const DynamicArray<std::string>& SearchEngine::getRecentSearches(int accountId) const
 {
-    static const std::vector<std::string> none;   // for an account that has not searched yet
-    std::map<int, SearchHistory>::const_iterator found = histories.find(accountId);
-    if (found == histories.end())
+    static const DynamicArray<std::string> none;   // for an account that has not searched yet
+    int found = histories.indexOf(accountId);
+    if (found == -1)
     {
         return none;
     }
-    return found->second.getEntries();
+    return histories.valueAt(static_cast<std::size_t>(found)).getEntries();
 }
 
 void SearchEngine::removeRecentSearch(int accountId, int index)
 {
-    std::map<int, SearchHistory>::iterator found = histories.find(accountId);
-    if (found != histories.end())
+    int found = histories.indexOf(accountId);
+    if (found != -1)
     {
-        found->second.remove(index);
+        histories.valueAt(static_cast<std::size_t>(found)).remove(index);
     }
 }
 
 void SearchEngine::clearRecentSearches(int accountId)
 {
-    std::map<int, SearchHistory>::iterator found = histories.find(accountId);
-    if (found != histories.end())
+    int found = histories.indexOf(accountId);
+    if (found != -1)
     {
-        found->second.clear();
+        histories.valueAt(static_cast<std::size_t>(found)).clear();
     }
 }
 
@@ -151,14 +151,14 @@ bool SearchEngine::matchesPerson(const Account& account, const std::string& quer
            TextParser::containsIgnoringCase(account.getRollNumberText(), text);
 }
 
-std::vector<Account*> SearchEngine::findPeople(const std::string& query, int viewerId) const
+DynamicArray<Account*> SearchEngine::findPeople(const std::string& query, int viewerId) const
 {
-    std::vector<Account*> result;
+    DynamicArray<Account*> result;
     if (query.empty())
     {
         return result;
     }
-    const std::vector<Account*>& accounts = users.getAccounts();
+    const DynamicArray<Account*>& accounts = users.getAccounts();
     for (std::size_t i = 0; i < accounts.size(); i++)
     {
         Account* account = accounts[i];
@@ -171,7 +171,7 @@ std::vector<Account*> SearchEngine::findPeople(const std::string& query, int vie
     return result;
 }
 
-std::vector<Post*> SearchEngine::findPosts(const std::string& query, int viewerId) const
+DynamicArray<Post*> SearchEngine::findPosts(const std::string& query, int viewerId) const
 {
     // "#tag" searches the tag index; anything else searches the captions.
     if (!query.empty() && query[0] == '#')
@@ -181,7 +181,7 @@ std::vector<Post*> SearchEngine::findPosts(const std::string& query, int viewerI
     return posts.searchPosts(query, viewerId);
 }
 
-std::vector<std::string> SearchEngine::findTags(const std::string& query, int viewerId) const
+DynamicArray<std::string> SearchEngine::findTags(const std::string& query, int viewerId) const
 {
     return posts.findTags(query, viewerId);
 }

@@ -1,6 +1,6 @@
 #include "ui/widgets/BubblePainter.h"
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Theme.h"
 #include "ui/widgets/Fonts.h"
@@ -37,7 +37,7 @@ float BubblePainter::getHeight() const
 
 void BubblePainter::paintText(const std::string& text)
 {
-    std::vector<std::string> lines = Fonts::wrapText(text, maxWidth - PADDING * 2.0f, MESSAGE_FONT);
+    DynamicArray<std::string> lines = Fonts::wrapText(text, maxWidth - PADDING * 2.0f, MESSAGE_FONT);
 
     if (!drawing)
     {

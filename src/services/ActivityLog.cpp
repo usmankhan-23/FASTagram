@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 ActivityLog::ActivityLog(const TextStore& textStore)
     : text(textStore)
@@ -11,13 +11,12 @@ ActivityLog::ActivityLog(const TextStore& textStore)
 
 void ActivityLog::onEvent(const InteractionEvent& event)
 {
-    try
+    bool errorBefore = ErrorState::hasError();
+    text.appendActivity(event);
+    if (!errorBefore && ErrorState::hasError())
     {
-        text.appendActivity(event);
-    }
-    catch (const FileException& problem)
-    {
-        // A log that cannot be written must not stop the action itself.
-        std::cout << "[FASTagram] " << problem.what() << std::endl;
+        // A log that cannot be written must not stop the action itself: the
+        // problem has been printed (by ErrorState) and is dropped here.
+        ErrorState::clear();
     }
 }

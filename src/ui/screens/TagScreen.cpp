@@ -32,11 +32,11 @@ void TagScreen::onShow()
 void TagScreen::refresh()
 {
     AppServices& app = services();
-    std::vector<Post*> posts = app.posts.getPostsWithTag(tag, app.me());
+    DynamicArray<Post*> posts = app.posts.getPostsWithTag(tag, app.me());
 
     // Keep the old cards for a moment so the new ones can continue their
     // animations (the heart pop after a like). Only when the list is rebuilt.
-    std::vector<PostCard> oldCards = cards;
+    DynamicArray<PostCard> oldCards = cards;
     cards.clear();
     for (std::size_t i = 0; i < posts.size(); i++)
     {

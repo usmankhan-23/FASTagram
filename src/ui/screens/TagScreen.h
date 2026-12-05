@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/PostCard.h"
@@ -29,6 +29,6 @@ private:
 
     std::string tag;   // with the '#', e.g. "#fastlife"
     ScrollView scroll;
-    std::vector<PostCard> cards;
+    DynamicArray<PostCard> cards;
     float headerY;
 };

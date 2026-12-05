@@ -1,8 +1,7 @@
 #include "ui/screens/EditProfileScreen.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Theme.h"
-#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/NativeFilePicker.h"
@@ -138,29 +137,25 @@ void EditProfileScreen::save()
         return;
     }
     std::string oldAvatar = me->getAvatarName();
-    try
+    // The account's validated setters check every value (A4). This runs
+    // first, so a wrong name never leaves a saved picture behind.
+    app.users.updateProfile(app.me(), nameBox.getText(), me->getUsername(), bioBox.getText());
+    if (ErrorState::hasError())
     {
-        // The account's validated setters check every value (A4). This runs
-        // first, so a wrong name never leaves a saved picture behind.
-        app.users.updateProfile(app.me(), nameBox.getText(), me->getUsername(), bioBox.getText());
-    }
-    catch (const ValidationException& problem)
-    {
-        nameBox.setError(problem.what());
+        nameBox.setError(ErrorState::getMessage());
+        ErrorState::clear();
         return;
     }
 
     std::string newAvatar = avatarChoices[avatarChoice];
     if (hasBrowsedPicture)
     {
-        try
+        // The ImageStore makes the 128 x 128 PNG in images/avatars.
+        newAvatar = app.images.saveAvatarPicture(browsedPicture, app.me());
+        if (ErrorState::hasError())
         {
-            // The ImageStore makes the 128 x 128 PNG in images/avatars.
-            newAvatar = app.images.saveAvatarPicture(browsedPicture, app.me());
-        }
-        catch (const FileException& problem)
-        {
-            manager.showToast(problem.what());
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
             return;   // the old picture stays
         }
     }

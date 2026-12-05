@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/EventHub.h"
 #include "core/InteractionListener.h"
@@ -42,14 +42,14 @@ public:
     bool haveMessagesChanged() const;
 
     // M1: the viewer's chats, most recent first (blocked people left out).
-    std::vector<Chat*> getChatsFor(int viewerId) const;
+    DynamicArray<Chat*> getChatsFor(int viewerId) const;
     Chat* findChat(int chatId) const;
     // The chat between two accounts, created if needed. Throws
-    // ValidationException if one has blocked the other.
+    // validation error if one has blocked the other.
     Chat* openChat(int viewerId, int partnerId);
     int countUnreadChats(int viewerId) const;
 
-    // M2: throw ValidationException for an empty text / missing picture.
+    // M2: report a validation error for an empty text / missing picture.
     void sendText(int chatId, int senderId, const std::string& text);
     void sendPhoto(int chatId, int senderId, const std::string& imageName);
 
@@ -70,12 +70,12 @@ private:
     EventHub& events;
     const UserManager& users;
     ImageStore& images;
-    std::vector<Chat*> chats;
+    DynamicArray<Chat*> chats;
     bool messagesChanged;
 
     // Planned bot replies (parallel lists, entry i belongs together).
-    std::vector<int> replyChatIds;
-    std::vector<int> replyBotIds;
-    std::vector<std::string> replyTexts;
-    std::vector<std::int64_t> replyDueSeconds;
+    DynamicArray<int> replyChatIds;
+    DynamicArray<int> replyBotIds;
+    DynamicArray<std::string> replyTexts;
+    DynamicArray<std::int64_t> replyDueSeconds;
 };

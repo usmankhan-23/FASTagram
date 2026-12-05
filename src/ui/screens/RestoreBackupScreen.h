@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -37,8 +37,8 @@ private:
     void reload();
 
     ScrollView scroll;         // many backups: the list scrolls
-    std::vector<std::string> backups;
-    std::vector<Button> rows;
+    DynamicArray<std::string> backups;
+    DynamicArray<Button> rows;
     Button cancelScheduledButton;
     std::string scheduled;     // the backup scheduled for the next start, or ""
     int chosenIndex;           // the row waiting for the "Are you sure?" answer

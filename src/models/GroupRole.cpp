@@ -1,6 +1,6 @@
 #include "models/GroupRole.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 GroupRole::GroupRole()
     : kind(NONE)
@@ -63,7 +63,8 @@ GroupRole GroupRole::fromNumber(std::uint8_t number)
 {
     if (number > OWNER)
     {
-        throw FileException("groups.dat: a member has a damaged role.");
+        ErrorState::report(ErrorState::FILE, "groups.dat: a member has a damaged role.");
+        return GroupRole(MEMBER);
     }
     return GroupRole(static_cast<Kind>(number));
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "services/FeedOrder.h"
 #include "ui/screens/Screen.h"
@@ -46,7 +46,7 @@ private:
     FeedOrder* orders[ORDER_COUNT];   // owned
     int selectedOrder;
 
-    std::vector<PostCard> cards;   // the pinned notice (if any) is cards[0]
+    DynamicArray<PostCard> cards;   // the pinned notice (if any) is cards[0]
     bool hasPinnedNotice;
 
     float sortTitleY;

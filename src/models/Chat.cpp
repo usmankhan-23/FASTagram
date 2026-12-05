@@ -1,7 +1,7 @@
 #include "models/Chat.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 int Chat::nextId = 1;
 
@@ -52,7 +52,7 @@ void Chat::addMessage(Message* message)
     messages.push_back(message);
 }
 
-const std::vector<Message*>& Chat::getMessages() const
+const DynamicArray<Message*>& Chat::getMessages() const
 {
     return messages;
 }
@@ -142,7 +142,8 @@ void Chat::read(std::istream& in)
     secondId = BinaryIO::readInt32(in);
     if (id <= 0 || firstId <= 0 || secondId <= 0 || firstId == secondId)
     {
-        throw FileException("messages.dat: a chat record is damaged.");
+        ErrorState::report(ErrorState::FILE, "messages.dat: a chat record is damaged.");
+        return;
     }
     if (id >= nextId)
     {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -48,34 +48,34 @@ private:
     std::string lastQuery;
 
     // Browse mode (empty search)
-    std::vector<std::string> popularTags;
-    std::vector<Button> tagChips;
-    std::vector<PostCard> gridCards;
-    std::vector<Button> tiles;        // invisible buttons over the tiles
+    DynamicArray<std::string> popularTags;
+    DynamicArray<Button> tagChips;
+    DynamicArray<PostCard> gridCards;
+    DynamicArray<Button> tiles;        // invisible buttons over the tiles
     float tagsTitleY;
     float gridTitleY;
 
     // Q3: recent searches (empty search)
-    std::vector<std::string> recentSearches;
-    std::vector<Button> recentRows;           // click = search again
-    std::vector<Button> recentRemoveButtons;  // the x on each row
+    DynamicArray<std::string> recentSearches;
+    DynamicArray<Button> recentRows;           // click = search again
+    DynamicArray<Button> recentRemoveButtons;  // the x on each row
     Button clearRecentButton;
     float recentTitleY;
 
     // Q4: suggested people (empty search)
-    std::vector<int> suggestedIds;
-    std::vector<int> suggestedCounts;        // how many of your followings follow them
-    std::vector<Button> suggestionRows;      // click = open the profile
-    std::vector<Button> suggestionFollowButtons;
+    DynamicArray<int> suggestedIds;
+    DynamicArray<int> suggestedCounts;        // how many of your followings follow them
+    DynamicArray<Button> suggestionRows;      // click = open the profile
+    DynamicArray<Button> suggestionFollowButtons;
     float suggestTitleY;
 
     // Results mode (something typed)
-    std::vector<int> matchingPeople;  // account Ids
-    std::vector<std::string> matchingTags;
-    std::vector<Button> resultTagChips;
-    std::vector<PostCard> matchingPosts;
-    std::vector<Button> personRows;
-    std::vector<Button> postRows;
+    DynamicArray<int> matchingPeople;  // account Ids
+    DynamicArray<std::string> matchingTags;
+    DynamicArray<Button> resultTagChips;
+    DynamicArray<PostCard> matchingPosts;
+    DynamicArray<Button> personRows;
+    DynamicArray<Button> postRows;
     float peopleTitleY;
     float tagsResultTitleY;
     float postsTitleY;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 // PostDraft collects what the New post screen (C1) has filled in, before a
 // post exists. The PostFactory reads it and creates the right kind of post.
@@ -18,8 +18,8 @@ public:
     Kind kind;
     int groupId;                          // -1 = a normal post
     std::string caption;                  // also: text post text, poll question, notice body, item/event details
-    std::vector<std::string> imageNames;  // photo (1) or carousel (2-5)
-    std::vector<std::string> pollOptions;
+    DynamicArray<std::string> imageNames;  // photo (1) or carousel (2-5)
+    DynamicArray<std::string> pollOptions;
     std::string title;                    // notice title, lost-and-found item name or event title
     std::string place;                    // lost-and-found place or event venue
     std::string when;                     // X3: event date and time as typed, "2026-12-01 15:00"

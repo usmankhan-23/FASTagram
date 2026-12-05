@@ -116,7 +116,7 @@ void HomeScreen::refresh()
     // Keep the old cards for a moment, so the new ones can continue their
     // animations (e.g. the heart pop after a like). This copy is made only
     // when the feed is rebuilt, never every frame.
-    std::vector<PostCard> oldCards = cards;
+    DynamicArray<PostCard> oldCards = cards;
     cards.clear();
 
     // X2: the newest notice is pinned above the feed.
@@ -130,7 +130,7 @@ void HomeScreen::refresh()
     }
 
     // F1 + F4: the feed in the chosen order (visibility is checked inside).
-    std::vector<Post*> feed = app.posts.getHomeFeed(app.me(), *orders[selectedOrder]);
+    DynamicArray<Post*> feed = app.posts.getHomeFeed(app.me(), *orders[selectedOrder]);
     for (std::size_t i = 0; i < feed.size(); i++)
     {
         PostCard card;

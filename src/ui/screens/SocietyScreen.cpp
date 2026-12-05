@@ -39,7 +39,7 @@ void SocietyScreen::refresh()
 
     // Keep the old cards for a moment so the new ones can continue their
     // animations (the heart pop after a like). Only when the list is rebuilt.
-    std::vector<PostCard> oldPosts = posts;
+    DynamicArray<PostCard> oldPosts = posts;
     posts.clear();
     memberIds.clear();
     Account* society = app.users.findAccount(societyId);
@@ -51,7 +51,7 @@ void SocietyScreen::refresh()
     avatar.setImage(society->getAvatarName());
 
     // The members that this viewer may see (blocked people are left out).
-    const std::vector<int>& all = app.groups.getSocietyGroup(societyId)->getMemberIds();
+    const DynamicArray<int>& all = app.groups.getSocietyGroup(societyId)->getMemberIds();
     for (std::size_t i = 0; i < all.size(); i++)
     {
         if (app.visibility.canSeeAccount(app.me(), all[i]))
@@ -72,7 +72,7 @@ void SocietyScreen::refresh()
     }
 
     // The society posts as itself (the visibility rule is applied inside).
-    std::vector<Post*> list = app.posts.getPostsBy(societyId, app.me());
+    DynamicArray<Post*> list = app.posts.getPostsBy(societyId, app.me());
     for (std::size_t i = 0; i < list.size(); i++)
     {
         PostCard card;

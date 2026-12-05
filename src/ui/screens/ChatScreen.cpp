@@ -1,8 +1,7 @@
 #include "ui/screens/ChatScreen.h"
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/Theme.h"
-#include "core/ValidationException.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/BubblePainter.h"
@@ -39,7 +38,7 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
     browseButton.setTooltip("Browse computer...");
 
     // The pictures that can be sent (from the app image folder).
-    std::vector<std::string> all = services().images.listAppImages();
+    DynamicArray<std::string> all = services().images.listAppImages();
     for (std::size_t i = 0; i < all.size() && static_cast<int>(i) < MAX_PICTURES; i++)
     {
         pictureNames.push_back(all[i]);
@@ -83,7 +82,7 @@ void ChatScreen::update(Rectangle area)
     scroll.update();
 
     // Layout: each message measures its own bubble (pass 1 of the painter).
-    const std::vector<Message*>& messages = chat->getMessages();
+    const DynamicArray<Message*>& messages = chat->getMessages();
     bubbles.clear();
     mine.clear();
     timeLabels.clear();
@@ -184,31 +183,35 @@ void ChatScreen::update(Rectangle area)
         }
     }
 
-    try
+    if ((sendButton.wasClicked() || messageBox.wasSubmitted()) && !messageBox.getText().empty())
     {
-        if ((sendButton.wasClicked() || messageBox.wasSubmitted()) && !messageBox.getText().empty())
+        app.chats.sendText(chatId, app.me(), messageBox.getText());   // M2
+        if (ErrorState::hasError())
         {
-            app.chats.sendText(chatId, app.me(), messageBox.getText());   // M2
-            messageBox.setText("");
+            manager.showToast(ErrorState::getMessage());   // not sent: the text stays in the box
+            ErrorState::clear();
+            return;
         }
-        if (photoButton.wasClicked())
-        {
-            pickerOpen = !pickerOpen;
-        }
-        else if (pickerOpen && browseClicked)
-        {
-            pickerOpen = false;
-            browseForPhoto();        // waits here until the Windows dialog is closed
-        }
-        else if (pickerOpen && pickedPicture != -1)
-        {
-            pickerOpen = false;
-            app.chats.sendPhoto(chatId, app.me(), pictureNames[pickedPicture]);
-        }
+        messageBox.setText("");
     }
-    catch (const ValidationException& problem)
+    if (photoButton.wasClicked())
     {
-        manager.showToast(problem.what());
+        pickerOpen = !pickerOpen;
+    }
+    else if (pickerOpen && browseClicked)
+    {
+        pickerOpen = false;
+        browseForPhoto();        // waits here until the Windows dialog is closed
+    }
+    else if (pickerOpen && pickedPicture != -1)
+    {
+        pickerOpen = false;
+        app.chats.sendPhoto(chatId, app.me(), pictureNames[pickedPicture]);
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+        }
     }
 }
 
@@ -222,7 +225,7 @@ void ChatScreen::draw(Rectangle area) const
         drawEmptyState(area, Icons::SEND, "Chat not available", "This conversation no longer exists.");
         return;
     }
-    const std::vector<Message*>& messages = chat->getMessages();
+    const DynamicArray<Message*>& messages = chat->getMessages();
 
     scroll.beginDraw();
     for (std::size_t i = 0; i < timeLabels.size(); i++)
@@ -321,27 +324,23 @@ void ChatScreen::browseForPhoto()
         return;
     }
 
-    std::string imageName;
-    try
+    std::string imageName = app.images.saveChatPicture(picture);
+    if (ErrorState::hasError())
     {
-        imageName = app.images.saveChatPicture(picture);
-    }
-    catch (const FileException& problem)
-    {
-        manager.showToast(problem.what());
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
         return;
     }
 
-    try
-    {
-        app.chats.sendPhoto(chatId, app.me(), imageName);
-    }
-    catch (const ValidationException& problem)
+    app.chats.sendPhoto(chatId, app.me(), imageName);
+    if (ErrorState::hasError())
     {
         // Not sent: the new file must not stay behind. deleteIfUnused()
         // removes it only if no message or post uses it.
+        std::string message = ErrorState::getMessage();
+        ErrorState::clear();
         app.images.deleteIfUnused(imageName);
-        manager.showToast(problem.what());
+        manager.showToast(message);
     }
 }
 

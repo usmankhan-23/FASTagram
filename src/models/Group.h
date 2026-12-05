@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Serializable.h"
 #include "models/GroupRole.h"
@@ -25,7 +25,7 @@ public:
     static const std::uint8_t TAG_STUDY_GROUP = 2;
     static const int MAX_NAME_LENGTH = 40;
 
-    // A new group (takes the next free Id). Throws ValidationException
+    // A new group (takes the next free Id). Reports a validation error (ErrorState)
     // for an empty or too long name.
     Group(Kind kind, const std::string& name, const std::string& description, int ownerId);
     Group();   // for loading
@@ -38,7 +38,7 @@ public:
     int getOwnerId() const;
 
     // --- Members ---
-    const std::vector<int>& getMemberIds() const;
+    const DynamicArray<int>& getMemberIds() const;
     int countMembers() const;
     bool isMember(int accountId) const;
     GroupRole getRoleOf(int accountId) const;   // NONE if not a member
@@ -68,6 +68,6 @@ private:
     std::string name;
     std::string description;
     int ownerId;
-    std::vector<int> memberIds;       // entry i: the member ...
-    std::vector<GroupRole> roles;     // ... and their role
+    DynamicArray<int> memberIds;       // entry i: the member ...
+    DynamicArray<GroupRole> roles;     // ... and their role
 };

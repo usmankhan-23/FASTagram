@@ -5,8 +5,8 @@
 #include "core/Theme.h"
 #include "ui/widgets/Widget.h"
 
-std::map<std::string, Texture2D> TextureCache::textures;
-std::map<std::string, bool> TextureCache::failed;
+SortedMap<std::string, Texture2D> TextureCache::textures;
+SortedMap<std::string, bool> TextureCache::failed;
 
 const Texture2D* TextureCache::get(const std::string& imageName)
 {
@@ -14,12 +14,12 @@ const Texture2D* TextureCache::get(const std::string& imageName)
     {
         return nullptr;
     }
-    std::map<std::string, Texture2D>::iterator found = textures.find(imageName);
-    if (found != textures.end())
+    int found = textures.indexOf(imageName);
+    if (found != -1)
     {
-        return &found->second;
+        return &textures.valueAt(static_cast<std::size_t>(found));
     }
-    if (failed.find(imageName) != failed.end())
+    if (failed.contains(imageName))
     {
         return nullptr;   // tried before and failed: do not read the disk every frame
     }
@@ -39,21 +39,20 @@ const Texture2D* TextureCache::get(const std::string& imageName)
 
 void TextureCache::forget(const std::string& imageName)
 {
-    std::map<std::string, Texture2D>::iterator found = textures.find(imageName);
-    if (found != textures.end())
+    int found = textures.indexOf(imageName);
+    if (found != -1)
     {
-        UnloadTexture(found->second);
-        textures.erase(found);
+        UnloadTexture(textures.valueAt(static_cast<std::size_t>(found)));
+        textures.removeAt(static_cast<std::size_t>(found));
     }
-    failed.erase(imageName);
+    failed.remove(imageName);
 }
 
 void TextureCache::unloadAll()
 {
-    std::map<std::string, Texture2D>::iterator item;
-    for (item = textures.begin(); item != textures.end(); ++item)
+    for (std::size_t i = 0; i < textures.size(); i++)
     {
-        UnloadTexture(item->second);
+        UnloadTexture(textures.valueAt(i));
     }
     textures.clear();
     failed.clear();

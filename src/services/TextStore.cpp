@@ -3,7 +3,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "services/ProfileSummary.h"
 
 TextStore::TextStore(const FileManager& fileManager)
@@ -18,7 +18,8 @@ void TextStore::saveTextFile(const std::string& fileName, const std::string& tex
     out.close();
     if (!out)
     {
-        throw FileException("Could not write " + fileName + ".");
+        ErrorState::report(ErrorState::FILE, "Could not write " + fileName + ".");
+        return;
     }
     files.replaceWithTempFile(fileName);
 }
@@ -29,16 +30,22 @@ void TextStore::saveTextFile(const std::string& fileName, const std::string& tex
 
 bool TextStore::loadConfig(AppConfig& config) const
 {
-    if (!files.fileExists("config.txt"))
+    bool fileFound = files.fileExists("config.txt");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("config.txt"));
     if (!in)
     {
-        throw FileException("Could not open config.txt.");
+        ErrorState::report(ErrorState::FILE, "Could not open config.txt.");
+        return false;
     }
     in >> config;   // AppConfig's own operator>> checks every line
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     return true;
 }
 
@@ -53,7 +60,7 @@ void TextStore::saveConfig(const AppConfig& config) const
 // users_index.txt  -  "username roll-number Id", one account per line
 // ---------------------------------------------------------------------------
 
-void TextStore::saveUsersIndex(const std::vector<Account*>& accounts) const
+void TextStore::saveUsersIndex(const DynamicArray<Account*>& accounts) const
 {
     std::ostringstream text;
     text << "# username roll-number id   (\"-\" = no roll number)\n";
@@ -73,16 +80,18 @@ void TextStore::saveUsersIndex(const std::vector<Account*>& accounts) const
 // tags.txt  -  "#tag id id id", one tag per line
 // ---------------------------------------------------------------------------
 
-bool TextStore::loadTags(std::map<std::string, std::vector<int>>& tagIndex) const
+bool TextStore::loadTags(SortedMap<std::string, DynamicArray<int>>& tagIndex) const
 {
-    if (!files.fileExists("tags.txt"))
+    bool fileFound = files.fileExists("tags.txt");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("tags.txt"));
     if (!in)
     {
-        throw FileException("Could not open tags.txt.");
+        ErrorState::report(ErrorState::FILE, "Could not open tags.txt.");
+        return false;
     }
 
     tagIndex.clear();
@@ -98,37 +107,47 @@ bool TextStore::loadTags(std::map<std::string, std::vector<int>>& tagIndex) cons
         words >> tag;
         if (tag.size() < 2 || tag[0] != '#')
         {
-            throw FileException("tags.txt: a line does not start with a #tag.");
+            ErrorState::report(ErrorState::FILE, "tags.txt: a line does not start with a #tag.");
+            return false;
         }
 
-        std::vector<int> postIds;
+        DynamicArray<int> postIds;
         std::string number;
         while (words >> number)
         {
+            // Digit by digit (at most 9 digits, so the number always fits in an int).
+            if (number.size() > 9)
+            {
+                ErrorState::report(ErrorState::FILE, "tags.txt: \"" + number + "\" is not a post Id.");
+                return false;
+            }
+            int postId = 0;
             for (std::size_t i = 0; i < number.size(); i++)
             {
                 if (number[i] < '0' || number[i] > '9')
                 {
-                    throw FileException("tags.txt: \"" + number + "\" is not a post Id.");
+                    ErrorState::report(ErrorState::FILE, "tags.txt: \"" + number + "\" is not a post Id.");
+                    return false;
                 }
+                postId = postId * 10 + (number[i] - '0');
             }
-            postIds.push_back(std::stoi(number));
+            postIds.push_back(postId);
         }
         tagIndex[tag.substr(1)] = postIds;
     }
     return true;
 }
 
-void TextStore::saveTags(const std::map<std::string, std::vector<int>>& tagIndex) const
+void TextStore::saveTags(const SortedMap<std::string, DynamicArray<int>>& tagIndex) const
 {
     std::ostringstream text;
-    std::map<std::string, std::vector<int>>::const_iterator item;
-    for (item = tagIndex.begin(); item != tagIndex.end(); ++item)
+    for (std::size_t t = 0; t < tagIndex.size(); t++)   // tags in sorted order, as before
     {
-        text << "#" << item->first;
-        for (std::size_t i = 0; i < item->second.size(); i++)
+        text << "#" << tagIndex.keyAt(t);
+        const DynamicArray<int>& ids = tagIndex.valueAt(t);
+        for (std::size_t i = 0; i < ids.size(); i++)
         {
-            text << " " << item->second[i];
+            text << " " << ids[i];
         }
         text << "\n";
     }
@@ -145,14 +164,15 @@ void TextStore::appendActivity(const InteractionEvent& event) const
     std::ofstream out(files.getFilePath("activity.log"), std::ios::app);
     if (!out)
     {
-        throw FileException("Could not write activity.log.");
+        ErrorState::report(ErrorState::FILE, "Could not write activity.log.");
+        return;
     }
     out << event << "\n";   // InteractionEvent's operator<< makes the line
 }
 
-std::vector<std::string> TextStore::readRecentActivity(int maxLines) const
+DynamicArray<std::string> TextStore::readRecentActivity(int maxLines) const
 {
-    std::vector<std::string> allLines;
+    DynamicArray<std::string> allLines;
     std::ifstream in(files.getFilePath("activity.log"));
     std::string line;
     while (std::getline(in, line))
@@ -164,7 +184,7 @@ std::vector<std::string> TextStore::readRecentActivity(int maxLines) const
     }
 
     // Newest (last) lines first.
-    std::vector<std::string> recent;
+    DynamicArray<std::string> recent;
     for (int i = static_cast<int>(allLines.size()) - 1; i >= 0; i--)
     {
         if (static_cast<int>(recent.size()) >= maxLines)

@@ -19,7 +19,7 @@
 #include <cstdint>
 #include <fstream>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "raylib.h"
 #include "core/Theme.h"
@@ -83,9 +83,9 @@ static Image scaled(const Image& big, int size)
 
 // Writes an .ico file whose entries are PNG pictures (supported since Windows Vista).
 // ICO layout: a 6-byte header, one 16-byte entry per picture, then the pictures.
-static bool writeIco(const std::string& path, const std::vector<Image>& pictures)
+static bool writeIco(const std::string& path, const DynamicArray<Image>& pictures)
 {
-    std::vector<std::vector<unsigned char>> pngs;
+    DynamicArray<std::string> pngs;   // each entry holds one PNG file's bytes
     for (std::size_t i = 0; i < pictures.size(); i++)
     {
         int byteCount = 0;
@@ -94,7 +94,7 @@ static bool writeIco(const std::string& path, const std::vector<Image>& pictures
         {
             return false;
         }
-        pngs.push_back(std::vector<unsigned char>(data, data + byteCount));
+        pngs.push_back(std::string(reinterpret_cast<const char*>(data), static_cast<std::size_t>(byteCount)));
         MemFree(data);
     }
 
@@ -128,7 +128,7 @@ static bool writeIco(const std::string& path, const std::vector<Image>& pictures
     }
     for (std::size_t i = 0; i < pngs.size(); i++)
     {
-        out.write(reinterpret_cast<const char*>(pngs[i].data()), static_cast<std::streamsize>(pngs[i].size()));
+        out.write(pngs[i].data(), static_cast<std::streamsize>(pngs[i].size()));
     }
     return static_cast<bool>(out);
 }
@@ -170,7 +170,7 @@ int main()
     UnloadImage(mono);
 
     // 2. The .ico for the executable (staged in tools/build only).
-    std::vector<Image> icoPictures;
+    DynamicArray<Image> icoPictures;
     int icoSizes[4] = { 16, 32, 48, 256 };
     for (int i = 0; i < 4; i++)
     {

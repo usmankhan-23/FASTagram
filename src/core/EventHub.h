@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/InteractionEvent.h"
 #include "core/InteractionListener.h"
@@ -20,5 +20,5 @@ public:
     void publish(const InteractionEvent& event);
 
 private:
-    std::vector<InteractionListener*> listeners;
+    DynamicArray<InteractionListener*> listeners;
 };

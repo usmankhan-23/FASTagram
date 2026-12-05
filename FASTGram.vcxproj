@@ -307,8 +307,9 @@
     <ClInclude Include="src\core\BlurFilter.h" />
     <ClInclude Include="src\core\BrightnessFilter.h" />
     <ClInclude Include="src\core\ContrastFilter.h" />
+    <ClInclude Include="src\core\DynamicArray.h" />
+    <ClInclude Include="src\core\ErrorState.h" />
     <ClInclude Include="src\core\EventHub.h" />
-    <ClInclude Include="src\core\FileException.h" />
     <ClInclude Include="src\core\Filter.h" />
     <ClInclude Include="src\core\GrayscaleFilter.h" />
     <ClInclude Include="src\core\InteractionEvent.h" />
@@ -323,13 +324,13 @@
     <ClInclude Include="src\core\SearchHistory.h" />
     <ClInclude Include="src\core\Serializable.h" />
     <ClInclude Include="src\core\Session.h" />
+    <ClInclude Include="src\core\SortedMap.h" />
     <ClInclude Include="src\core\TextParser.h" />
     <ClInclude Include="src\core\Theme.h" />
     <ClInclude Include="src\core\ThemeColour.h" />
     <ClInclude Include="src\core\Time.h" />
     <ClInclude Include="src\core\UsageClock.h" />
     <ClInclude Include="src\core\UsageListener.h" />
-    <ClInclude Include="src\core\ValidationException.h" />
     <ClInclude Include="src\models\Account.h" />
     <ClInclude Include="src\models\AdminAccount.h" />
     <ClInclude Include="src\models\Badge.h" />
@@ -460,8 +461,8 @@
     <ClCompile Include="src\core\BlurFilter.cpp" />
     <ClCompile Include="src\core\BrightnessFilter.cpp" />
     <ClCompile Include="src\core\ContrastFilter.cpp" />
+    <ClCompile Include="src\core\ErrorState.cpp" />
     <ClCompile Include="src\core\EventHub.cpp" />
-    <ClCompile Include="src\core\FileException.cpp" />
     <ClCompile Include="src\core\Filter.cpp" />
     <ClCompile Include="src\core\GrayscaleFilter.cpp" />
     <ClCompile Include="src\core\InteractionEvent.cpp" />
@@ -476,7 +477,6 @@
     <ClCompile Include="src\core\ThemeColour.cpp" />
     <ClCompile Include="src\core\Time.cpp" />
     <ClCompile Include="src\core\UsageClock.cpp" />
-    <ClCompile Include="src\core\ValidationException.cpp" />
     <ClCompile Include="src\models\Account.cpp" />
     <ClCompile Include="src\models\AdminAccount.cpp" />
     <ClCompile Include="src\models\BotAccount.cpp" />

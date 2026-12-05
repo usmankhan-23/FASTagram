@@ -1,10 +1,9 @@
 #include "models/Account.h"
 
 #include "core/BinaryIO.h"
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 #include "core/PasswordHasher.h"
 #include "core/TextParser.h"
-#include "core/ValidationException.h"
 
 // The static member must be defined once in a .cpp file.
 int Account::nextId = 1;
@@ -15,11 +14,24 @@ Account::Account(const std::string& newUsername, const std::string& newDisplayNa
       privateAccount(false),
       createdAt(Time::now())
 {
-    // The setters check every rule. If one throws, the account is never
-    // created, so an invalid account cannot exist.
+    // The setters check every rule. If one reports an error, the constructor
+    // stops here: the account gets no Id and the factory deletes it, so an
+    // invalid account cannot exist.
     setUsername(newUsername);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     setDisplayName(newDisplayName);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     setPassword(password);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
 
     // Only a fully valid account takes an Id.
     id = nextId;
@@ -138,18 +150,21 @@ std::string Account::cleanUsername(const std::string& text)
     std::string name = TextParser::toLowercase(text);
     if (name.empty())
     {
-        throw ValidationException("Please enter a username.");
+        ErrorState::report(ErrorState::VALIDATION, "Please enter a username.");
+        return "";
     }
     if (static_cast<int>(name.size()) < MIN_USERNAME_LENGTH ||
         static_cast<int>(name.size()) > MAX_USERNAME_LENGTH)
     {
-        throw ValidationException("Usernames are 3 to 20 characters long.");
+        ErrorState::report(ErrorState::VALIDATION, "Usernames are 3 to 20 characters long.");
+        return "";
     }
     for (std::size_t i = 0; i < name.size(); i++)
     {
         if (!TextParser::isNameCharacter(name[i]))
         {
-            throw ValidationException("Use only letters, digits, '_' and '.'.");
+            ErrorState::report(ErrorState::VALIDATION, "Use only letters, digits, '_' and '.'.");
+            return "";
         }
     }
     return name;
@@ -159,11 +174,13 @@ void Account::checkDisplayName(const std::string& text)
 {
     if (text.empty())
     {
-        throw ValidationException("Please enter a display name.");
+        ErrorState::report(ErrorState::VALIDATION, "Please enter a display name.");
+        return;
     }
     if (static_cast<int>(text.size()) > MAX_DISPLAY_NAME_LENGTH)
     {
-        throw ValidationException("Display names are at most 30 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Display names are at most 30 characters.");
+        return;
     }
 }
 
@@ -171,26 +188,38 @@ void Account::checkPasswordRule(const std::string& password)
 {
     if (password.empty())
     {
-        throw ValidationException("Please enter a password.");
+        ErrorState::report(ErrorState::VALIDATION, "Please enter a password.");
+        return;
     }
     if (static_cast<int>(password.size()) < MIN_PASSWORD_LENGTH)
     {
-        throw ValidationException("Passwords need at least 6 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Passwords need at least 6 characters.");
+        return;
     }
     if (static_cast<int>(password.size()) > MAX_PASSWORD_LENGTH)
     {
-        throw ValidationException("Passwords are at most 64 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "Passwords are at most 64 characters.");
+        return;
     }
 }
 
 void Account::setUsername(const std::string& newUsername)
 {
-    username = cleanUsername(newUsername);
+    std::string cleaned = cleanUsername(newUsername);
+    if (ErrorState::hasError())
+    {
+        return;   // a broken rule: the username stays as it was
+    }
+    username = cleaned;
 }
 
 void Account::setDisplayName(const std::string& newDisplayName)
 {
     checkDisplayName(newDisplayName);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     displayName = newDisplayName;
 }
 
@@ -198,7 +227,8 @@ void Account::setBio(const std::string& newBio)
 {
     if (static_cast<int>(newBio.size()) > MAX_BIO_LENGTH)
     {
-        throw ValidationException("The bio is at most 150 characters.");
+        ErrorState::report(ErrorState::VALIDATION, "The bio is at most 150 characters.");
+        return;
     }
     bio = newBio;
 }
@@ -206,6 +236,10 @@ void Account::setBio(const std::string& newBio)
 void Account::setPassword(const std::string& newPassword)
 {
     checkPasswordRule(newPassword);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     // Only the salt and the hash are kept - never the password itself.
     passwordSalt = PasswordHasher::makeSalt();
     passwordHash = PasswordHasher::hash(passwordSalt, newPassword);
@@ -220,7 +254,8 @@ void Account::setAvatarName(const std::string& imageName)
 {
     if (imageName.size() > 200)
     {
-        throw ValidationException("That picture name is too long.");
+        ErrorState::report(ErrorState::VALIDATION, "That picture name is too long.");
+        return;
     }
     avatarName = imageName;
 }
@@ -265,18 +300,29 @@ void Account::read(std::istream& in)
     // account that breaks the rules. A rule problem becomes a file problem.
     if (id <= 0 || passwordSalt.empty() || passwordHash.empty())
     {
-        throw FileException("users.dat: an account record is damaged.");
+        ErrorState::report(ErrorState::FILE, "users.dat: an account record is damaged.");
+        return;
     }
-    try
+    if (ErrorState::hasError())
     {
-        setUsername(loadedUsername);
+        return;   // the record could not be read completely
+    }
+    setUsername(loadedUsername);
+    if (!ErrorState::hasError())
+    {
         setDisplayName(loadedDisplayName);
+    }
+    if (!ErrorState::hasError())
+    {
         setBio(loadedBio);
     }
-    catch (const ValidationException& problem)
+    if (ErrorState::hasValidationError())
     {
-        throw FileException(std::string("users.dat: an account breaks the rules (") +
-                            problem.what() + ")");
+        // A broken rule in a loaded account is a FILE problem.
+        std::string problem = ErrorState::getMessage();
+        ErrorState::clear();
+        ErrorState::report(ErrorState::FILE, "users.dat: an account breaks the rules (" + problem + ")");
+        return;
     }
 
     // The next new account must get a bigger Id than every loaded one.

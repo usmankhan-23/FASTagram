@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/PictureEditor.h"
 #include "ui/screens/Screen.h"
@@ -93,9 +93,9 @@ private:
 
     // Carousel: 2 to 5 pictures, in order. Entry i of each list belongs to
     // picture i:
-    std::vector<std::string> carouselPictures;   // app image name, or "" for a dropped picture
-    std::vector<Picture> carouselDropped;        // the dropped picture (empty for an app image)
-    std::vector<Texture2D> carouselThumbnails;   // OWNED: thumbnail of a dropped picture (id 0 if none)
+    DynamicArray<std::string> carouselPictures;   // app image name, or "" for a dropped picture
+    DynamicArray<Picture> carouselDropped;        // the dropped picture (empty for an app image)
+    DynamicArray<Texture2D> carouselThumbnails;   // OWNED: thumbnail of a dropped picture (id 0 if none)
     Button removeLastButton;
 
     // Picture picker (the app image folder, C2)
@@ -103,8 +103,8 @@ private:
     Button browseButton;                 // B10: "Browse computer..." (Windows Open dialog)
     Button cancelPictureButton;
     bool pickerOpen;
-    std::vector<std::string> appImages;
-    std::vector<Button> appImageButtons;
+    DynamicArray<std::string> appImages;
+    DynamicArray<Button> appImageButtons;
     float pickerY;
 
     TextBox captionBox;

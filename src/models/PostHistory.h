@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 // PostHistory is a small value object that sums up one account's posts for
 // the streaks and badges of feature X8:
@@ -29,5 +29,5 @@ private:
 
     int postCount;
     int likeCount;
-    std::vector<int> postDays;   // each day only once
+    DynamicArray<int> postDays;   // each day only once
 };

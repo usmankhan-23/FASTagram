@@ -25,7 +25,7 @@ public:
     std::string getLabel() const;       // "Sent", "Delivered", "Seen"
 
     std::uint8_t toNumber() const;
-    static DeliveryStatus fromNumber(std::uint8_t number);   // throws FileException
+    static DeliveryStatus fromNumber(std::uint8_t number);   // reports a file error (ErrorState)
 
 private:
     State state;

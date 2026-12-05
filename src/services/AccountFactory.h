@@ -18,12 +18,16 @@
 class AccountFactory
 {
 public:
-    // Empty account for loading. Throws FileException for an unknown tag.
+    // Empty account for loading. Reports a file error (ErrorState) for an unknown tag.
     static Account* createEmpty(std::uint8_t typeTag);
 
-    // New account from a sign-up form. Throws ValidationException if any
+    // New account from a sign-up form. Reports a validation error (ErrorState) if any
     // value breaks the rules (the account classes check them).
     static Account* createNew(std::uint8_t typeTag, const std::string& username,
                               const std::string& displayName, const std::string& password,
                               const std::string& rollNumberText);
+
+private:
+    // Deletes an account whose constructor reported a broken rule.
+    static Account* keepIfValid(Account* account);
 };

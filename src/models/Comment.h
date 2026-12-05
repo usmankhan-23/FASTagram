@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Time.h"
 #include "models/Likeable.h"
@@ -25,7 +25,7 @@ public:
     static const std::uint8_t TAG_COMMENT = 1;
     static const int MAX_LENGTH = 300;
 
-    // A new comment. Throws ValidationException if the text is empty or too long.
+    // A new comment. Reports a validation error (ErrorState) if the text is empty or too long.
     Comment(int postId, int parentCommentId, int authorId, const std::string& text);
     Comment();   // for loading
     ~Comment() override;
@@ -43,7 +43,7 @@ public:
 
     // --- Replies (owned) ---
     void addReply(Comment* reply);                  // takes ownership
-    const std::vector<Comment*>& getReplies() const;
+    const DynamicArray<Comment*>& getReplies() const;
     int countAllReplies() const;                    // replies of replies too
 
     // Finds this comment or one inside it by Id (nullptr if not found).
@@ -71,5 +71,5 @@ private:
     int authorId;
     std::string text;
     Time createdAt;
-    std::vector<Comment*> replies;
+    DynamicArray<Comment*> replies;
 };

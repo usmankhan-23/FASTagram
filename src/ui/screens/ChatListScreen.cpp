@@ -28,7 +28,7 @@ void ChatListScreen::onShow()
 void ChatListScreen::refresh()
 {
     AppServices& app = services();
-    std::vector<Chat*> chats = app.chats.getChatsFor(app.me());
+    DynamicArray<Chat*> chats = app.chats.getChatsFor(app.me());
     chatIds.clear();
     rows.clear();
     for (std::size_t i = 0; i < chats.size(); i++)

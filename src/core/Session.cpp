@@ -65,7 +65,7 @@ int Session::getCurrentAccountId() const
     return currentAccountId;
 }
 
-const std::vector<int>& Session::getOpenAccountIds() const
+const DynamicArray<int>& Session::getOpenAccountIds() const
 {
     return openAccountIds;
 }

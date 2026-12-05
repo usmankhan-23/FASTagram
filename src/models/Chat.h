@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/Serializable.h"
 #include "models/Message.h"
@@ -33,7 +33,7 @@ public:
     int getPartnerOf(int accountId) const;
 
     void addMessage(Message* message);   // takes ownership
-    const std::vector<Message*>& getMessages() const;
+    const DynamicArray<Message*>& getMessages() const;
     const Message* getLastMessage() const;   // nullptr if empty
 
     // M1: the row in the chat list, seen by "viewerId".
@@ -58,5 +58,5 @@ private:
     int id;
     int firstId;
     int secondId;
-    std::vector<Message*> messages;
+    DynamicArray<Message*> messages;
 };

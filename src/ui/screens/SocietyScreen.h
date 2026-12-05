@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Avatar.h"
@@ -44,8 +44,8 @@ private:
     std::string nextEventLine;   // date, time and venue
     int nextEventGoing;
     float nextEventTitleY;
-    std::vector<PostCard> posts;
-    std::vector<int> memberIds;
+    DynamicArray<PostCard> posts;
+    DynamicArray<int> memberIds;
 
     float headerY;
     float membersTitleY;

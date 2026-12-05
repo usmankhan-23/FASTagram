@@ -11,7 +11,7 @@ Vector2 Widget::tooltipPosition = { 0.0f, 0.0f };
 bool Widget::clipActive = false;
 Rectangle Widget::clipArea = { 0.0f, 0.0f, 0.0f, 0.0f };
 bool Widget::layoutOverlayOn = false;
-std::vector<Rectangle> Widget::frameWidgetBounds;
+DynamicArray<Rectangle> Widget::frameWidgetBounds;
 
 // A tooltip appears after the mouse has rested on a widget this long.
 static const float TOOLTIP_DELAY_SECONDS = 0.6f;

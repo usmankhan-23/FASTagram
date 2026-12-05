@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -18,7 +18,7 @@ class PeopleListScreen : public Screen
 {
 public:
     PeopleListScreen(ScreenManager& screenManager, const std::string& listTitle,
-                     const std::vector<int>& peopleToShow);
+                     const DynamicArray<int>& peopleToShow);
 
     std::string getTitle() const override;
     void update(Rectangle area) override;
@@ -28,10 +28,10 @@ private:
     bool matchesSearch(int accountId) const;
 
     std::string title;
-    std::vector<int> people;
-    std::vector<int> shown;          // the people matching the search
+    DynamicArray<int> people;
+    DynamicArray<int> shown;          // the people matching the search
     TextBox searchBox;
     ScrollView scroll;
-    std::vector<Button> rows;        // one per person in "people"
-    std::vector<Button> followButtons;
+    DynamicArray<Button> rows;        // one per person in "people"
+    DynamicArray<Button> followButtons;
 };

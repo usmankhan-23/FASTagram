@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "services/DeletePostAction.h"
 #include "ui/screens/Screen.h"
@@ -79,20 +79,20 @@ private:
     ScrollView scroll;
 
     // One row per comment shown (parallel lists: entry i belongs to row i).
-    std::vector<int> rowCommentIds;
-    std::vector<int> rowDepth;            // 0 = comment, 1 = reply, 2 = reply to a reply...
-    std::vector<int> rowAuthorIds;
-    std::vector<std::string> rowTimes;
-    std::vector<int> rowLikes;
-    std::vector<int> rowReplyCount;
-    std::vector<bool> rowCanDelete;
-    std::vector<LinkText> rowTexts;
-    std::vector<Button> likeButtons;
-    std::vector<Button> replyButtons;
-    std::vector<Button> deleteButtons;
-    std::vector<Button> toggleButtons;
-    std::vector<float> rowY;
-    std::vector<int> openCommentIds;      // comments whose replies are shown
+    DynamicArray<int> rowCommentIds;
+    DynamicArray<int> rowDepth;            // 0 = comment, 1 = reply, 2 = reply to a reply...
+    DynamicArray<int> rowAuthorIds;
+    DynamicArray<std::string> rowTimes;
+    DynamicArray<int> rowLikes;
+    DynamicArray<int> rowReplyCount;
+    DynamicArray<bool> rowCanDelete;
+    DynamicArray<LinkText> rowTexts;
+    DynamicArray<Button> likeButtons;
+    DynamicArray<Button> replyButtons;
+    DynamicArray<Button> deleteButtons;
+    DynamicArray<Button> toggleButtons;
+    DynamicArray<float> rowY;
+    DynamicArray<int> openCommentIds;      // comments whose replies are shown
     int commentTotal;
     float commentsTitleY;
 

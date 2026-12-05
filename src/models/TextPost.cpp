@@ -1,7 +1,6 @@
 #include "models/TextPost.h"
 
-#include "core/FileException.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 
 TextPost::TextPost(int authorId, int groupId, const std::string& text)
     : Post(authorId, groupId, text)
@@ -9,6 +8,10 @@ TextPost::TextPost(int authorId, int groupId, const std::string& text)
     // A virtual function called inside the BASE constructor runs the base
     // version, so the text post's own rule is checked again here.
     checkText(text);
+    if (ErrorState::hasError())
+    {
+        return;   // a check failed: no Id is used up
+    }
     takeNextId();   // all checks passed
 }
 
@@ -21,7 +24,8 @@ void TextPost::checkText(const std::string& text)
 {
     if (text.empty())
     {
-        throw ValidationException("A text post needs some text.");
+        ErrorState::report(ErrorState::VALIDATION, "A text post needs some text.");
+        return;
     }
     checkTextLength(text, MAX_TEXT_LENGTH, "A text post");
 }
@@ -52,6 +56,7 @@ void TextPost::read(std::istream& in)
     Post::read(in);
     if (getCaption().empty() || static_cast<int>(getCaption().size()) > MAX_TEXT_LENGTH)
     {
-        throw FileException("posts.dat: a text post has a damaged text.");
+        ErrorState::report(ErrorState::FILE, "posts.dat: a text post has a damaged text.");
+        return;
     }
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "raylib.h"
 #include "core/AppConfig.h"
@@ -49,7 +49,7 @@ public:
 
     // --- D4: BackupController (used by the Settings and Restore screens) ---
     std::string makeBackup() override;
-    std::vector<std::string> listBackups() const override;
+    DynamicArray<std::string> listBackups() const override;
     void scheduleRestore(const std::string& backupName) override;
     std::string getScheduledRestore() const override;
     void cancelScheduledRestore() override;
@@ -74,7 +74,7 @@ private:
     void drawFrame() const;      // const: drawing only reads the Application
     void shutDown();
     void applyScheduledRestore();                                // D4: at startup, before loading
-    void checkBackupLoads(const std::string& backupName) const;  // D4: trial load, throws if bad
+    void checkBackupLoads(const std::string& backupName) const;  // D4: trial load, reports an error if bad
 
     // The centred app column for the current window size.
     Rectangle getColumnArea() const;

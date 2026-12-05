@@ -20,7 +20,7 @@
 //
 // OOP concepts:
 // - ENCAPSULATION: all data is private. It can only change through the
-//   validated setters below, which throw a ValidationException when a rule
+//   validated setters below, which throw a validation error when a rule
 //   is broken (A1, A4). So no screen can ever create or edit an invalid account.
 // - CONSTRUCTOR establishing INVARIANTS: a new account is created with a
 //   username, display name and password that are all checked.
@@ -91,7 +91,7 @@ public:
     // the viewer follows, which this class cannot know by itself.)
     bool showsContentTo(int viewerId, bool viewerFollows) const;
 
-    // --- Validated setters (each throws ValidationException) ---
+    // --- Validated setters (each reports a validation error (ErrorState)) ---
     void setUsername(const std::string& newUsername);
     void setDisplayName(const std::string& newDisplayName);
     void setBio(const std::string& newBio);
@@ -112,7 +112,7 @@ public:
     static void setNextId(int id);
 
     // The rules as separate checks, so a form can test a value before
-    // trying to create an account. Each throws ValidationException.
+    // trying to create an account. Each reports a validation error (ErrorState).
     static std::string cleanUsername(const std::string& username);   // checks + makes lowercase
     static void checkDisplayName(const std::string& displayName);
     static void checkPasswordRule(const std::string& password);

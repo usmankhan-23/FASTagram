@@ -1,6 +1,6 @@
 #include "ui/screens/Screen.h"
 
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "core/TextParser.h"
 #include "core/Theme.h"
@@ -119,7 +119,7 @@ void Screen::fillCard(PostCard& card, const Post& post) const
 
     // Count only the comments (and replies) this viewer may see (R4 restrict/block).
     int comments = 0;
-    std::vector<Comment*> visible = app.posts.getVisibleComments(post, app.me());
+    DynamicArray<Comment*> visible = app.posts.getVisibleComments(post, app.me());
     for (std::size_t i = 0; i < visible.size(); i++)
     {
         comments += 1 + visible[i]->countAllReplies();
@@ -163,7 +163,7 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
 
 // Used after a screen rebuilds its cards: for every new card, find the old
 // card of the same post and let the new one continue its animations.
-void Screen::keepCardMotion(std::vector<PostCard>& newCards, const std::vector<PostCard>& oldCards)
+void Screen::keepCardMotion(DynamicArray<PostCard>& newCards, const DynamicArray<PostCard>& oldCards)
 {
     for (std::size_t i = 0; i < newCards.size(); i++)
     {
@@ -197,7 +197,7 @@ void Screen::drawEmptyState(Rectangle area, Icons::Type icon, const std::string&
                      Widget::toRaylib(theme.getTextMain()));
     y += Theme::FONT_TITLE + 10.0f;
 
-    std::vector<std::string> lines = Fonts::wrapText(message, area.width - 64.0f, Theme::FONT_BODY);
+    DynamicArray<std::string> lines = Fonts::wrapText(message, area.width - 64.0f, Theme::FONT_BODY);
     for (std::size_t i = 0; i < lines.size(); i++)
     {
         float lineWidth = Fonts::measureWidth(lines[i], Theme::FONT_BODY);

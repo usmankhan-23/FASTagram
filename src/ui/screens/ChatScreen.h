@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include <vector>
+#include "core/DynamicArray.h"
 
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
@@ -50,16 +50,16 @@ private:
     // Picture picker (photo messages)
     bool pickerOpen;
     Button browseButton;                        // first tile of the strip
-    std::vector<std::string> pictureNames;
-    std::vector<Button> pictureButtons;
+    DynamicArray<std::string> pictureNames;
+    DynamicArray<Button> pictureButtons;
 
     // Layout results: one bubble per message (in order), and whose it is.
-    std::vector<Rectangle> bubbles;
+    DynamicArray<Rectangle> bubbles;
     // Time labels between messages ("2 days ago", "Just now"): shown above the
     // first message and wherever the label changes. Worked out in update().
-    std::vector<std::string> timeLabels;
-    std::vector<float> timeLabelY;
-    std::vector<bool> mine;
+    DynamicArray<std::string> timeLabels;
+    DynamicArray<float> timeLabelY;
+    DynamicArray<bool> mine;
     float statusY;
     int lastMineIndex;
     std::size_t messagesSeen;   // to scroll down when a message arrives

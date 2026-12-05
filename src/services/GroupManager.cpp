@@ -2,7 +2,7 @@
 
 #include <fstream>
 
-#include "core/FileException.h"
+#include "core/ErrorState.h"
 
 GroupManager::GroupManager(EventHub& eventHub)
     : events(eventHub),
@@ -20,37 +20,45 @@ GroupManager::~GroupManager()
 
 bool GroupManager::loadGroups(const FileManager& files)
 {
-    if (!files.fileExists("groups.dat"))
+    bool fileFound = files.fileExists("groups.dat");
+    if (ErrorState::hasError() || !fileFound)
     {
         return false;
     }
     std::ifstream in(files.getFilePath("groups.dat"), std::ios::binary);
     if (!in)
     {
-        throw FileException("Could not open groups.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not open groups.dat.");
+        return false;
     }
     int count = files.readHeader(in);
+    if (ErrorState::hasError())
+    {
+        return false;
+    }
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
         std::string bytes = files.readRecordBytes(in, tag);
+        if (ErrorState::hasError())
+        {
+            return false;
+        }
         if (tag != Group::TAG_SOCIETY_GROUP && tag != Group::TAG_STUDY_GROUP)
         {
-            throw FileException("groups.dat: unknown record tag.");
+            ErrorState::report(ErrorState::FILE, "groups.dat: unknown record tag.");
+            return false;
         }
         Group* group = new Group();
-        try
+        files.readRecordInto(bytes, *group, "groups.dat");
+        if (!ErrorState::hasError() && group->getTypeTag() != tag)
         {
-            files.readRecordInto(bytes, *group, "groups.dat");
-            if (group->getTypeTag() != tag)
-            {
-                throw FileException("groups.dat: a record's tag does not match its kind.");
-            }
+            ErrorState::report(ErrorState::FILE, "groups.dat: a record's tag does not match its kind.");
         }
-        catch (const FileException&)
+        if (ErrorState::hasError())
         {
-            delete group;
-            throw;
+            delete group;   // do not leak the half-read object
+            return false;
         }
         groups.push_back(group);
     }
@@ -68,9 +76,18 @@ void GroupManager::saveGroups(const FileManager& files)
     out.close();
     if (!out)
     {
-        throw FileException("Could not write groups.dat.");
+        ErrorState::report(ErrorState::FILE, "Could not write groups.dat.");
+        return;
+    }
+    if (ErrorState::hasError())
+    {
+        return;   // a record could not be written: keep the old file
     }
     files.replaceWithTempFile("groups.dat");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     groupsChanged = false;
 }
 
@@ -148,9 +165,9 @@ void GroupManager::leaveSociety(int societyAccountId, int accountId)
 // Study groups
 // ---------------------------------------------------------------------------
 
-std::vector<Group*> GroupManager::getStudyGroupsOf(int accountId) const
+DynamicArray<Group*> GroupManager::getStudyGroupsOf(int accountId) const
 {
-    std::vector<Group*> result;
+    DynamicArray<Group*> result;
     for (std::size_t i = 0; i < groups.size(); i++)
     {
         if (groups[i]->getKind() == Group::STUDY && groups[i]->isMember(accountId))
@@ -164,7 +181,12 @@ std::vector<Group*> GroupManager::getStudyGroupsOf(int accountId) const
 Group* GroupManager::createStudyGroup(const std::string& name, const std::string& description,
                                       int ownerId)
 {
-    Group* group = new Group(Group::STUDY, name, description, ownerId);   // may throw
+    Group* group = new Group(Group::STUDY, name, description, ownerId);   // may report a broken rule
+    if (ErrorState::hasError())
+    {
+        delete group;   // the group broke a rule: it is not kept
+        return nullptr;
+    }
     groups.push_back(group);
     groupsChanged = true;
     events.publish(InteractionEvent(InteractionEvent::GROUP_JOINED, ownerId, -1, -1, "created study group " + name));

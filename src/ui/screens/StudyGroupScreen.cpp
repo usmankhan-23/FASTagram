@@ -1,7 +1,7 @@
 #include "ui/screens/StudyGroupScreen.h"
 
 #include "core/Theme.h"
-#include "core/ValidationException.h"
+#include "core/ErrorState.h"
 #include "services/PostDraft.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
@@ -47,7 +47,7 @@ void StudyGroupScreen::refresh()
     AppServices& app = services();
 
     // My groups (chips).
-    std::vector<Group*> mine = app.groups.getStudyGroupsOf(app.me());
+    DynamicArray<Group*> mine = app.groups.getStudyGroupsOf(app.me());
     myGroupIds.clear();
     groupChips.clear();
     bool currentStillMine = false;
@@ -103,7 +103,7 @@ void StudyGroupScreen::refresh()
     }
 
     // The group feed (the PostManager asks the VisibilityRule: members only).
-    std::vector<Post*> posts = app.posts.getGroupPosts(groupId, app.me());
+    DynamicArray<Post*> posts = app.posts.getGroupPosts(groupId, app.me());
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         postIds.push_back(posts[i]->getId());
@@ -194,7 +194,7 @@ void StudyGroupScreen::layoutAll(Rectangle area)
             continue;
         }
         postY[i] = y;
-        std::vector<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
+        DynamicArray<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
         float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
         removePostButtons[i].setBounds({ x + width - 86.0f, y + 8.0f, 78.0f, 28.0f });
         y += height + Theme::SPACE_S;
@@ -269,18 +269,19 @@ void StudyGroupScreen::update(Rectangle area)
     }
     if (creating && (createButton.wasClicked() || newGroupBox.wasSubmitted()))
     {
-        try
+        Group* created = app.groups.createStudyGroup(newGroupBox.getText(), "", app.me());
+        if (ErrorState::hasError() || created == nullptr)
         {
-            Group* created = app.groups.createStudyGroup(newGroupBox.getText(), "", app.me());
+            newGroupBox.setError(ErrorState::getMessage());
+            ErrorState::clear();
+        }
+        else
+        {
             groupId = created->getId();
             creating = false;
             newGroupBox.setText("");
             manager.showToast("Group created. You are its owner.");
             changed = true;
-        }
-        catch (const ValidationException& problem)
-        {
-            newGroupBox.setError(problem.what());
         }
     }
 
@@ -337,16 +338,17 @@ void StudyGroupScreen::update(Rectangle area)
             draft.kind = PostDraft::TEXT;
             draft.caption = postBox.getText();
             draft.groupId = groupId;
-            try
+            app.posts.createPost(app.me(), draft);   // the factory makes a TextPost
+            if (ErrorState::hasError())
             {
-                app.posts.createPost(app.me(), draft);   // the factory makes a TextPost
+                postBox.setError(ErrorState::getMessage());
+                ErrorState::clear();
+            }
+            else
+            {
                 postBox.setText("");
                 manager.showToast("Posted to " + group->getName());
                 changed = true;
-            }
-            catch (const ValidationException& problem)
-            {
-                postBox.setError(problem.what());
             }
         }
         for (std::size_t i = 0; i < postIds.size() && !changed; i++)
@@ -479,7 +481,7 @@ void StudyGroupScreen::draw(Rectangle area) const
             continue;
         }
         float y = postY[i];
-        std::vector<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
+        DynamicArray<std::string> lines = Fonts::wrapText(post->getCaption(), width - POST_TEXT_MARGIN, Theme::FONT_BODY);
         float height = 16.0f + 20.0f + lines.size() * 21.0f + 14.0f;
         UiDraw::card({ x, y, width, height }, static_cast<float>(Theme::RADIUS_CARD));
         std::string author = app.users.getDisplayName(post->getAuthorId());
