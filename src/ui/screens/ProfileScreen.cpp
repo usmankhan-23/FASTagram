@@ -50,7 +50,14 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, b
       headerY(0.0f), nameY(0.0f), statsX(0.0f), statsWidth(0.0f),
       badgesTitleY(0.0f), postsTitleY(0.0f), lockedY(0.0f),
       storiesCircle("", Button::TEXT),
-      highlightsTitleY(-1.0f)
+      highlightsTitleY(-1.0f),
+      highlightsRow({ 0.0f, 0.0f, 0.0f, 0.0f }),
+      highlightsOffset(0.0f),
+      highlightsContentWidth(0.0f),
+      highlightsDragging(false),
+      highlightsDragMoved(false),
+      highlightsDragStartX(0.0f),
+      highlightsDragStartOffset(0.0f)
 {
     storiesCircle.setTooltip("Your stories and highlights");
     followersButton.setTooltip("See followers");
@@ -381,14 +388,17 @@ void ProfileScreen::layout(Rectangle area)
         y += Theme::SPACE_S;
         highlightsTitleY = y;
         y += 26.0f;
-        float circleX = x - 4.0f;
-        int perRow = static_cast<int>((width + 8.0f) / HIGHLIGHT_SLOT);
-        if (perRow < 1) perRow = 1;
+        // One row: circles that do not fit are reached by scrolling sideways.
+        highlightsRow = { x - 4.0f, y, width + 8.0f, HIGHLIGHT_ROW };
+        highlightsContentWidth = circleCount * HIGHLIGHT_SLOT;
+        float maxOffset = highlightsContentWidth - highlightsRow.width;
+        if (maxOffset < 0.0f) maxOffset = 0.0f;
+        if (highlightsOffset > maxOffset) highlightsOffset = maxOffset;
+        if (highlightsOffset < 0.0f) highlightsOffset = 0.0f;
         for (std::size_t i = 0; i < circleCount; i++)
         {
-            int column = static_cast<int>(i) % perRow;
-            int row = static_cast<int>(i) / perRow;
-            Rectangle slot = { circleX + column * HIGHLIGHT_SLOT, y + row * HIGHLIGHT_ROW, HIGHLIGHT_SLOT, HIGHLIGHT_ROW };
+            Rectangle slot = { highlightsRow.x + i * HIGHLIGHT_SLOT - highlightsOffset, y,
+                               HIGHLIGHT_SLOT, HIGHLIGHT_ROW };
             if (isOwnProfile() && i == 0)
             {
                 storiesCircle.setBounds(slot);
@@ -398,8 +408,7 @@ void ProfileScreen::layout(Rectangle area)
                 highlightCircles[i - (isOwnProfile() ? 1 : 0)].setBounds(slot);
             }
         }
-        int rows = (static_cast<int>(circleCount) + perRow - 1) / perRow;
-        y += rows * HIGHLIGHT_ROW;
+        y += HIGHLIGHT_ROW;
     }
 
     // Posts grid (feature R1), or a "private" / "blocked" message.
@@ -430,6 +439,63 @@ void ProfileScreen::layout(Rectangle area)
     }
 
     scroll.setContentHeight(y + Theme::SPACE_L - scroll.getContentTop());
+}
+
+// R5: moves the highlights row sideways (same rules as Home's story row).
+// The new offset is used by layout() on the next frame.
+void ProfileScreen::scrollHighlightsRow()
+{
+    if (highlightsTitleY < 0.0f)
+    {
+        highlightsDragging = false;
+        return;   // no row on this profile
+    }
+    Vector2 mouse = GetMousePosition();
+    Rectangle visibleRow = GetCollisionRec(highlightsRow, scroll.getBounds());
+    bool overRow = !menuOpen && CheckCollisionPointRec(mouse, visibleRow);
+
+    // A horizontal wheel / touchpad, or Shift + the normal wheel.
+    if (overRow)
+    {
+        Vector2 wheel = GetMouseWheelMoveV();
+        float sideways = wheel.x;
+        if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT))
+        {
+            sideways += wheel.y;
+        }
+        highlightsOffset -= sideways * 40.0f;
+    }
+
+    // Dragging the row with the mouse.
+    if (overRow && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+    {
+        highlightsDragging = true;
+        highlightsDragMoved = false;
+        highlightsDragStartX = mouse.x;
+        highlightsDragStartOffset = highlightsOffset;
+    }
+    if (highlightsDragging)
+    {
+        float moved = mouse.x - highlightsDragStartX;
+        if (moved > 6.0f || moved < -6.0f)
+        {
+            highlightsDragMoved = true;   // a real drag, not a shaky click
+        }
+        if (highlightsDragMoved)
+        {
+            highlightsOffset = highlightsDragStartOffset - moved;
+        }
+        if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        {
+            highlightsDragging = false;
+        }
+    }
+
+    // Keep the offset inside the row (layout() checks it again).
+    float maxOffset = highlightsContentWidth - highlightsRow.width;
+    if (maxOffset < 0.0f) maxOffset = 0.0f;
+    if (highlightsOffset > maxOffset) highlightsOffset = maxOffset;
+    if (highlightsOffset < 0.0f) highlightsOffset = 0.0f;
 }
 
 void ProfileScreen::update(Rectangle area)
@@ -592,25 +658,36 @@ void ProfileScreen::update(Rectangle area)
             tiles[i].update();
         }
     }
-    if (storiesCircle.isVisible())
-    {
-        storiesCircle.update();
-    }
-    for (std::size_t i = 0; i < highlightCircles.size(); i++)
-    {
-        highlightCircles[i].update();
-    }
     scroll.endInput();
 
+    // The highlights row: scroll it sideways first, then let its circles
+    // react only inside the visible part of the row (circles scrolled out of
+    // the row must not be clickable at the screen's edges).
+    scrollHighlightsRow();
+    if (highlightsTitleY >= 0.0f)
+    {
+        Widget::setInputClip(GetCollisionRec(highlightsRow, scroll.getBounds()));
+        if (storiesCircle.isVisible())
+        {
+            storiesCircle.update();
+        }
+        for (std::size_t i = 0; i < highlightCircles.size(); i++)
+        {
+            highlightCircles[i].update();
+        }
+        Widget::clearInputClip();
+    }
+
     // R5 / S1: your stories and highlights, or one highlight in the viewer.
-    if (storiesCircle.isVisible() && storiesCircle.wasClicked())
+    // (Letting go after dragging the row is not a click.)
+    if (storiesCircle.isVisible() && storiesCircle.wasClicked() && !highlightsDragMoved)
     {
         manager.push(new YourStoriesScreen(manager));
         return;
     }
     for (std::size_t i = 0; i < highlightCircles.size() && i < highlightIds.size(); i++)
     {
-        if (highlightCircles[i].wasClicked())
+        if (highlightCircles[i].wasClicked() && !highlightsDragMoved)
         {
             manager.push(new StoryViewerScreen(manager, highlightIds[i]));
             return;
@@ -815,6 +892,13 @@ void ProfileScreen::draw(Rectangle area) const
     if (highlightsTitleY >= 0.0f)
     {
         drawSectionTitle("HIGHLIGHTS", x, highlightsTitleY);
+
+        // Circles scrolled sideways out of the row are cut off at its edges.
+        // raylib's scissor areas do not nest, so the scroll view's own clip
+        // is switched on again after the row (scroll.beginDraw()).
+        Rectangle rowClip = GetCollisionRec(highlightsRow, scroll.getBounds());
+        BeginScissorMode(static_cast<int>(rowClip.x), static_cast<int>(rowClip.y),
+                         static_cast<int>(rowClip.width), static_cast<int>(rowClip.height));
         if (storiesCircle.isVisible())
         {
             Rectangle slot = storiesCircle.getBounds();
@@ -848,6 +932,8 @@ void ProfileScreen::draw(Rectangle area) const
                                    { slot.x, slot.y + 64.0f, slot.width, 14.0f }, Theme::FONT_FINE,
                                    Widget::toRaylib(theme.getTextMain()));
         }
+        EndScissorMode();
+        scroll.beginDraw();
     }
 
     // Posts grid or a message.

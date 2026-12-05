@@ -84,6 +84,18 @@ private:
     DynamicArray<Button> highlightCircles;
     float highlightsTitleY;
 
+    // The highlights are ONE row that scrolls sideways (horizontal wheel,
+    // Shift + wheel, or drag) - the same rules as the story row on Home.
+    // A drag that moved the row is not also a click on a circle.
+    void scrollHighlightsRow();
+    Rectangle highlightsRow;        // the visible strip (set in layout())
+    float highlightsOffset;         // how far the row is scrolled sideways
+    float highlightsContentWidth;   // all circles side by side
+    bool highlightsDragging;
+    bool highlightsDragMoved;
+    float highlightsDragStartX;
+    float highlightsDragStartOffset;
+
     // Positions worked out in layout()
     float headerY;
     float nameY;

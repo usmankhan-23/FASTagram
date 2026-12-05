@@ -652,7 +652,7 @@ void ChatScreen::drawRequestBar(Rectangle bar) const
 void ChatScreen::browseForPhoto()
 {
     std::string path;
-    if (!NativeFilePicker::choosePicture(GetWindowHandle(), path))
+    if (!NativeFilePicker::choosePicture(GetWindowHandle(), path, "Choose a picture to send"))
     {
         return;   // Cancel: nothing is sent
     }

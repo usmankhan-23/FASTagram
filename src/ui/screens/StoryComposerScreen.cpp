@@ -61,7 +61,7 @@ Rectangle StoryComposerScreen::frameRect(Rectangle area) const
 void StoryComposerScreen::browse()
 {
     std::string path;
-    if (!NativeFilePicker::choosePicture(GetWindowHandle(), path))
+    if (!NativeFilePicker::choosePicture(GetWindowHandle(), path, "Choose a picture for your story"))
     {
         return;   // Cancel: nothing changes
     }

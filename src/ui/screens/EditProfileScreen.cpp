@@ -78,7 +78,7 @@ std::string EditProfileScreen::getTitle() const
 void EditProfileScreen::browseForAvatar()
 {
     std::string path;
-    if (NativeFilePicker::choosePicture(GetWindowHandle(), path))
+    if (NativeFilePicker::choosePicture(GetWindowHandle(), path, "Choose a profile picture"))
     {
         receiveAvatarFile(path);
     }
