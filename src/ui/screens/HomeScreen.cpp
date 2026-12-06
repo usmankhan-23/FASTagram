@@ -313,6 +313,26 @@ void HomeScreen::update(Rectangle area)
         refresh();
         layoutAll(area);
     }
+    recordFeedViews(area);
+}
+
+// Creator analytics: a feed card counts as VIEWED once at least half of it
+// is on the screen. The AnalyticsManager counts the same person and post
+// only once per 30 minutes, so asking every frame is safe.
+void HomeScreen::recordFeedViews(Rectangle area)
+{
+    AppServices& app = services();
+    Time now = Time::now();
+    for (std::size_t i = 0; i < cards.size(); i++)
+    {
+        Rectangle box = cards[i].getBounds();
+        float top = box.y > area.y ? box.y : area.y;
+        float bottom = box.y + box.height < area.y + area.height ? box.y + box.height : area.y + area.height;
+        if (box.height > 0.0f && bottom - top >= box.height / 2.0f)
+        {
+            app.analytics.recordView(app.me(), cards[i].getPostId(), AnalyticsRecord::FEED, now);
+        }
+    }
 }
 
 void HomeScreen::draw(Rectangle area) const

@@ -5,8 +5,10 @@
 #include "ui/screens/AnonymousBoardScreen.h"
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/EventsScreen.h"
+#include "ui/screens/ForYouScreen.h"
 #include "ui/screens/LostFoundScreen.h"
 #include "ui/screens/MarketplaceScreen.h"
+#include "ui/screens/ReelsScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/StudyRoomsScreen.h"
 #include "ui/widgets/Fonts.h"
@@ -113,7 +115,9 @@ void CampusHubScreen::update(Rectangle area)
         case LOST_FOUND: manager.push(new LostFoundScreen(manager)); break;
         case ANONYMOUS:  manager.push(new AnonymousBoardScreen(manager)); break;
         case BOARD:      manager.push(new CampusScreen(manager)); break;
-        default:         manager.showToast("Coming in the next step."); break;
+        case FOR_YOU:    manager.push(new ForYouScreen(manager)); break;
+        case REELS:      manager.push(new ReelsScreen(manager, -1)); break;
+        default:         break;
         }
         return;
     }

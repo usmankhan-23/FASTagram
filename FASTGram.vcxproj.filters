@@ -174,6 +174,9 @@
     <ClInclude Include="src\models\AdminAccount.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\AnalyticsRecord.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\AnonymousPost.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -366,6 +369,9 @@
     <ClInclude Include="src\services\ActivityLog.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\AnalyticsManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\AppServices.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -376,6 +382,9 @@
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\ChatManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\CreatorStats.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\DeletePostAction.h">
@@ -400,6 +409,9 @@
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\ImageUser.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\InterestProfile.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\LostFoundManager.h">
@@ -438,7 +450,16 @@
     <ClInclude Include="src\services\PostManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\PostStats.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\ProfileSummary.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\Recommendation.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\RecommendationEngine.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\SampleDataSeeder.h">
@@ -472,6 +493,9 @@
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\AddToHighlightScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\AnalyticsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\AnonymousBoardScreen.h">
@@ -514,6 +538,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\FollowRequestsScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ForYouScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\FullScreenAction.h">
@@ -649,6 +676,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Avatar.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\BarChart.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\BottomBar.h">
@@ -807,6 +837,9 @@
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\AdminAccount.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\AnalyticsRecord.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\AnonymousPost.cpp">
@@ -995,6 +1028,9 @@
     <ClCompile Include="src\services\ActivityLog.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\AnalyticsManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\AppServices.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
@@ -1002,6 +1038,9 @@
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\ChatManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\CreatorStats.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\DeletePostAction.cpp">
@@ -1023,6 +1062,9 @@
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\ImageStore.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\InterestProfile.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\LostFoundManager.cpp">
@@ -1058,7 +1100,16 @@
     <ClCompile Include="src\services\PostManager.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\PostStats.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\ProfileSummary.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\Recommendation.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\RecommendationEngine.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\SampleDataSeeder.cpp">
@@ -1089,6 +1140,9 @@
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\AddToHighlightScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\AnalyticsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\AnonymousBoardScreen.cpp">
@@ -1131,6 +1185,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\FollowRequestsScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ForYouScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\FullScreenAction.cpp">
@@ -1263,6 +1320,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Avatar.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\BarChart.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\BottomBar.cpp">

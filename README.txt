@@ -187,6 +187,37 @@ Emoji: the Inter font and raylib cannot draw colour emoji, so the six
 reactions are drawn in code with raylib shapes (ui/widgets/ReactionIcons).
 
 
+Creator insights and recommendations
+------------------------------------
+Insights (Profile > Insights, your own profile only): views, engagement
+  rate, followers and profile visits for the last 7 or 28 days, each with
+  the change from the period before; bar charts of views and engagement
+  per day; likes, comments, shares and saves; the audience (account
+  types, followers or not, where views came from, the busiest hour); the
+  top posts; all-time totals. The author of a post also sees a small
+  Insights strip on the post's page.
+  Everything comes from recorded activity in data/analytics.dat (binary,
+  FTG1 header, version 1), written by AnalyticsManager. It listens to
+  the same interaction events as notifications and records views itself:
+  a feed card counts when at least half of it is on screen, plus post
+  pages, reels and profile visits. Your own views are never counted and
+  the same person viewing the same post again within 30 minutes counts
+  once. Records older than 90 days, or of deleted posts and accounts,
+  are removed when the file is loaded.
+For you (Home > Campus > For you): suggested posts, people, events,
+  marketplace listings and study rooms from RecommendationEngine. Points
+  come from your saves, likes, comments, hashtags, the people you follow,
+  your event answers, the listings you asked about and your study rooms.
+  Every suggestion shows its reason ("Because you like #fastlife",
+  "Sara Ahmed is going"). Everything asks the same VisibilityRule as the
+  feed, so blocked people and posts you may not see never appear; your
+  own, anonymous and already-answered items are left out too. A private
+  account can be suggested, with a Request button instead of Follow.
+Limits: everything is counted on this one computer. A real multi-device
+  version would need a server to collect views and engagement from every
+  user's device.
+
+
 Keyboard shortcuts
 ------------------
 Esc       go back / cancel a dialog

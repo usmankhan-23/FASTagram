@@ -45,6 +45,7 @@ private:
 
     void refresh();                  // reloads the feed from the PostManager
     void layoutAll(Rectangle area);  // positions the chips and cards
+    void recordFeedViews(Rectangle area);   // creator analytics: cards on screen count as views
     void refreshStoryRow();          // S1: fills the row from the StoryManager
     void openStoriesOf(int accountId);
 

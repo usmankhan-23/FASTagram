@@ -10,6 +10,7 @@
 #include "ui/screens/PeopleListScreen.h"
 #include "ui/screens/ArchivedPostsScreen.h"
 #include "ui/screens/SavedScreen.h"
+#include "ui/screens/AnalyticsScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SettingsScreen.h"
 #include "ui/screens/SocietyScreen.h"
@@ -45,6 +46,7 @@ ProfileScreen::ProfileScreen(ScreenManager& screenManager, int shownAccountId, b
       groupsRow("", Button::TEXT),
       archivedRow("", Button::TEXT),
       savedRow("", Button::TEXT),
+      insightsRow("", Button::TEXT),
       streakDays(0),
       menuOpen(false),
       blockButton("Block", Button::TEXT),
@@ -171,6 +173,13 @@ void ProfileScreen::refresh()
     }
     avatar.setName(account->getDisplayName());
     avatar.setImage(account->getAvatarName());
+
+    // Creator analytics: opening someone else's profile is a profile visit
+    // (counted once per 30 minutes; never your own, never when blocked).
+    if (!isOwnProfile() && app.visibility.canSeeAccount(app.me(), accountId))
+    {
+        app.analytics.recordProfileVisit(app.me(), accountId, Time::now());
+    }
 
     // R1: the account's posts (empty if the visibility rule says no).
     DynamicArray<Post*> list = app.posts.getPostsBy(accountId, app.me());
@@ -368,6 +377,14 @@ void ProfileScreen::layout(Rectangle area)
     if (savedRow.isVisible())
     {
         savedRow.setBounds({ x - 8.0f, y, width + 16.0f, 48.0f });
+        y += 48.0f;
+    }
+
+    // Creator analytics row (own profile only).
+    insightsRow.setVisible(isOwnProfile());
+    if (insightsRow.isVisible())
+    {
+        insightsRow.setBounds({ x - 8.0f, y, width + 16.0f, 48.0f });
         y += 48.0f;
     }
 
@@ -690,6 +707,7 @@ void ProfileScreen::update(Rectangle area)
         groupsRow.update();
         archivedRow.update();
         savedRow.update();
+        insightsRow.update();
     }
     else
     {
@@ -782,6 +800,10 @@ void ProfileScreen::update(Rectangle area)
     if (savedRow.isVisible() && savedRow.wasClicked())
     {
         manager.push(new SavedScreen(manager));
+    }
+    if (insightsRow.isVisible() && insightsRow.wasClicked())
+    {
+        manager.push(new AnalyticsScreen(manager));
     }
     if (groupsRow.isVisible() && groupsRow.wasClicked())
     {
@@ -956,6 +978,17 @@ void ProfileScreen::draw(Rectangle area) const
         int savedCount = services().saved.countSaved(services().me());
         Fonts::drawText("Saved (" + std::to_string(savedCount) + ")", row.x + 40.0f, row.y + 14.0f,
                         Theme::FONT_BODY, textMain, true);
+        Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
+    }
+    if (insightsRow.isVisible())
+    {
+        insightsRow.draw();
+        Rectangle row = insightsRow.getBounds();
+        // A tiny bar-chart mark drawn in code (three bars).
+        DrawRectangleRec({ row.x + 12.0f, row.y + 26.0f, 4.0f, 8.0f }, textMain);
+        DrawRectangleRec({ row.x + 18.0f, row.y + 20.0f, 4.0f, 14.0f }, textMain);
+        DrawRectangleRec({ row.x + 24.0f, row.y + 15.0f, 4.0f, 19.0f }, textMain);
+        Fonts::drawText("Insights", row.x + 40.0f, row.y + 14.0f, Theme::FONT_BODY, textMain, true);
         Fonts::drawText(">", row.x + row.width - 20.0f, row.y + 14.0f, Theme::FONT_BODY, textMuted, true);
     }
 

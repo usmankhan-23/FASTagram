@@ -26,6 +26,8 @@ PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId
       postMissing(false),
       commentTotal(0),
       commentsTitleY(0.0f),
+      showStats(false),
+      statsY(0.0f),
       commentBox("Add a comment..."),
       sendButton("", Button::ICON),
       cancelReplyButton("", Button::ICON),
@@ -213,6 +215,19 @@ void PostDetailScreen::refresh()
     }
     fillCard(card, *post);
 
+    // Creator analytics: opening the post is a view (counted once per 30
+    // minutes per person; the author's own visits never count). The author
+    // sees the post's numbers instead.
+    showStats = post->getAuthorId() == app.me();
+    if (showStats)
+    {
+        postStats = app.analytics.getPostStats(postId);
+    }
+    else
+    {
+        app.analytics.recordView(app.me(), postId, AnalyticsRecord::POST_SCREEN, Time::now());
+    }
+
     // Top-level comments this viewer may see (R4); each adds its replies.
     DynamicArray<Comment*> comments = app.posts.getVisibleComments(*post, app.me());
     for (std::size_t i = 0; i < comments.size(); i++)
@@ -295,6 +310,11 @@ float PostDetailScreen::layoutAll(Rectangle area)
         y += EDIT_PANEL_HEIGHT;
     }
     y += card.layoutCard(x, y, width) + 8.0f;
+    statsY = y;
+    if (showStats)
+    {
+        y += 62.0f;
+    }
     commentsTitleY = y + 8.0f;
     y += 34.0f;
 
@@ -897,6 +917,28 @@ void PostDetailScreen::draw(Rectangle area) const
     if (player.isLoaded())
     {
         player.draw();
+    }
+
+    if (showStats)
+    {
+        // Only the author sees this: the post's own recorded numbers.
+        Rectangle box = { area.x + Theme::SPACE_L, statsY, area.width - Theme::SPACE_L * 2.0f, 54.0f };
+        UiDraw::card(box, 12.0f);
+        std::string line1 = std::to_string(postStats.views) + (postStats.views == 1 ? " view" : " views") +
+                            " - reached " + std::to_string(postStats.uniqueViewers) +
+                            (postStats.uniqueViewers == 1 ? " person" : " people");
+        std::string line2 = std::to_string(postStats.shares) + (postStats.shares == 1 ? " share - " : " shares - ") +
+                            std::to_string(postStats.saves) + (postStats.saves == 1 ? " save" : " saves");
+        if (postStats.views > 0)
+        {
+            line2 += " - " + std::to_string(static_cast<int>(postStats.engagementRate + 0.5f)) + "% engagement";
+        }
+        Fonts::drawText("Insights", box.x + 12.0f, box.y + 8.0f, Theme::FONT_META,
+                        Widget::toRaylib(theme.getTextMuted()), true);
+        Fonts::drawText(Fonts::fitText(line1, box.width - 100.0f, Theme::FONT_META), box.x + 84.0f, box.y + 8.0f,
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMain()));
+        Fonts::drawText(Fonts::fitText(line2, box.width - 100.0f, Theme::FONT_META), box.x + 84.0f, box.y + 28.0f,
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMain()));
     }
 
     // "Comments" with the count beside it in a quieter colour.

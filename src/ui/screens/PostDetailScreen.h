@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+
+#include "services/PostStats.h"
 #include "core/DynamicArray.h"
 
 #include "services/DeletePostAction.h"
@@ -102,6 +104,11 @@ private:
     DynamicArray<int> openCommentIds;      // comments whose replies are shown
     int commentTotal;
     float commentsTitleY;
+
+    // Creator analytics: the author sees their own post's numbers under it.
+    bool showStats;
+    PostStats postStats;
+    float statsY;
 
     // Writing a comment
     TextBox commentBox;

@@ -116,6 +116,8 @@ void ReelsScreen::showReel(std::size_t index)
         return;
     }
     player.play();
+    // Creator analytics: showing a reel is a view (from Reels).
+    app.analytics.recordView(app.me(), post->getId(), AnalyticsRecord::REEL, Time::now());
 }
 
 void ReelsScreen::moveBy(int step)

@@ -44,13 +44,15 @@ Application::Application()
       rooms(events, groups, users),
       lostFound(events, posts, users, visibility),
       moderation(events, posts, users, visibility),
+      analytics(posts, users, saved),
+      recommendations(posts, users, visibility, saved, campusEvents, market, rooms, analytics),
       notifications(users),
       activityLog(textStore),
       search(users, posts, visibility),
       badges(posts),
       services(session, events, users, posts, groups, chats, stories, notifications, search,
                imageStore, textStore, visibility, badges, usageClock, *this, saved,
-               campusEvents, market, rooms, lostFound, moderation),
+               campusEvents, market, rooms, lostFound, moderation, analytics, recommendations),
       screenManager(services),
       startupError(""),
       saveErrorShown(false)
@@ -67,6 +69,7 @@ Application::Application()
     events.addListener(&rooms);           // ... session attendance and study minutes
     events.addListener(&lostFound);       // ... item details and claims
     events.addListener(&moderation);      // ... reports and moderation standing
+    events.addListener(&analytics);       // likes, comments, shares, saves, follows for creator analytics
     events.addListener(&notifications);   // N1: events become notifications
     events.addListener(&activityLog);     // N3: every event becomes a log line
 
@@ -345,6 +348,12 @@ void Application::loadDataFiles(std::string& fileName)
     {
         return;
     }
+    fileName = "analytics.dat";
+    analytics.loadAnalytics(fileManager, Time::now());
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     // S3: stories that expired while the program was closed go right away,
     // so they can never be shown again after a restart.
     int expired = stories.removeExpired(Time::now());
@@ -469,6 +478,11 @@ void Application::saveChangedData()
         moderation.saveModeration(fileManager);
         savedSomething = true;
     }
+    if (!ErrorState::hasError() && analytics.haveAnalyticsChanged())
+    {
+        analytics.saveAnalytics(fileManager);
+        savedSomething = true;
+    }
 
     // New records use up Ids, and the theme (T1) or the usage reminder (T5)
     // may have been changed: config.txt is written whenever one changed.
@@ -573,6 +587,11 @@ void Application::saveAllData()
         return;
     }
     moderation.saveModeration(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    analytics.saveAnalytics(fileManager);
     if (ErrorState::hasError())
     {
         return;
@@ -717,6 +736,7 @@ void Application::checkBackupLoads(const std::string& backupName) const
     StudyRoomManager trialRooms(trialEvents, trialGroups, trialUsers);
     LostFoundManager trialLostFound(trialEvents, trialPosts, trialUsers, trialVisibility);
     ModerationManager trialModeration(trialEvents, trialPosts, trialUsers, trialVisibility);
+    AnalyticsManager trialAnalytics(trialPosts, trialUsers, trialSaved);
 
     // Each step runs only while nothing has failed; "fileName" names the
     // file being read, for the message.
@@ -795,6 +815,11 @@ void Application::checkBackupLoads(const std::string& backupName) const
     {
         fileName = "moderation.dat";
         trialModeration.loadModeration(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "analytics.dat";
+        trialAnalytics.loadAnalytics(backupFiles, Time::now());
     }
     if (ErrorState::hasError())
     {

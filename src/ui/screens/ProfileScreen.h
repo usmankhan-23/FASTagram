@@ -76,6 +76,7 @@ private:
     Button groupsRow;         // own profile: study groups (X6)
     Button archivedRow;       // own profile: archived posts (P9)
     Button savedRow;          // own profile: saved posts and collections (P8)
+    Button insightsRow;       // own profile: creator analytics (Insights)
     DynamicArray<Button> badgeChips;
     int streakDays;
 

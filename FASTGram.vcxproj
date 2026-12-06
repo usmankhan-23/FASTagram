@@ -334,6 +334,7 @@
     <ClInclude Include="src\core\VideoClip.h" />
     <ClInclude Include="src\models\Account.h" />
     <ClInclude Include="src\models\AdminAccount.h" />
+    <ClInclude Include="src\models\AnalyticsRecord.h" />
     <ClInclude Include="src\models\AnonymousPost.h" />
     <ClInclude Include="src\models\Badge.h" />
     <ClInclude Include="src\models\BotAccount.h" />
@@ -398,10 +399,12 @@
     <ClInclude Include="src\resource_dir.h" />
     <ClInclude Include="src\services\AccountFactory.h" />
     <ClInclude Include="src\services\ActivityLog.h" />
+    <ClInclude Include="src\services\AnalyticsManager.h" />
     <ClInclude Include="src\services\AppServices.h" />
     <ClInclude Include="src\services\BackupController.h" />
     <ClInclude Include="src\services\BadgeManager.h" />
     <ClInclude Include="src\services\ChatManager.h" />
+    <ClInclude Include="src\services\CreatorStats.h" />
     <ClInclude Include="src\services\DeletePostAction.h" />
     <ClInclude Include="src\services\EventManager.h" />
     <ClInclude Include="src\services\FeedOrder.h" />
@@ -410,6 +413,7 @@
     <ClInclude Include="src\services\GroupManager.h" />
     <ClInclude Include="src\services\ImageStore.h" />
     <ClInclude Include="src\services\ImageUser.h" />
+    <ClInclude Include="src\services\InterestProfile.h" />
     <ClInclude Include="src\services\LostFoundManager.h" />
     <ClInclude Include="src\services\MarketplaceManager.h" />
     <ClInclude Include="src\services\MessageFactory.h" />
@@ -422,7 +426,10 @@
     <ClInclude Include="src\services\PostDraft.h" />
     <ClInclude Include="src\services\PostFactory.h" />
     <ClInclude Include="src\services\PostManager.h" />
+    <ClInclude Include="src\services\PostStats.h" />
     <ClInclude Include="src\services\ProfileSummary.h" />
+    <ClInclude Include="src\services\Recommendation.h" />
+    <ClInclude Include="src\services\RecommendationEngine.h" />
     <ClInclude Include="src\services\SampleDataSeeder.h" />
     <ClInclude Include="src\services\SavedManager.h" />
     <ClInclude Include="src\services\SearchEngine.h" />
@@ -434,6 +441,7 @@
     <ClInclude Include="src\services\VideoReader.h" />
     <ClInclude Include="src\services\VisibilityRule.h" />
     <ClInclude Include="src\ui\screens\AddToHighlightScreen.h" />
+    <ClInclude Include="src\ui\screens\AnalyticsScreen.h" />
     <ClInclude Include="src\ui\screens\AnonymousBoardScreen.h" />
     <ClInclude Include="src\ui\screens\ArchivedPostsScreen.h" />
     <ClInclude Include="src\ui\screens\BackAction.h" />
@@ -448,6 +456,7 @@
     <ClInclude Include="src\ui\screens\EventsScreen.h" />
     <ClInclude Include="src\ui\screens\ExploreScreen.h" />
     <ClInclude Include="src\ui\screens\FollowRequestsScreen.h" />
+    <ClInclude Include="src\ui\screens\ForYouScreen.h" />
     <ClInclude Include="src\ui\screens\FullScreenAction.h" />
     <ClInclude Include="src\ui\screens\HighlightEditorScreen.h" />
     <ClInclude Include="src\ui\screens\HomeScreen.h" />
@@ -493,6 +502,7 @@
     <ClInclude Include="src\ui\widgets\AnimatedValue.h" />
     <ClInclude Include="src\ui\widgets\AppMark.h" />
     <ClInclude Include="src\ui\widgets\Avatar.h" />
+    <ClInclude Include="src\ui\widgets\BarChart.h" />
     <ClInclude Include="src\ui\widgets\BottomBar.h" />
     <ClInclude Include="src\ui\widgets\BubblePainter.h" />
     <ClInclude Include="src\ui\widgets\Button.h" />
@@ -547,6 +557,7 @@
     <ClCompile Include="src\core\VideoClip.cpp" />
     <ClCompile Include="src\models\Account.cpp" />
     <ClCompile Include="src\models\AdminAccount.cpp" />
+    <ClCompile Include="src\models\AnalyticsRecord.cpp" />
     <ClCompile Include="src\models\AnonymousPost.cpp" />
     <ClCompile Include="src\models\BotAccount.cpp" />
     <ClCompile Include="src\models\CampusNotification.cpp" />
@@ -609,9 +620,11 @@
     <ClCompile Include="src\models\VideoPost.cpp" />
     <ClCompile Include="src\services\AccountFactory.cpp" />
     <ClCompile Include="src\services\ActivityLog.cpp" />
+    <ClCompile Include="src\services\AnalyticsManager.cpp" />
     <ClCompile Include="src\services\AppServices.cpp" />
     <ClCompile Include="src\services\BadgeManager.cpp" />
     <ClCompile Include="src\services\ChatManager.cpp" />
+    <ClCompile Include="src\services\CreatorStats.cpp" />
     <ClCompile Include="src\services\DeletePostAction.cpp" />
     <ClCompile Include="src\services\EventManager.cpp" />
     <ClCompile Include="src\services\FeedOrder.cpp" />
@@ -619,6 +632,7 @@
     <ClCompile Include="src\services\FollowingOnlyOrder.cpp" />
     <ClCompile Include="src\services\GroupManager.cpp" />
     <ClCompile Include="src\services\ImageStore.cpp" />
+    <ClCompile Include="src\services\InterestProfile.cpp" />
     <ClCompile Include="src\services\LostFoundManager.cpp" />
     <ClCompile Include="src\services\MarketplaceManager.cpp" />
     <ClCompile Include="src\services\MessageFactory.cpp" />
@@ -630,7 +644,10 @@
     <ClCompile Include="src\services\PostDraft.cpp" />
     <ClCompile Include="src\services\PostFactory.cpp" />
     <ClCompile Include="src\services\PostManager.cpp" />
+    <ClCompile Include="src\services\PostStats.cpp" />
     <ClCompile Include="src\services\ProfileSummary.cpp" />
+    <ClCompile Include="src\services\Recommendation.cpp" />
+    <ClCompile Include="src\services\RecommendationEngine.cpp" />
     <ClCompile Include="src\services\SampleDataSeeder.cpp" />
     <ClCompile Include="src\services\SavedManager.cpp" />
     <ClCompile Include="src\services\SearchEngine.cpp" />
@@ -641,6 +658,7 @@
     <ClCompile Include="src\services\VideoReader.cpp" />
     <ClCompile Include="src\services\VisibilityRule.cpp" />
     <ClCompile Include="src\ui\screens\AddToHighlightScreen.cpp" />
+    <ClCompile Include="src\ui\screens\AnalyticsScreen.cpp" />
     <ClCompile Include="src\ui\screens\AnonymousBoardScreen.cpp" />
     <ClCompile Include="src\ui\screens\ArchivedPostsScreen.cpp" />
     <ClCompile Include="src\ui\screens\BackAction.cpp" />
@@ -655,6 +673,7 @@
     <ClCompile Include="src\ui\screens\EventsScreen.cpp" />
     <ClCompile Include="src\ui\screens\ExploreScreen.cpp" />
     <ClCompile Include="src\ui\screens\FollowRequestsScreen.cpp" />
+    <ClCompile Include="src\ui\screens\ForYouScreen.cpp" />
     <ClCompile Include="src\ui\screens\FullScreenAction.cpp" />
     <ClCompile Include="src\ui\screens\HighlightEditorScreen.cpp" />
     <ClCompile Include="src\ui\screens\HomeScreen.cpp" />
@@ -699,6 +718,7 @@
     <ClCompile Include="src\ui\widgets\AnimatedValue.cpp" />
     <ClCompile Include="src\ui\widgets\AppMark.cpp" />
     <ClCompile Include="src\ui\widgets\Avatar.cpp" />
+    <ClCompile Include="src\ui\widgets\BarChart.cpp" />
     <ClCompile Include="src\ui\widgets\BottomBar.cpp" />
     <ClCompile Include="src\ui\widgets\BubblePainter.cpp" />
     <ClCompile Include="src\ui\widgets\Button.cpp" />
