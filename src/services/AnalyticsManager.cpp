@@ -445,7 +445,11 @@ void AnalyticsManager::fillCurrentTotals(int ownerId, CreatorStats& stats) const
     const DynamicArray<Post*>& all = posts.getAllPosts();
     for (std::size_t i = 0; i < all.size(); i++)
     {
-        if (all[i]->getAuthorId() != ownerId)
+        // The same posts the profile counts (PostManager::countPostsBy):
+        // no study-group, archived or anonymous posts, so "All time" and
+        // the profile's "Posts" number always agree.
+        if (all[i]->getAuthorId() != ownerId || all[i]->getGroupId() != Post::NO_GROUP ||
+            all[i]->isArchived() || all[i]->isAnonymous())
         {
             continue;
         }
