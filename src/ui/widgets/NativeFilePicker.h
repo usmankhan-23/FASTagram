@@ -30,4 +30,8 @@ public:
     // The program's working folder is NOT changed (see the .cpp file).
     static bool choosePicture(void* ownerWindow, std::string& chosenPath,
                               const std::string& title = "Choose a picture for your post");
+
+    // B1: the same dialog for videos (MP4, MOV, M4V, WMV, AVI).
+    static bool chooseVideo(void* ownerWindow, std::string& chosenPath,
+                            const std::string& title = "Choose a video");
 };

@@ -4,18 +4,23 @@
 
 #include "core/TextParser.h"
 #include "core/Theme.h"
+#include "models/AnonymousPost.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/ReelsScreen.h"
 #include "ui/screens/SharePostScreen.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/screens/PostDetailScreen.h"
+#include "ui/screens/SaveToCollectionScreen.h"
+#include "core/ErrorState.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/Widget.h"
 
 Screen::Screen(ScreenManager& screenManager)
-    : manager(screenManager)
+    : manager(screenManager),
+      lastSavedPostId(-1)
 {
 }
 
@@ -57,7 +62,11 @@ void Screen::onConfirmResult(int requestId, bool confirmed)
 
 void Screen::onToastAction(int actionId)
 {
-    (void)actionId;
+    // P8: "Add to collection" on the toast that follows a save.
+    if (actionId == SAVE_TOAST_ACTION && lastSavedPostId != -1)
+    {
+        manager.push(new SaveToCollectionScreen(manager, lastSavedPostId));
+    }
 }
 
 AppServices& Screen::services() const
@@ -111,7 +120,19 @@ void Screen::fillCard(PostCard& card, const Post& post) const
     std::string type = "";
     std::string avatar = "";
     Account* author = app.users.findAccount(post.getAuthorId());
-    if (author != nullptr)
+    if (post.isAnonymous())
+    {
+        // Anonymous campus post: no name, no picture, no account type - the
+        // chip shows the topic instead.
+        const AnonymousPost& anonymous = static_cast<const AnonymousPost&>(post);   // safe: isAnonymous() says so
+        name = post.getAuthorId() == app.me() ? "Anonymous (you)" : "Anonymous";
+        type = AnonymousPost::getTopicName(anonymous.getTopic());
+        if (post.isHiddenByModeration())
+        {
+            type = "Hidden for review";
+        }
+    }
+    else if (author != nullptr)
     {
         name = author->getDisplayName();
         type = author->getTypeName();
@@ -126,6 +147,7 @@ void Screen::fillCard(PostCard& card, const Post& post) const
         comments += 1 + visible[i]->countAllReplies();
     }
     card.showPost(post, name, type, avatar, comments, app.me());
+    card.setSaved(app.saved.isSaved(app.me(), post.getId()));   // P8
 }
 
 bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool openOnRequest)
@@ -140,9 +162,26 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     }
     if (card.getVoteRequested() != -1)
     {
-        if (!app.posts.vote(card.getPostId(), app.me(), card.getVoteRequested()))
+        if (app.campusEvents.findEvent(card.getPostId()) != nullptr)
         {
-            manager.showToast("Your answer is already counted.");   // poll (P4) or event (X3)
+            // X3 + Campus Events: the EventManager checks capacity, cancelled
+            // and finished events before the post records the answer.
+            if (!app.campusEvents.answer(card.getPostId(), app.me(), card.getVoteRequested(), Time::now()))
+            {
+                if (ErrorState::hasError())
+                {
+                    manager.showToast(ErrorState::getMessage());
+                    ErrorState::clear();
+                }
+                else
+                {
+                    manager.showToast("Your answer is already counted.");
+                }
+            }
+        }
+        else if (!app.posts.vote(card.getPostId(), app.me(), card.getVoteRequested()))
+        {
+            manager.showToast("Your answer is already counted.");   // poll (P4)
         }
         changed = true;
     }
@@ -153,15 +192,43 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     }
     if (card.wasAuthorClicked())
     {
-        openProfile(card.getAuthorId());
+        Post* clicked = app.posts.findPost(card.getPostId());
+        if (clicked == nullptr || !clicked->isAnonymous())   // an anonymous author has no profile link
+        {
+            openProfile(card.getAuthorId());
+        }
     }
     if (card.wasOpenRequested() && openOnRequest)
     {
         openPost(card.getPostId());
     }
+    if (card.wasPlayRequested() && openOnRequest)
+    {
+        manager.push(new ReelsScreen(manager, card.getPostId()));   // B1: watch it as a reel
+    }
     if (card.wasShareRequested())
     {
         manager.push(new SharePostScreen(manager, card.getPostId()));   // I4
+    }
+    if (card.wasSaveRequested())
+    {
+        // P8: the SavedManager decides; the toast offers the collections.
+        bool nowSaved = app.saved.toggleSave(app.me(), card.getPostId());
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+        }
+        else if (nowSaved)
+        {
+            lastSavedPostId = card.getPostId();
+            manager.showToast("Saved", "Add to collection", this, SAVE_TOAST_ACTION, 4.0f);
+        }
+        else
+        {
+            manager.showToast("Removed from saved");
+        }
+        card.setSaved(nowSaved);
     }
     return changed;
 }

@@ -31,6 +31,7 @@ StoryViewerScreen::StoryViewerScreen(ScreenManager& screenManager, const Dynamic
       storyIndex(0),
       currentStoryId(0),
       lastViewedId(0),
+      playerStoryId(-1),
       elapsed(0.0f),
       holdSeconds(0.0f),
       holding(false),
@@ -90,6 +91,8 @@ bool StoryViewerScreen::loadCurrent()
     itemStoryIds.clear();
     itemImages.clear();
     itemTimes.clear();
+    itemVideos.clear();
+    itemSeconds.clear();
     title = "";
 
     if (highlightMode)
@@ -107,6 +110,9 @@ bool StoryViewerScreen::loadCurrent()
             itemStoryIds.push_back(items[i].getStoryId());
             itemImages.push_back(items[i].getImageName());
             itemTimes.push_back(items[i].getCreatedAt());
+            itemVideos.push_back(items[i].getVideo().getVideoName());
+            itemSeconds.push_back(items[i].getVideo().isEmpty() ? STORY_SECONDS
+                                                                : static_cast<float>(items[i].getVideo().getDurationSeconds()));
         }
     }
     else
@@ -123,6 +129,9 @@ bool StoryViewerScreen::loadCurrent()
                     itemStoryIds.push_back(stories[i]->getId());
                     itemImages.push_back(stories[i]->getImageName());
                     itemTimes.push_back(stories[i]->getCreatedAt());
+                    const VideoClip& video = stories[i]->getVideo();
+                    itemVideos.push_back(video.getVideoName());
+                    itemSeconds.push_back(video.isEmpty() ? STORY_SECONDS : static_cast<float>(video.getDurationSeconds()));
                 }
                 break;
             }
@@ -168,6 +177,7 @@ bool StoryViewerScreen::loadCurrent()
 void StoryViewerScreen::goNext()
 {
     elapsed = 0.0f;
+    playerStoryId = -1;   // the next story's video (if any) starts from 0:00
     if (storyIndex + 1 < static_cast<int>(itemStoryIds.size()))
     {
         storyIndex++;
@@ -191,6 +201,7 @@ void StoryViewerScreen::goNext()
 void StoryViewerScreen::goPrevious()
 {
     elapsed = 0.0f;
+    playerStoryId = -1;
     if (storyIndex > 0)
     {
         storyIndex--;
@@ -212,6 +223,43 @@ float StoryViewerScreen::bottomBarHeight() const
         return isOwnStory() ? OWNER_BAR_HEIGHT : 0.0f;
     }
     return isOwnStory() ? OWNER_BAR_HEIGHT : VIEWER_BAR_HEIGHT;
+}
+
+float StoryViewerScreen::currentStorySeconds() const
+{
+    if (storyIndex < 0 || storyIndex >= static_cast<int>(itemSeconds.size()) || itemSeconds[storyIndex] <= 0.0f)
+    {
+        return STORY_SECONDS;
+    }
+    return itemSeconds[storyIndex];
+}
+
+// B1: the player holds the CURRENT story's video, or nothing.
+void StoryViewerScreen::syncPlayer(Rectangle picture)
+{
+    player.setBounds(picture);
+    std::string video = "";
+    if (storyIndex >= 0 && storyIndex < static_cast<int>(itemVideos.size()))
+    {
+        video = itemVideos[storyIndex];
+    }
+    if (video.empty())
+    {
+        player.unload();
+        playerStoryId = -1;
+        return;
+    }
+    if (playerStoryId == currentStoryId && player.isLoaded())
+    {
+        return;   // already playing this story
+    }
+    playerStoryId = currentStoryId;
+    player.setShowControls(false);
+    if (player.load(services().images.getFilePath(video)))
+    {
+        player.play();
+    }
+    // If it cannot be played the thumbnail shows for the usual 5 seconds.
 }
 
 Rectangle StoryViewerScreen::pictureRect(Rectangle area) const
@@ -313,7 +361,26 @@ void StoryViewerScreen::update(Rectangle area)
 
     // Auto-advance, paused while holding, typing or choosing a reaction.
     bool paused = holding || typing || reactionPicker.isHovered();
-    if (!paused)
+    syncPlayer(pictureRect(area));
+    if (player.isLoaded())
+    {
+        // B1: a video story follows its video, and ends when the video does.
+        if (paused)
+        {
+            player.pause();
+        }
+        else if (!player.hasFinished())
+        {
+            player.play();
+        }
+        player.update();
+        elapsed = static_cast<float>(player.getPosition());
+        if (player.hasFinished())
+        {
+            goNext();
+        }
+    }
+    else if (!paused)
     {
         elapsed += GetFrameTime();
         if (elapsed >= STORY_SECONDS)
@@ -448,7 +515,14 @@ void StoryViewerScreen::draw(Rectangle area) const
         return;
     }
     Rectangle picture = pictureRect(area);
-    TextureCache::drawPicture(itemImages[storyIndex], picture);
+    if (player.isLoaded())
+    {
+        player.draw();   // B1: a video story
+    }
+    else
+    {
+        TextureCache::drawPicture(itemImages[storyIndex], picture);
+    }
 
     // A dark fade at the top so the bars and the name stay readable.
     DrawRectangleGradientV(static_cast<int>(picture.x), static_cast<int>(picture.y), static_cast<int>(picture.width),
@@ -498,7 +572,7 @@ void StoryViewerScreen::drawHeader(Rectangle area) const
         }
         else if (i == storyIndex)
         {
-            filled = elapsed / STORY_SECONDS;
+            filled = elapsed / currentStorySeconds();
             if (filled > 1.0f) filled = 1.0f;
         }
         if (filled > 0.0f)

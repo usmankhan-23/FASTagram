@@ -2,6 +2,7 @@
 
 #include "core/Theme.h"
 #include "core/ErrorState.h"
+#include "ui/screens/ReportPostScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -25,6 +26,8 @@ PostDetailScreen::PostDetailScreen(ScreenManager& screenManager, int shownPostId
       postMissing(false),
       commentTotal(0),
       commentsTitleY(0.0f),
+      showStats(false),
+      statsY(0.0f),
       commentBox("Add a comment..."),
       sendButton("", Button::ICON),
       cancelReplyButton("", Button::ICON),
@@ -99,6 +102,12 @@ void PostDetailScreen::addTopBarActions(TopBar& bar) const
     {
         bar.setIconAction(0, Icons::DOTS, "Post options");
     }
+    // Anyone but the author can report a post to the moderators.
+    Post* post = services().posts.findPost(postId);
+    if (pendingDelete == nullptr && !postMissing && post != nullptr && post->getAuthorId() != services().me())
+    {
+        bar.setTextAction(1, "Report");
+    }
 }
 
 void PostDetailScreen::onTopBarAction(int slot)
@@ -106,6 +115,10 @@ void PostDetailScreen::onTopBarAction(int slot)
     if (slot == 0)
     {
         menuOpen = !menuOpen;
+    }
+    else if (slot == 1)
+    {
+        manager.push(new ReportPostScreen(manager, postId));
     }
 }
 
@@ -137,7 +150,9 @@ void PostDetailScreen::onToastAction(int actionId)
         pendingDelete = nullptr;
         refresh();
         manager.showToast("Post restored");
+        return;
     }
+    Screen::onToastAction(actionId);   // e.g. "Add to collection" after a save (P8)
 }
 
 void PostDetailScreen::onShow()
@@ -199,6 +214,19 @@ void PostDetailScreen::refresh()
         return;
     }
     fillCard(card, *post);
+
+    // Creator analytics: opening the post is a view (counted once per 30
+    // minutes per person; the author's own visits never count). The author
+    // sees the post's numbers instead.
+    showStats = post->getAuthorId() == app.me();
+    if (showStats)
+    {
+        postStats = app.analytics.getPostStats(postId);
+    }
+    else
+    {
+        app.analytics.recordView(app.me(), postId, AnalyticsRecord::POST_SCREEN, Time::now());
+    }
 
     // Top-level comments this viewer may see (R4); each adds its replies.
     DynamicArray<Comment*> comments = app.posts.getVisibleComments(*post, app.me());
@@ -282,6 +310,11 @@ float PostDetailScreen::layoutAll(Rectangle area)
         y += EDIT_PANEL_HEIGHT;
     }
     y += card.layoutCard(x, y, width) + 8.0f;
+    statsY = y;
+    if (showStats)
+    {
+        y += 62.0f;
+    }
     commentsTitleY = y + 8.0f;
     y += 34.0f;
 
@@ -361,6 +394,20 @@ void PostDetailScreen::layoutScreen(Rectangle area, bool allowScrolling)
     }
     commentBox.setBounds({ x + 12.0f, rowTop + 10.0f, area.width - 12.0f - 60.0f, 44.0f });
     sendButton.setBounds({ x + area.width - 52.0f, rowTop + 12.0f, 40.0f, 40.0f });
+}
+
+// B1: loads the post's video into the player and starts it.
+void PostDetailScreen::startVideo()
+{
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    const VideoClip* clip = post == nullptr ? nullptr : post->getVideo();
+    if (clip == nullptr || !player.load(app.images.getFilePath(clip->getVideoName())))
+    {
+        manager.showToast("This video cannot be played.");
+        return;
+    }
+    player.play();
 }
 
 void PostDetailScreen::sendComment()
@@ -588,6 +635,14 @@ void PostDetailScreen::update(Rectangle area)
 
     scroll.beginInput();
     card.update();
+    if (card.isVideo())
+    {
+        player.setBounds(card.getPictureArea());   // the video covers the thumbnail
+        if (player.isLoaded())
+        {
+            player.update();
+        }
+    }
     for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
         rowTexts[i].update();
@@ -607,6 +662,10 @@ void PostDetailScreen::update(Rectangle area)
 
     // ----- React -----
     bool changed = handleCard(card, "", false);
+    if (card.wasPlayRequested() && !player.isLoaded())
+    {
+        startVideo();
+    }
     if (card.wasOpenRequested())
     {
         commentBox.setFocused(true);   // the comment icon here means "write a comment"
@@ -637,7 +696,7 @@ void PostDetailScreen::update(Rectangle area)
         if (replyButtons[i].wasClicked())
         {
             replyingTo = commentId;
-            replyingToName = app.users.getDisplayName(rowAuthorIds[i]);
+            replyingToName = commenterName(rowAuthorIds[i]);
             commentBox.setFocused(true);
         }
         if (toggleButtons[i].wasClicked())
@@ -765,9 +824,9 @@ void PostDetailScreen::drawRow(int row) const
     }
 
     Account* author = app.users.findAccount(rowAuthorIds[row]);
-    std::string name = app.users.getDisplayName(rowAuthorIds[row]);
+    std::string name = commenterName(rowAuthorIds[row]);
     Avatar avatar(name);
-    if (author != nullptr)
+    if (author != nullptr && name == author->getDisplayName())   // no picture for a hidden author
     {
         avatar.setImage(author->getAvatarName());
     }
@@ -855,6 +914,32 @@ void PostDetailScreen::draw(Rectangle area) const
     }
 
     card.draw();
+    if (player.isLoaded())
+    {
+        player.draw();
+    }
+
+    if (showStats)
+    {
+        // Only the author sees this: the post's own recorded numbers.
+        Rectangle box = { area.x + Theme::SPACE_L, statsY, area.width - Theme::SPACE_L * 2.0f, 54.0f };
+        UiDraw::card(box, 12.0f);
+        std::string line1 = std::to_string(postStats.views) + (postStats.views == 1 ? " view" : " views") +
+                            " - reached " + std::to_string(postStats.uniqueViewers) +
+                            (postStats.uniqueViewers == 1 ? " person" : " people");
+        std::string line2 = std::to_string(postStats.shares) + (postStats.shares == 1 ? " share - " : " shares - ") +
+                            std::to_string(postStats.saves) + (postStats.saves == 1 ? " save" : " saves");
+        if (postStats.views > 0)
+        {
+            line2 += " - " + std::to_string(static_cast<int>(postStats.engagementRate + 0.5f)) + "% engagement";
+        }
+        Fonts::drawText("Insights", box.x + 12.0f, box.y + 8.0f, Theme::FONT_META,
+                        Widget::toRaylib(theme.getTextMuted()), true);
+        Fonts::drawText(Fonts::fitText(line1, box.width - 100.0f, Theme::FONT_META), box.x + 84.0f, box.y + 8.0f,
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMain()));
+        Fonts::drawText(Fonts::fitText(line2, box.width - 100.0f, Theme::FONT_META), box.x + 84.0f, box.y + 28.0f,
+                        Theme::FONT_META, Widget::toRaylib(theme.getTextMain()));
+    }
 
     // "Comments" with the count beside it in a quieter colour.
     Fonts::drawText("Comments", area.x + Theme::SPACE_L, commentsTitleY, Theme::FONT_BODY,
@@ -921,4 +1006,17 @@ void PostDetailScreen::draw(Rectangle area) const
         }
         deleteMenuButton.draw();
     }
+}
+
+// The name shown for a commenter. On an ANONYMOUS post the author's own
+// comments say "Anonymous (author)", so replying does not reveal them.
+std::string PostDetailScreen::commenterName(int accountId) const
+{
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    if (post != nullptr && post->isAnonymous() && accountId == post->getAuthorId())
+    {
+        return "Anonymous (author)";
+    }
+    return app.users.getDisplayName(accountId);
 }

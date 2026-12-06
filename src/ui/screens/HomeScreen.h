@@ -45,6 +45,7 @@ private:
 
     void refresh();                  // reloads the feed from the PostManager
     void layoutAll(Rectangle area);  // positions the chips and cards
+    void recordFeedViews(Rectangle area);   // creator analytics: cards on screen count as views
     void refreshStoryRow();          // S1: fills the row from the StoryManager
     void openStoriesOf(int accountId);
 
@@ -60,6 +61,16 @@ private:
     bool hasPinnedNotice;
 
     float sortTitleY;
+
+    // B1: the REELS strip under the story row - the newest reels this viewer
+    // may see (PostManager::getReels), as tall thumbnails. A click opens the
+    // Reels screen at that reel. Only Ids and names are kept (copies).
+    DynamicArray<int> reelIds;
+    DynamicArray<std::string> reelThumbnails;
+    DynamicArray<std::string> reelLengths;
+    DynamicArray<Button> reelTiles;
+    Button seeAllReelsButton;
+    float reelsTitleY;
 
     // Entrance motion: on the first load (and after choosing another order)
     // the posts fade in and rise a little, one after another. -1 = not playing.

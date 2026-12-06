@@ -12,7 +12,7 @@
 // Message is the ABSTRACT BASE of chat messages (features M2, M3, M4).
 //
 // Family (each in its own files): TextMessage, PhotoMessage,
-// SharedPostMessage (I4) and StoryReplyMessage (S4).
+// SharedPostMessage (I4), StoryReplyMessage (S4) and VideoMessage (B1).
 //
 // POLYMORPHISM (M2): each kind paints itself through a MessagePainter, so
 // the chat screen draws every bubble the same way and never asks which kind
@@ -34,6 +34,7 @@ public:
     static const std::uint8_t TAG_PHOTO = 2;
     static const std::uint8_t TAG_SHARED_POST = 3;   // I4
     static const std::uint8_t TAG_STORY_REPLY = 4;   // S4
+    static const std::uint8_t TAG_VIDEO = 5;         // B1
 
     // messages.dat record layout: 1 = before M4, 2 = with the unsent flag
     // and the reactions after the delivery status.
@@ -52,6 +53,7 @@ public:
 
     virtual bool usesImage(const std::string& imageName) const;
     virtual std::string getImageName() const;            // "" if it has no picture
+    virtual std::string getVideoName() const;            // B1: "" if it has no video
 
     int getId() const;
     int getChatId() const;

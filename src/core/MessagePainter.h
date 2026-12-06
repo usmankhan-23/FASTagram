@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "core/VideoClip.h"
+
 // MessagePainter is the DRAWING CONTEXT that a chat message draws itself
 // through (feature M2: "each kind draws itself").
 //
@@ -19,6 +21,8 @@ public:
 
     virtual void paintText(const std::string& text) = 0;
     virtual void paintPicture(const std::string& imageName) = 0;
+    // B1: a video - its thumbnail with a play mark and the length.
+    virtual void paintVideo(const VideoClip& clip) = 0;
 
     // I4: a shared post, known only by its Id. The painter looks the post up
     // and shows "Post unavailable" if it was deleted or may not be seen.

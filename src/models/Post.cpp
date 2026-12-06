@@ -49,6 +49,21 @@ Post::~Post()
 // Defaults for the optional virtual functions
 // ---------------------------------------------------------------------------
 
+bool Post::isAnonymous() const
+{
+    return false;   // normal posts show their author
+}
+
+bool Post::isHiddenByModeration() const
+{
+    return false;   // only anonymous posts are hidden automatically
+}
+
+const VideoClip* Post::getVideo() const
+{
+    return nullptr;
+}
+
 bool Post::isPinned() const
 {
     return false;

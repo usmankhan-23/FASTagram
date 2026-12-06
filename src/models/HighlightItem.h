@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/Time.h"
+#include "core/VideoClip.h"
 
 // HighlightItem is ONE story kept in a highlight (feature R5).
 //
@@ -21,10 +22,14 @@ class HighlightItem
 public:
     HighlightItem();
     HighlightItem(int storyId, const std::string& imageName, const Time& createdAt);
+    // B1: a video story's snapshot also keeps the video (by name).
+    HighlightItem(int storyId, const std::string& imageName, const Time& createdAt, const VideoClip& video);
 
     int getStoryId() const;
     std::string getImageName() const;
     Time getCreatedAt() const;
+    const VideoClip& getVideo() const;   // empty for a picture story
+    bool usesFile(const std::string& fileName) const;
 
     // Written inside the Highlight's record. readFrom() reports a file
     // error (ErrorState) for a damaged item.
@@ -35,4 +40,5 @@ private:
     int storyId;
     std::string imageName;
     Time createdAt;
+    VideoClip video;
 };

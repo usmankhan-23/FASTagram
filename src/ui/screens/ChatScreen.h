@@ -47,6 +47,7 @@ private:
     void updateRequestBar(Rectangle bar);          // M5 accept / decline
     void handleBubbleClick(Rectangle listArea);    // opens a post or the action panel
     void browseForPhoto();                      // B10: Windows "Open" dialog, then send the picture
+    void browseForVideo();                      // B1: the same for a video (imported, then sent)
     void drawSendButton() const;                // the send arrow turns blue when there is text
     void drawBrowseTile() const;                // the "Browse computer..." tile in the strip
     void drawEmptyChat(Rectangle area) const;   // partner's avatar, name and "Say hello!"
@@ -63,6 +64,7 @@ private:
     // Picture picker (photo messages)
     bool pickerOpen;
     Button browseButton;                        // first tile of the strip
+    Button videoTileButton;                     // B1: second tile, "Video..."
     DynamicArray<std::string> pictureNames;
     DynamicArray<Button> pictureButtons;
 

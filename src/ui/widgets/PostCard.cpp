@@ -34,7 +34,7 @@ PostCard::PostCard()
       avatarArea({ 0, 0, 0, 0 }), authorNameArea({ 0, 0, 0, 0 }), pictureArea({ 0, 0, 0, 0 }),
       bodyArea({ 0, 0, 0, 0 }), commentLinkArea({ 0, 0, 0, 0 }), actionsY(0.0f),
       captionFontSize(Theme::FONT_BODY),
-      openRequested(false), shareRequested(false), authorClicked(false), bodyClicked(false), likeChanged(false),
+      openRequested(false), shareRequested(false), authorClicked(false), bodyClicked(false), playRequested(false), likeChanged(false),
       voteRequested(-1), clickedLink(""),
       secondsSincePictureClick(10.0f), likePopSeconds(0.0f),
       heartScale(1.0f), countTick(1.0f), tickFromCount(0)
@@ -45,6 +45,12 @@ PostCard::PostCard()
     commentButton.setTooltip("Comments");
     shareButton.setIcon(Icons::SEND);
     shareButton.setTooltip("Send in a chat");
+    // P8: the bookmark on the right saves the post (filled while saved).
+    saveButton = Button("", Button::ICON);
+    saveButton.setIcon(Icons::BOOKMARK);
+    saveButton.setTooltip("Save");
+    saved = false;
+    saveRequested = false;
     previousButton.setTooltip("Previous picture");
     nextButton.setTooltip("Next picture");
     avatar.setClickable(true);
@@ -131,6 +137,16 @@ void PostCard::showPicture(const std::string& imageName)
     pictures.push_back(imageName);
 }
 
+// B1: a video shows as its thumbnail (a picture) with a play mark; the
+// screen plays it when the picture is clicked (wasPlayRequested).
+void PostCard::showVideo(const VideoClip& clip)
+{
+    kind = VIDEO;
+    pictures.clear();
+    pictures.push_back(clip.getThumbnailName());
+    videoLength = clip.getDurationLabel();
+}
+
 void PostCard::showPictures(const DynamicArray<std::string>& imageNames)
 {
     kind = CAROUSEL;
@@ -188,11 +204,16 @@ void PostCard::showEvent(const std::string& eventTitle, const std::string& when,
 }
 
 void PostCard::setShowCommentLink(bool show) { showCommentLink = show; }
+void PostCard::setSaved(bool isSaved) { saved = isSaved; }
+bool PostCard::wasSaveRequested() const { return saveRequested; }
 
 bool PostCard::wasOpenRequested() const { return openRequested; }
 bool PostCard::wasShareRequested() const { return shareRequested; }
 bool PostCard::wasAuthorClicked() const { return authorClicked; }
 bool PostCard::wasBodyClicked() const { return bodyClicked; }
+bool PostCard::wasPlayRequested() const { return playRequested; }
+bool PostCard::isVideo() const { return kind == VIDEO; }
+Rectangle PostCard::getPictureArea() const { return pictureArea; }
 bool PostCard::wasLikeChanged() const { return likeChanged; }
 int PostCard::getVoteRequested() const { return voteRequested; }
 std::string PostCard::getClickedLink() const { return clickedLink; }
@@ -295,7 +316,7 @@ float PostCard::layoutCard(float x, float y, float width)
     bodyArea = { 0, 0, 0, 0 };
     bool captionBelowActions = false;
 
-    if (kind == PHOTO || kind == CAROUSEL)
+    if (kind == PHOTO || kind == CAROUSEL || kind == VIDEO)
     {
         // A square picture across the full width.
         pictureArea = { x, cursorY, width, width };
@@ -374,6 +395,7 @@ float PostCard::layoutCard(float x, float y, float width)
     float commentCountWidth = Fonts::measureWidth(std::to_string(commentCount), Theme::FONT_BODY, true);
     Rectangle commentBounds = commentButton.getBounds();
     shareButton.setBounds({ commentBounds.x + 40.0f + commentCountWidth + 12.0f, cursorY + 2.0f, 40.0f, 40.0f });
+    saveButton.setBounds({ x + width - 46.0f, cursorY + 2.0f, 40.0f, 40.0f });
     cursorY += ACTIONS_HEIGHT;
 
     // Caption under the picture (photo, carousel, lost-and-found).
@@ -409,8 +431,10 @@ void PostCard::update()
     Widget::update();
     openRequested = false;
     shareRequested = false;
+    saveRequested = false;
     authorClicked = false;
     bodyClicked = false;
+    playRequested = false;
     likeChanged = false;
     voteRequested = -1;
     clickedLink = "";
@@ -441,6 +465,13 @@ void PostCard::update()
     if (shareButton.wasClicked())
     {
         shareRequested = true;
+    }
+    saveButton.setSelected(saved);
+    saveButton.setTooltip(saved ? "Saved - click to remove" : "Save");
+    saveButton.update();
+    if (saveButton.wasClicked())
+    {
+        saveRequested = true;
     }
 
     avatar.update();
@@ -569,8 +600,18 @@ void PostCard::update()
         }
     }
 
+    // B1: one click on a video's picture plays it (so a double-click like
+    // is done on the playing video instead, e.g. in Reels).
+    if (kind == VIDEO && CheckCollisionPointRec(mouse, pictureArea))
+    {
+        requestCursor(MOUSE_CURSOR_POINTING_HAND);
+        if (clickNow)
+        {
+            playRequested = true;
+        }
+    }
     // Double-click on the picture likes the post (it never un-likes it).
-    if (clickNow && CheckCollisionPointRec(mouse, pictureArea))
+    else if (clickNow && CheckCollisionPointRec(mouse, pictureArea))
     {
         if (secondsSincePictureClick < DOUBLE_CLICK_SECONDS)
         {
@@ -637,7 +678,7 @@ void PostCard::drawBody() const
 {
     const Theme& theme = Theme::current();
 
-    if (kind == PHOTO || kind == CAROUSEL)
+    if (kind == PHOTO || kind == CAROUSEL || kind == VIDEO)
     {
         std::string picture = "";
         if (!pictures.empty())
@@ -645,6 +686,10 @@ void PostCard::drawBody() const
             picture = pictures[currentPicture];
         }
         TextureCache::drawPicture(picture, pictureArea);
+        if (kind == VIDEO)
+        {
+            UiDraw::videoMark(pictureArea, videoLength);
+        }
 
         int pictureCount = static_cast<int>(pictures.size());
         if (kind == CAROUSEL && pictureCount > 1)
@@ -939,8 +984,9 @@ void PostCard::draw() const
     Fonts::drawText(std::to_string(commentCount), commentArea.x + commentArea.width, countY, Theme::FONT_BODY,
                     toRaylib(theme.getTextMain()), true);
     shareButton.draw();
+    saveButton.draw();
 
-    if (kind == PHOTO || kind == CAROUSEL || kind == LOST_FOUND || kind == EVENT)
+    if (kind == PHOTO || kind == CAROUSEL || kind == VIDEO || kind == LOST_FOUND || kind == EVENT)
     {
         drawCaption();
     }
@@ -962,7 +1008,7 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
     const Theme& theme = Theme::current();
     float padding = 10.0f;
 
-    if (post.kind == PHOTO || post.kind == CAROUSEL)
+    if (post.kind == PHOTO || post.kind == CAROUSEL || post.kind == VIDEO)
     {
         std::string picture = "";
         if (!post.pictures.empty())
@@ -970,6 +1016,10 @@ void PostCard::drawTile(Rectangle tile, const PostCard& post, bool hovered)
             picture = post.pictures[0];
         }
         TextureCache::drawPicture(picture, tile);
+        if (post.kind == VIDEO)
+        {
+            UiDraw::videoMark(tile, "");   // just the play mark: tiles are small
+        }
         if (post.kind == CAROUSEL)
         {
             // Two small squares in the corner mean "several pictures".
@@ -1034,9 +1084,13 @@ void PostCard::drawThumb(Rectangle square, const PostCard& post)
     const Theme& theme = Theme::current();
     float radius = 8.0f;
 
-    if ((post.kind == PHOTO || post.kind == CAROUSEL) && !post.pictures.empty())
+    if ((post.kind == PHOTO || post.kind == CAROUSEL || post.kind == VIDEO) && !post.pictures.empty())
     {
         TextureCache::drawPicture(post.pictures[0], square);
+        if (post.kind == VIDEO)
+        {
+            UiDraw::playButton({ square.x + square.width / 2.0f, square.y + square.height / 2.0f }, square.width * 0.2f);
+        }
         return;
     }
 

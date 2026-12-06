@@ -36,6 +36,7 @@ public:
     static const std::uint8_t TAG_STORY_REPLY = 11;        // S4
     static const std::uint8_t TAG_MESSAGE_REACTION = 12;   // M4
     static const std::uint8_t TAG_MESSAGE_REQUEST = 13;    // M5
+    static const std::uint8_t TAG_CAMPUS = 14;             // events, marketplace, rooms, lost and found, moderation
 
     ~Notification() override;
 

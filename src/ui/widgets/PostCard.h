@@ -63,10 +63,15 @@ public:
     bool isOpenItem() const;   // a lost-and-found item that is not claimed yet (X4)
     void setShowCommentLink(bool show);
 
+    // P8: whether the viewer has saved this post (the bookmark is filled).
+    void setSaved(bool isSaved);
+    bool wasSaveRequested() const;      // the bookmark was clicked (the screen asks the SavedManager)
+
     // --- PostPainter: called by the post's paint() ---
     int getViewerId() const override;
     void showPicture(const std::string& imageName) override;
     void showPictures(const DynamicArray<std::string>& imageNames) override;
+    void showVideo(const VideoClip& clip) override;
     void showLargeText() override;
     void showPollOption(const std::string& text, int votes, bool isMyVote) override;
     void showNotice(const std::string& title) override;
@@ -85,6 +90,9 @@ public:
     bool wasShareRequested() const;     // I4: the paper plane (send the post in a chat)
     bool wasAuthorClicked() const;
     bool wasBodyClicked() const;        // e.g. the pinned notice opens the campus board
+    bool wasPlayRequested() const;      // B1: the video's picture was clicked (play it)
+    bool isVideo() const;
+    Rectangle getPictureArea() const;   // where the picture / video is (after layoutCard)
     bool wasLikeChanged() const;        // the screen calls PostManager::toggleLike
     int getVoteRequested() const;       // poll option or event answer (X3) clicked, or -1
     std::string getClickedLink() const; // "#tag" or "@name", or "" if none
@@ -102,7 +110,7 @@ protected:
     int getHoverCursor() const override;   // the card itself is not a button
 
 private:
-    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT };
+    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT, VIDEO };
 
     void toggleLike();
     float layoutCaption(float x, float y, float width, int fontSize);
@@ -136,6 +144,7 @@ private:
     bool eventStarted;
     bool profilePinned;       // P9: shown with a pin on the profile grid
     bool showCommentLink;
+    std::string videoLength;  // B1: "0:12" on a video's thumbnail
 
     // Widgets inside the card (composition)
     Avatar avatar;
@@ -163,6 +172,7 @@ private:
     bool shareRequested;
     bool authorClicked;
     bool bodyClicked;
+    bool playRequested;
     bool likeChanged;
     int voteRequested;
     std::string clickedLink;
@@ -179,4 +189,9 @@ private:
 
     void drawHeart() const;
     void drawLikeCount(float x, float y) const;
+
+    // P8 save (bookmark) button, on the right of the action row.
+    Button saveButton;
+    bool saved;
+    bool saveRequested;
 };

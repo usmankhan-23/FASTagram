@@ -134,6 +134,61 @@ bool EventPost::vote(int accountId, int answer)
     return true;
 }
 
+bool EventPost::clearAnswer(int accountId)
+{
+    for (std::size_t i = 0; i < answerIds.size(); i++)
+    {
+        if (answerIds[i] == accountId)
+        {
+            answerIds.erase(answerIds.begin() + i);
+            answers.erase(answers.begin() + i);
+            return true;
+        }
+    }
+    return false;   // there was no answer to take back
+}
+
+DynamicArray<int> EventPost::getAccountsWithAnswer(int answer) const
+{
+    DynamicArray<int> result;
+    for (std::size_t i = 0; i < answerIds.size(); i++)
+    {
+        if (answers[i] == answer)
+        {
+            result.push_back(answerIds[i]);
+        }
+    }
+    return result;
+}
+
+void EventPost::reschedule(const std::string& newTitle, const std::string& newVenue, const Time& newStartsAt)
+{
+    if (newTitle.empty())
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Give the event a title.");
+        return;
+    }
+    if (newVenue.empty())
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Say where the event takes place.");
+        return;
+    }
+    checkTextLength(newTitle, MAX_TITLE_LENGTH, "The title");
+    checkTextLength(newVenue, MAX_VENUE_LENGTH, "The venue");
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    if (newStartsAt != startsAt && !(Time::now() < newStartsAt))
+    {
+        ErrorState::report(ErrorState::VALIDATION, "The event must be in the future.");
+        return;
+    }
+    title = newTitle;
+    venue = newVenue;
+    startsAt = newStartsAt;
+}
+
 void EventPost::removeEverythingBy(int accountId)
 {
     Post::removeEverythingBy(accountId);   // comments and likes

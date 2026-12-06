@@ -6,7 +6,11 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
                          NotificationManager& notificationManager,
                          SearchEngine& searchEngine, ImageStore& imageStore, TextStore& textStore,
                          const VisibilityRule& visibilityRule, const BadgeManager& badgeManager,
-                         UsageClock& clock, BackupController& backupController)
+                         UsageClock& clock, BackupController& backupController,
+                         SavedManager& savedManager, EventManager& eventManager,
+                         MarketplaceManager& marketplaceManager, StudyRoomManager& studyRoomManager,
+                         LostFoundManager& lostFoundManager, ModerationManager& moderationManager,
+                         AnalyticsManager& analyticsManager, const RecommendationEngine& recommendationEngine)
     : session(sessionObject),
       events(eventHub),
       users(userManager),
@@ -21,7 +25,15 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
       visibility(visibilityRule),
       badges(badgeManager),
       usageClock(clock),
-      backups(backupController)
+      backups(backupController),
+      saved(savedManager),
+      campusEvents(eventManager),
+      market(marketplaceManager),
+      rooms(studyRoomManager),
+      lostFound(lostFoundManager),
+      moderation(moderationManager),
+      analytics(analyticsManager),
+      recommendations(recommendationEngine)
 {
 }
 

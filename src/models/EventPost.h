@@ -49,6 +49,14 @@ public:
     // Returns false (nothing changes) for a bad answer or the same answer again.
     bool vote(int accountId, int answer) override;
 
+    // Campus events (EventManager): taking an answer back ("Leave"), the
+    // accounts with one answer (the organiser's attendee list), and a new
+    // title, venue or time chosen by the organiser. reschedule() checks the
+    // same rules as the constructor and changes nothing if one is broken.
+    bool clearAnswer(int accountId);
+    DynamicArray<int> getAccountsWithAnswer(int answer) const;
+    void reschedule(const std::string& newTitle, const std::string& newVenue, const Time& newStartsAt);
+
     // A deleted account: its comments and likes (base part) and its answer.
     void removeEverythingBy(int accountId) override;
 

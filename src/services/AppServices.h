@@ -10,6 +10,14 @@
 #include "services/ImageStore.h"
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
+#include "services/SavedManager.h"
+#include "services/EventManager.h"
+#include "services/MarketplaceManager.h"
+#include "services/StudyRoomManager.h"
+#include "services/LostFoundManager.h"
+#include "services/ModerationManager.h"
+#include "services/AnalyticsManager.h"
+#include "services/RecommendationEngine.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -36,7 +44,10 @@ public:
                 NotificationManager& notifications,
                 SearchEngine& search, ImageStore& images, TextStore& text,
                 const VisibilityRule& visibility, const BadgeManager& badges,
-                UsageClock& usageClock, BackupController& backups);
+                UsageClock& usageClock, BackupController& backups, SavedManager& saved,
+                EventManager& campusEvents, MarketplaceManager& market, StudyRoomManager& rooms,
+                LostFoundManager& lostFound, ModerationManager& moderation, AnalyticsManager& analytics,
+                const RecommendationEngine& recommendations);
 
     Session& session;
     EventHub& events;
@@ -53,6 +64,14 @@ public:
     const BadgeManager& badges;
     UsageClock& usageClock;     // T5: the Settings screen changes the reminder time
     BackupController& backups;  // D4: backup and restore (the Application)
+    SavedManager& saved;        // P8: saved posts and collections
+    EventManager& campusEvents; // campus events (categories, capacity, check-in)
+    MarketplaceManager& market; // campus marketplace
+    StudyRoomManager& rooms;    // study rooms and sessions
+    LostFoundManager& lostFound;// lost and found 2.0 (claims, matching)
+    ModerationManager& moderation; // anonymous posts, reports, admin review
+    AnalyticsManager& analytics;   // creator analytics (views are recorded by the screens)
+    const RecommendationEngine& recommendations; // "For you" suggestions
 
     // The signed-in account's Id (a shortcut for session.getCurrentAccountId()).
     int me() const;

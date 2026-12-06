@@ -2,6 +2,7 @@
 
 #include "core/Theme.h"
 #include "ui/widgets/Easing.h"
+#include "ui/widgets/Fonts.h"
 #include "ui/widgets/Widget.h"
 
 void UiDraw::card(Rectangle area, float radius)
@@ -111,4 +112,40 @@ Color UiDraw::fade(Color colour, float opacity)
     Color result = colour;
     result.a = static_cast<unsigned char>(colour.a * Easing::clamp01(opacity));
     return result;
+}
+
+void UiDraw::playButton(Vector2 centre, float radius)
+{
+    DrawCircleV(centre, radius, Color{ 0, 0, 0, 120 });
+    // The triangle points right; it sits a little right of the centre so it
+    // LOOKS centred (its weight is on the left).
+    float size = radius * 0.5f;
+    Vector2 top = { centre.x - size * 0.7f, centre.y - size };
+    Vector2 bottom = { centre.x - size * 0.7f, centre.y + size };
+    Vector2 tip = { centre.x + size * 1.1f, centre.y };
+    DrawTriangle(top, bottom, tip, WHITE);   // raylib wants the corners anticlockwise
+}
+
+void UiDraw::videoMark(Rectangle picture, const std::string& durationLabel)
+{
+    float shorter = picture.width < picture.height ? picture.width : picture.height;
+    float radius = shorter * 0.12f;
+    if (radius > 30.0f)
+    {
+        radius = 30.0f;
+    }
+    if (radius < 9.0f)
+    {
+        radius = 9.0f;
+    }
+    playButton({ picture.x + picture.width / 2.0f, picture.y + picture.height / 2.0f }, radius);
+
+    if (!durationLabel.empty() && picture.width >= 60.0f)
+    {
+        int fontSize = Theme::FONT_CAPTION;
+        float pillWidth = Fonts::measureWidth(durationLabel, fontSize, true) + 14.0f;
+        Rectangle pill = { picture.x + picture.width - pillWidth - 8.0f, picture.y + 8.0f, pillWidth, 20.0f };
+        Widget::drawRoundedRect(pill, 10.0f, Color{ 0, 0, 0, 150 });
+        Fonts::drawTextCentred(durationLabel, pill, fontSize, WHITE, true);
+    }
 }

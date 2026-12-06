@@ -4,6 +4,7 @@
 
 #include "core/ErrorState.h"
 #include "models/PhotoMessage.h"
+#include "models/VideoMessage.h"
 #include "models/SharedPostMessage.h"
 #include "models/StoryReplyMessage.h"
 #include "models/TextMessage.h"
@@ -290,6 +291,10 @@ void ChatManager::deleteChatAt(std::size_t index)
         {
             pictures.push_back(messages[m]->getImageName());
         }
+        if (!messages[m]->getVideoName().empty())
+        {
+            pictures.push_back(messages[m]->getVideoName());   // B1: its video file too
+        }
     }
     delete chats[index];
     chats.erase(chats.begin() + index);
@@ -420,6 +425,22 @@ void ChatManager::sendPhoto(int chatId, int senderId, const std::string& imageNa
         return;
     }
     deliver(*chat, new PhotoMessage(chatId, senderId, imageName), senderId, "");
+}
+
+void ChatManager::sendVideo(int chatId, int senderId, const VideoClip& video)
+{
+    Chat* chat = findChat(chatId);
+    if (chat == nullptr)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "This chat no longer exists.");
+        return;
+    }
+    checkCanSend(*chat, senderId);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    deliver(*chat, new VideoMessage(chatId, senderId, video), senderId, "");
 }
 
 Chat* ChatManager::sharePost(int senderId, int recipientId, int postId)
@@ -574,11 +595,16 @@ void ChatManager::unsendMessage(int chatId, int messageId, int byAccountId)
     // The chat is shared by both people, so changing the one message
     // changes it for the recipient too.
     std::string picture = message->getImageName();
+    std::string video = message->getVideoName();   // B1
     message->unsend();
     messagesChanged = true;
     if (!picture.empty())
     {
         images.deleteIfUnused(picture);   // only if no post or message uses it
+    }
+    if (!video.empty())
+    {
+        images.deleteIfUnused(video);
     }
     events.publish(InteractionEvent(InteractionEvent::MESSAGE_UNSENT, byAccountId,
                                     chat->getPartnerOf(byAccountId), -1, ""));

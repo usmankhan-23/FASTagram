@@ -44,6 +44,7 @@ public:
 
     void paintText(const std::string& text) override;
     void paintPicture(const std::string& imageName) override;
+    void paintVideo(const VideoClip& clip) override;   // B1
     void paintSharedPost(int postId) override;
     void paintStoryReply(int storyId, int storyOwnerId, const std::string& storyImageName,
                          const std::string& text) override;

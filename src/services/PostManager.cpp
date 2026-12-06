@@ -271,6 +271,11 @@ void PostManager::saveTags(const TextStore& textStore)
     tagsChanged = false;
 }
 
+void PostManager::markPostsChanged()
+{
+    postsChanged = true;
+}
+
 bool PostManager::havePostsChanged() const
 {
     return postsChanged;
@@ -356,6 +361,11 @@ Post* PostManager::createPost(int authorId, const PostDraft& draft)
 
 void PostManager::publishMentions(const std::string& text, int authorId, int postId)
 {
+    Post* post = findPost(postId);
+    if (post != nullptr && post->isAnonymous())
+    {
+        return;   // anonymous posts never notify @mentions (the notification would name the author)
+    }
     DynamicArray<std::string> names = TextParser::findMentions(text);
     for (std::size_t i = 0; i < names.size(); i++)
     {
@@ -547,6 +557,20 @@ DynamicArray<Post*> PostManager::getExplorePosts(int viewerId) const
     return list;
 }
 
+DynamicArray<Post*> PostManager::getReels(int viewerId) const
+{
+    DynamicArray<Post*> list;
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        if (posts[i]->getTypeTag() == Post::TAG_VIDEO && visibility.showsInDiscovery(viewerId, *posts[i]))
+        {
+            list.push_back(posts[i]);
+        }
+    }
+    sortPosts(list, NewestFirstOrder());
+    return list;
+}
+
 DynamicArray<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
 {
     DynamicArray<Post*> list;
@@ -557,8 +581,9 @@ DynamicArray<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         // P9: archived posts only appear in the owner's Archived view.
+        // Anonymous posts never appear on a profile (that would reveal the author).
         if (posts[i]->getAuthorId() == authorId && posts[i]->getGroupId() == Post::NO_GROUP &&
-            !posts[i]->isArchived())
+            !posts[i]->isArchived() && !posts[i]->isAnonymous())
         {
             list.push_back(posts[i]);
         }
@@ -734,6 +759,45 @@ bool PostManager::vote(int postId, int accountId, int option)
     return true;
 }
 
+bool PostManager::withdrawEventAnswer(int postId, int accountId)
+{
+    Post* post = findPost(postId);
+    if (post == nullptr || post->getTypeTag() != Post::TAG_EVENT)
+    {
+        return false;
+    }
+    // Only posts with the event tag are events, so the cast is safe.
+    if (!static_cast<EventPost*>(post)->clearAnswer(accountId))
+    {
+        return false;
+    }
+    postsChanged = true;
+    return true;
+}
+
+void PostManager::rescheduleEvent(int postId, int byAccountId, const std::string& title, const std::string& venue,
+                                  const Time& startsAt)
+{
+    Post* post = findPost(postId);
+    if (post == nullptr || post->getTypeTag() != Post::TAG_EVENT)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "This event no longer exists.");
+        return;
+    }
+    if (post->getAuthorId() != byAccountId)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Only the organiser can change the event.");
+        return;
+    }
+    static_cast<EventPost*>(post)->reschedule(title, venue, startsAt);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    postsChanged = true;
+    rebuildTagIndex();
+}
+
 Comment* PostManager::addComment(int postId, int authorId, const std::string& text, int parentId)
 {
     Post* post = findPost(postId);
@@ -742,7 +806,8 @@ Comment* PostManager::addComment(int postId, int authorId, const std::string& te
         ErrorState::report(ErrorState::VALIDATION, "This post no longer exists.");
         return nullptr;
     }
-    if (users.isBlockedEitherWay(authorId, post->getAuthorId()))
+    // (Not asked for anonymous posts: a refusal would reveal who wrote it.)
+    if (!post->isAnonymous() && users.isBlockedEitherWay(authorId, post->getAuthorId()))
     {
         ErrorState::report(ErrorState::VALIDATION, "You cannot comment on this post.");
         return nullptr;
@@ -765,10 +830,14 @@ Comment* PostManager::addComment(int postId, int authorId, const std::string& te
         delete comment;   // the comment broke a rule: it is not kept
         return nullptr;
     }
+    // The author of an ANONYMOUS post stays anonymous in its comments: a
+    // reply by them notifies nobody (the notification would show the name).
+    bool hiddenAuthor = post->isAnonymous() && authorId == post->getAuthorId();
     if (parent != nullptr)
     {
         parent->addReply(comment);   // the comment holds its replies
-        events.publish(InteractionEvent(InteractionEvent::REPLIED, authorId, parent->getAuthorId(), postId, text));
+        events.publish(InteractionEvent(InteractionEvent::REPLIED, authorId, hiddenAuthor ? -1 : parent->getAuthorId(),
+                                        postId, text));
     }
     else
     {
@@ -822,8 +891,9 @@ bool PostManager::toggleCommentLike(int postId, int commentId, int accountId)
     commentsChanged = true;
     if (likedNow)
     {
-        events.publish(InteractionEvent(InteractionEvent::COMMENT_LIKED, accountId, comment->getAuthorId(),
-                                        postId, comment->getText()));
+        bool hiddenAuthor = post->isAnonymous() && accountId == post->getAuthorId();   // see addComment
+        events.publish(InteractionEvent(InteractionEvent::COMMENT_LIKED, accountId,
+                                        hiddenAuthor ? -1 : comment->getAuthorId(), postId, comment->getText()));
     }
     return likedNow;
 }
@@ -1061,7 +1131,8 @@ int PostManager::countPostsBy(int authorId) const
     for (std::size_t i = 0; i < posts.size(); i++)
     {
         if (posts[i]->getAuthorId() == authorId && posts[i]->getGroupId() == Post::NO_GROUP &&
-            !posts[i]->isArchived())   // P9: archived posts are not shown, so not counted
+            !posts[i]->isArchived() &&   // P9: archived posts are not shown, so not counted
+            !posts[i]->isAnonymous())    // nor anonymous ones (the count would give the author away)
         {
             count++;
         }
@@ -1074,7 +1145,7 @@ PostHistory PostManager::getHistory(int accountId) const
     PostHistory history;
     for (std::size_t i = 0; i < posts.size(); i++)
     {
-        if (posts[i]->getAuthorId() == accountId)
+        if (posts[i]->getAuthorId() == accountId && !posts[i]->isAnonymous())   // streaks are public
         {
             history.addPost(posts[i]->getCreatedAt().getDayNumber(), posts[i]->getLikeCount());
         }

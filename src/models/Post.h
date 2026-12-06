@@ -6,6 +6,7 @@
 
 #include "core/PostPainter.h"
 #include "core/Time.h"
+#include "core/VideoClip.h"
 #include "models/Account.h"
 #include "models/Comment.h"
 #include "models/Likeable.h"
@@ -20,6 +21,9 @@
 //    |- PollPost       a question with 2-4 options, one vote per user (P4)
 //    |- NoticePost     a pinned campus notice (X2)
 //    |- LostFoundPost  a lost or found item, Open -> Claimed (X4)
+//    |- EventPost      a campus event with answers (X3)
+//    |- AnonymousPost  an anonymous campus post (author never shown)
+//    |- VideoPost      a short video, also shown as a reel (B1)
 //
 // OOP concepts:
 // - INHERITANCE + CONSTRUCTOR CHAINING: every kind calls Post(...) first.
@@ -45,6 +49,8 @@ public:
     static const std::uint8_t TAG_NOTICE = 5;
     static const std::uint8_t TAG_LOST_FOUND = 6;
     static const std::uint8_t TAG_EVENT = 7;       // X3
+    static const std::uint8_t TAG_ANONYMOUS = 8;   // anonymous campus post
+    static const std::uint8_t TAG_VIDEO = 9;       // B1 video post / reel
 
     static const int MAX_CAPTION_LENGTH = 500;
     // posts.dat record layout: version 2 adds the P9 states (archived,
@@ -64,6 +70,14 @@ public:
 
     // --- Optional behaviour with a default ---
     virtual bool isPinned() const;                      // true for notices (X2: pinned above every FEED)
+    // Anonymous campus posts: the author is NEVER shown in the interface
+    // (the Id is still stored, so moderation, limits and account deletion work).
+    virtual bool isAnonymous() const;
+    // Anonymous posts hidden by moderation (reported, waiting for review).
+    virtual bool isHiddenByModeration() const;
+    // B1: the post's video, or nullptr for every kind except VideoPost.
+    // (A virtual question, so screens never need to ask "which kind is it?")
+    virtual const VideoClip* getVideo() const;
     virtual DynamicArray<std::string> getImageNames() const;   // pictures it uses
     virtual std::string getSearchText() const;          // text that search looks in
     virtual std::string getShortText() const;           // one line for lists and exports

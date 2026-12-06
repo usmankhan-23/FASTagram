@@ -8,6 +8,7 @@
 #include "ui/widgets/Button.h"
 #include "ui/widgets/ReactionPicker.h"
 #include "ui/widgets/TextBox.h"
+#include "ui/widgets/VideoPlayer.h"
 
 // StoryViewerScreen - the full-screen story viewer (features S2, S4, R5).
 //
@@ -28,6 +29,9 @@
 //   again takes it back) and a reply box (the reply goes into the normal
 //   chat, S4). Your own story: "Seen by N" (viewer list), add to a
 //   highlight, delete.
+// - B1 video stories: the video plays (no controls - taps still mean back /
+//   forward, holding pauses it) and the story lasts as long as the video;
+//   its progress bar follows the video.
 class StoryViewerScreen : public Screen
 {
 public:
@@ -73,6 +77,14 @@ private:
     DynamicArray<int> itemStoryIds;
     DynamicArray<std::string> itemImages;
     DynamicArray<Time> itemTimes;
+    DynamicArray<std::string> itemVideos;   // B1: the video's name, "" for a picture story
+    DynamicArray<float> itemSeconds;        // how long each story shows
+
+    // B1: ONE player, loaded with the current story's video (if it has one).
+    void syncPlayer(Rectangle picture);
+    float currentStorySeconds() const;
+    VideoPlayer player;
+    int playerStoryId;                      // the story loaded in the player (-1 = none)
 
     Button closeButton;
     ReactionPicker reactionPicker;

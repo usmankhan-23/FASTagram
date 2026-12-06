@@ -62,6 +62,9 @@ public:
     bool loadTags(const TextStore& textStore);   // P9: archived posts are left out of the index
     void saveTags(const TextStore& textStore);
     bool havePostsChanged() const;
+    // For a service that changed a post through the post's own steps (e.g.
+    // moderation hiding an anonymous post): posts.dat must be saved.
+    void markPostsChanged();
     bool haveCommentsChanged() const;
     bool haveTagsChanged() const;
 
@@ -84,6 +87,11 @@ public:
     EventPost* getNextEventBy(int authorId, int viewerId) const;
     DynamicArray<Post*> getLostAndFound(int viewerId) const;
     DynamicArray<Post*> getExplorePosts(int viewerId) const;   // F2: public posts
+    // B1 Reels: every VIDEO post this viewer may discover (the same rule as
+    // Explore: visible, not archived, author not muted), newest first. Unlike
+    // Explore it also includes followed private accounts and group videos the
+    // viewer can see, because VisibilityRule decides each one.
+    DynamicArray<Post*> getReels(int viewerId) const;
     DynamicArray<Post*> getPostsBy(int authorId, int viewerId) const;   // R1
     DynamicArray<Post*> getGroupPosts(int groupId, int viewerId) const; // X6
     DynamicArray<Post*> getPostsWithTag(const std::string& tag, int viewerId) const;   // Q2
@@ -107,6 +115,13 @@ public:
     bool toggleCommentLike(int postId, int commentId, int accountId);                       // I3
     void editCaption(int postId, int byAccountId, const std::string& newCaption);           // P5
     bool claimItem(int postId, int byAccountId);                 // X4
+
+    // Campus events (used by the EventManager, which checks its own rules
+    // first): an answer taken back, and the organiser's new title, venue
+    // and time. Both mark posts.dat as changed.
+    bool withdrawEventAnswer(int postId, int accountId);
+    void rescheduleEvent(int postId, int byAccountId, const std::string& title, const std::string& venue,
+                         const Time& startsAt);
 
     // --- P9: archive and pin to the profile ---
     // The RULES live here, once for every screen: only the author, never a

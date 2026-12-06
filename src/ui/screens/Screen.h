@@ -87,6 +87,11 @@ protected:
     static void keepCardMotion(DynamicArray<PostCard>& newCards, const DynamicArray<PostCard>& oldCards);
 
     // Small drawing helpers shared by all screens.
+    // P8: the toast after saving a post offers "Add to collection"; its
+    // action number (no screen uses it for anything else) and the post.
+    static const int SAVE_TOAST_ACTION = 7700;
+    int lastSavedPostId;
+
     static void drawEmptyState(Rectangle area, Icons::Type icon, const std::string& title,
                                const std::string& message);
     static void drawSectionTitle(const std::string& text, float x, float y);

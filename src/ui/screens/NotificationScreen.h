@@ -45,6 +45,7 @@ public:
     void openChatWith(int accountId) override;
     void openMessageRequests() override;
     void openYourStories() override;
+    void openStudyRooms() override;
 
 private:
     static const int CLEAR_REQUEST = 1;

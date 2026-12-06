@@ -9,6 +9,7 @@
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/TextureCache.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float BUBBLE_RADIUS = 18.0f;
@@ -122,6 +123,18 @@ void BubblePainter::paintPicture(const std::string& imageName)
     Widget::drawRoundedOutline(bubble, BUBBLE_RADIUS, 1.0f, Widget::toRaylib(theme.getHairline()));
 }
 
+// B1: a video - drawn like a photo, with the play mark and its length.
+void BubblePainter::paintVideo(const VideoClip& clip)
+{
+    paintPicture(clip.getThumbnailName());
+    if (drawing)
+    {
+        Rectangle picture = { bubble.x + PADDING / 2.0f, bubble.y + PADDING / 2.0f,
+                              static_cast<float>(PHOTO_SIZE), static_cast<float>(PHOTO_SIZE) };
+        UiDraw::videoMark(picture, clip.getDurationLabel());
+    }
+}
+
 // ---------------------------------------------------------------------------
 // I4: shared post - a small card. The post is looked up by Id every frame,
 // so a deleted, archived or hidden post turns into "Post unavailable".
@@ -172,7 +185,7 @@ void BubblePainter::paintSharedPost(int postId)
     }
 
     // Header: the author's name.
-    std::string author = services.users.getDisplayName(post->getAuthorId());
+    std::string author = post->isAnonymous() ? "Anonymous" : services.users.getDisplayName(post->getAuthorId());
     Fonts::drawText(Fonts::fitText(author, cardWidth - 24.0f, Theme::FONT_BODY, true), bubble.x + 12.0f,
                     bubble.y + 13.0f, Theme::FONT_BODY, main, true);
     float y = bubble.y + 44.0f;

@@ -5,6 +5,35 @@
 
 int Story::nextId = 1;
 
+int Story::loadingVersion = Story::RECORD_VERSION;
+
+void Story::setLoadingVersion(int version)
+{
+    loadingVersion = version;
+}
+
+int Story::getLoadingVersion()
+{
+    return loadingVersion;
+}
+
+// B1: the same rules as a picture story (the thumbnail is the picture),
+// done by CONSTRUCTOR DELEGATION: this constructor first runs the one below.
+Story::Story(int owner, const VideoClip& clip, const Time& created)
+    : Story(owner, clip.getThumbnailName(), created)
+{
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    if (clip.isEmpty())
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Choose a video for your story first.");
+        return;
+    }
+    video = clip;
+}
+
 Story::Story(int owner, const std::string& picture, const Time& created)
     : id(0),
       ownerId(owner),
@@ -168,6 +197,22 @@ void Story::write(std::ostream& out) const
         BinaryIO::writeInt32(out, viewerIds[i]);
     }
     reactions.writeTo(out);
+    video.write(out);   // version 2 (B1)
+}
+
+const VideoClip& Story::getVideo() const
+{
+    return video;
+}
+
+bool Story::hasVideo() const
+{
+    return !video.isEmpty();
+}
+
+bool Story::usesFile(const std::string& fileName) const
+{
+    return (!fileName.empty() && fileName == imageName) || video.usesFile(fileName);
 }
 
 void Story::read(std::istream& in)
@@ -214,6 +259,15 @@ void Story::read(std::istream& in)
     if (ErrorState::hasError())
     {
         return;
+    }
+    video = VideoClip();
+    if (loadingVersion >= 2)
+    {
+        video.read(in);   // B1 (empty for a picture story)
+        if (ErrorState::hasError())
+        {
+            return;
+        }
     }
     if (id >= nextId)
     {

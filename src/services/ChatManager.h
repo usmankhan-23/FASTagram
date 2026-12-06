@@ -74,6 +74,8 @@ public:
     // --- M2: sending (each reports a validation error if not allowed) ---
     void sendText(int chatId, int senderId, const std::string& text);
     void sendPhoto(int chatId, int senderId, const std::string& imageName);
+    // B1: a video imported with ImageStore::importVideo(..., "chat", ...).
+    void sendVideo(int chatId, int senderId, const VideoClip& video);
 
     // I4: shares a post with someone (opening the chat if needed) and
     // returns the chat, or nullptr with a validation error. The caller checks

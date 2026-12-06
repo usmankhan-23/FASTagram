@@ -87,6 +87,24 @@ std::string InteractionEvent::getKindName() const
     case MESSAGE_REQUEST_ACCEPTED: return "message request accepted";
     case MESSAGE_REQUEST_DECLINED: return "message request declined";
     case POST_SHARED:       return "post shared";
+    case POST_SAVED:        return "post saved";
+    case POST_UNSAVED:      return "post unsaved";
+    case COLLECTION_CHANGED: return "collection changed";
+    case EVENT_JOINED:      return "joined an event";
+    case EVENT_LEFT:        return "left an event";
+    case EVENT_UPDATED:     return "event updated";
+    case EVENT_CHECKED_IN:  return "checked in to an event";
+    case LISTING_CREATED:   return "listing created";
+    case LISTING_INTEREST:  return "interested in a listing";
+    case LISTING_STATUS_CHANGED: return "listing status changed";
+    case ROOM_JOINED:       return "joined a study room";
+    case ROOM_LEFT:         return "left a study room";
+    case STUDY_SESSION_ADDED: return "study session planned";
+    case CLAIM_REQUESTED:   return "claim requested";
+    case CLAIM_RESOLVED:    return "claim resolved";
+    case POST_REPORTED:     return "post reported";
+    case POST_MODERATED:    return "post moderated";
+    case VIDEO_WATCHED:     return "video watched";
     }
     return "unknown";
 }

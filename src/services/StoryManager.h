@@ -43,7 +43,8 @@
 class StoryManager : public InteractionListener, public ImageUser
 {
 public:
-    static const std::int32_t STORIES_FILE_VERSION = 1;
+    // Version 2 (B1) adds video stories; version 1 files still load.
+    static const std::int32_t STORIES_FILE_VERSION = Story::RECORD_VERSION;
     static const int MAX_ACTIVE_STORIES = 30;   // per account at one time
 
     StoryManager(EventHub& eventHub, const UserManager& userManager,
@@ -67,6 +68,9 @@ public:
     // Publishes a story with an already saved picture. Reports a validation
     // error (ErrorState) and returns nullptr if a rule is broken.
     Story* createStory(int ownerId, const std::string& imageName, const Time& now);
+    // B1: the same for an imported video (ImageStore::importVideo, at most
+    // ImageStore::MAX_STORY_VIDEO_SECONDS long).
+    Story* createVideoStory(int ownerId, const VideoClip& video, const Time& now);
 
     // Only the owner may delete. Returns false (and reports why) otherwise.
     bool deleteStory(int storyId, int byAccountId);
@@ -119,6 +123,9 @@ public:
     void onEvent(const InteractionEvent& event) override;
 
 private:
+    bool readStoryRecords(const FileManager& files, std::istream& in, int count);
+    bool checkCanAddStory(int ownerId, const Time& now) const;   // reports why not
+    Story* keepNewStory(Story* story, int ownerId);              // after the constructor's checks
     Story* findStory(int storyId) const;
     Highlight* findHighlight(int highlightId) const;
     // The highlight if "byAccountId" owns it; otherwise reports why and returns nullptr.

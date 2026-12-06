@@ -18,4 +18,5 @@ public:
     virtual void openChatWith(int accountId) = 0;   // M4, S4: the chat with that person
     virtual void openMessageRequests() = 0;         // M5
     virtual void openYourStories() = 0;             // S2: your active stories and their reactions
+    virtual void openStudyRooms() {}                // campus: your study rooms (a default that does nothing)
 };

@@ -3,8 +3,11 @@
 #include "core/Theme.h"
 #include "ui/screens/ChatListScreen.h"
 #include "ui/screens/ChatScreen.h"
+#include "ui/screens/EventDetailScreen.h"
 #include "ui/screens/FollowRequestsScreen.h"
+#include "ui/screens/LostFoundDetailScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/StudyRoomsScreen.h"
 #include "ui/screens/YourStoriesScreen.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -176,6 +179,19 @@ void NotificationScreen::openPost(int postId)
         manager.showToast("This post is no longer available.");
         return;
     }
+    // Campus notifications open the campus screen of the item (claims,
+    // matches) or event (attendance, check-in); other posts open as usual.
+    AppServices& app = services();
+    if (app.campusEvents.findEvent(postId) != nullptr)
+    {
+        manager.push(new EventDetailScreen(manager, postId));
+        return;
+    }
+    if (app.lostFound.findItem(postId) != nullptr)
+    {
+        manager.push(new LostFoundDetailScreen(manager, postId));
+        return;
+    }
     Screen::openPost(postId);
 }
 
@@ -219,6 +235,11 @@ void NotificationScreen::openMessageRequests()
 void NotificationScreen::openYourStories()
 {
     manager.push(new YourStoriesScreen(manager));
+}
+
+void NotificationScreen::openStudyRooms()
+{
+    manager.push(new StudyRoomsScreen(manager));
 }
 
 Icons::Type NotificationScreen::iconFor(const std::string& iconName)
@@ -346,7 +367,8 @@ void NotificationScreen::draw(Rectangle area) const
 
         // Avatar with a small round icon showing the kind of notification.
         Account* actor = app.users.findAccount(actorIds[i]);
-        std::string name = app.users.getDisplayName(actorIds[i]);
+        // Actor 0 = FASTagram itself (e.g. moderation hid a post automatically).
+        std::string name = actorIds[i] == 0 ? "FASTagram" : app.users.getDisplayName(actorIds[i]);
         Avatar avatar(name);
         if (actor != nullptr)
         {

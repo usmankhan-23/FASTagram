@@ -18,12 +18,17 @@ static const char MAGIC_TEXT[4] = { 'F', 'T', 'G', '1' };
 // backup without one of them is incomplete); tags.txt can be rebuilt and
 // activity.log only grows, so they are copied when they exist. stories.dat
 // (S1, R5) is optional too: backups made before stories existed have none.
-static const int DATA_FILE_COUNT = 12;
+// The same is true for the files of the later campus features: saved posts,
+// events, marketplace, study rooms, lost and found, moderation (and its
+// readable reports.txt queue) and analytics.
+static const int DATA_FILE_COUNT = 20;
 static const int REQUIRED_FILE_COUNT = 9;
 static const char* DATA_FILES[DATA_FILE_COUNT] = {
     "users.dat", "follows.dat", "groups.dat", "posts.dat", "comments.dat",
     "messages.dat", "notifications.dat", "config.txt", "users_index.txt",
-    "tags.txt", "activity.log", "stories.dat"
+    "tags.txt", "activity.log", "stories.dat",
+    "saved.dat", "events.dat", "market.dat", "rooms.dat", "lostfound.dat",
+    "moderation.dat", "analytics.dat", "reports.txt"
 };
 static const char* RESTORE_MARKER = "restore_pending.txt";
 
@@ -31,10 +36,12 @@ static const char* RESTORE_MARKER = "restore_pending.txt";
 // that write the files hold the same numbers, e.g. follows.dat = version 2.)
 static std::int32_t newestVersionOf(const std::string& fileName)
 {
-    if (fileName == "follows.dat" || fileName == "posts.dat" || fileName == "messages.dat")
+    if (fileName == "follows.dat" || fileName == "posts.dat" || fileName == "messages.dat" ||
+        fileName == "stories.dat")
     {
         return 2;   // follows.dat: Relation Ids; posts.dat: P9 states;
-                    // messages.dat: reactions, unsend and requests (M4, M5)
+                    // messages.dat: reactions, unsend and requests (M4, M5);
+                    // stories.dat: video stories (B1)
     }
     return FileManager::FILE_VERSION;
 }
@@ -731,9 +738,11 @@ void FileManager::copyBackupIntoData(const std::string& folderPath) const
         }
         if (!exists)
         {
-            // A backup from before stories existed restores "no stories":
-            // the current stories.dat (already kept in the safety copy) goes.
-            if (fileName == "stories.dat")
+            // A backup from before stories (or a later optional file)
+            // existed restores "none": the current file (already kept in the
+            // safety copy) goes.
+            if (i >= REQUIRED_FILE_COUNT && fileName.size() > 4 &&
+                fileName.substr(fileName.size() - 4) == ".dat")
             {
                 std::error_code ignored;
                 std::filesystem::remove(getFilePath(fileName), ignored);

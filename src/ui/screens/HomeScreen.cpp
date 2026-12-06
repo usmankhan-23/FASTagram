@@ -4,17 +4,23 @@
 #include "services/FollowingOnlyOrder.h"
 #include "services/MostLikedOrder.h"
 #include "services/NewestFirstOrder.h"
+#include "ui/screens/CampusHubScreen.h"
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/ChatListScreen.h"
+#include "ui/screens/ReelsScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/StoryComposerScreen.h"
 #include "ui/screens/StoryViewerScreen.h"
 #include "ui/widgets/Easing.h"
 #include "ui/widgets/Fonts.h"
+#include "ui/widgets/TextureCache.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
+static const float REEL_TILE_WIDTH = 96.0f;    // B1: the Reels strip
+static const float REEL_TILE_HEIGHT = 156.0f;
+static const std::size_t MAX_REEL_TILES = 6;
 static const float CARD_GAP = 0.0f;           // posts are separated by a hairline, not a gap
 
 // Entrance motion (see startEntrance).
@@ -28,6 +34,8 @@ HomeScreen::HomeScreen(ScreenManager& screenManager)
       selectedOrder(0),
       hasPinnedNotice(false),
       sortTitleY(0.0f),
+      seeAllReelsButton("See all", Button::TEXT),
+      reelsTitleY(0.0f),
       entranceSeconds(-1.0f),
       entrancePlayed(false)
 {
@@ -65,6 +73,7 @@ bool HomeScreen::showsLogo() const
 void HomeScreen::addTopBarActions(TopBar& bar) const
 {
     bar.setIconAction(0, Icons::SEND, "Messages");
+    bar.setIconAction(1, Icons::MEGAPHONE, "Campus: events, marketplace, study rooms and more");
 }
 
 void HomeScreen::onTopBarAction(int slot)
@@ -72,6 +81,10 @@ void HomeScreen::onTopBarAction(int slot)
     if (slot == 0)
     {
         manager.push(new ChatListScreen(manager));
+    }
+    else if (slot == 1)
+    {
+        manager.push(new CampusHubScreen(manager));
     }
 }
 
@@ -141,6 +154,20 @@ void HomeScreen::refresh()
     }
 
     keepCardMotion(cards, oldCards);   // continue running animations (see Screen.h)
+
+    // B1: the Reels strip (the same visibility rule as the Reels screen).
+    reelIds.clear();
+    reelThumbnails.clear();
+    reelLengths.clear();
+    reelTiles.clear();
+    DynamicArray<Post*> reels = app.posts.getReels(app.me());
+    for (std::size_t i = 0; i < reels.size() && i < MAX_REEL_TILES; i++)
+    {
+        reelIds.push_back(reels[i]->getId());
+        reelThumbnails.push_back(reels[i]->getVideo()->getThumbnailName());
+        reelLengths.push_back(reels[i]->getVideo()->getDurationLabel());
+        reelTiles.push_back(Button("", Button::TEXT));
+    }
 }
 
 void HomeScreen::layoutAll(Rectangle area)
@@ -150,6 +177,24 @@ void HomeScreen::layoutAll(Rectangle area)
     storyRow.setBounds({ area.x, y, area.width, static_cast<float>(StoryRow::ROW_HEIGHT) });
     storyRow.setClipArea(area);
     y += StoryRow::ROW_HEIGHT + Theme::SPACE_S;
+
+    // B1: as many reel tiles as fit across (hidden when there are none).
+    if (!reelIds.empty())
+    {
+        y += Theme::SPACE_S;
+        reelsTitleY = y;
+        float seeAllWidth = Fonts::measureWidth("See all", Theme::FONT_CAPTION + 1, true) + 16.0f;
+        seeAllReelsButton.setBounds({ area.x + area.width - Theme::SPACE_L - seeAllWidth, y - 4.0f, seeAllWidth, 22.0f });
+        y += 22.0f;
+        float tileX = area.x + Theme::SPACE_L;
+        for (std::size_t i = 0; i < reelTiles.size(); i++)
+        {
+            bool fits = tileX + REEL_TILE_WIDTH <= area.x + area.width - Theme::SPACE_L;
+            reelTiles[i].setBounds({ tileX, y, fits ? REEL_TILE_WIDTH : 0.0f, fits ? REEL_TILE_HEIGHT : 0.0f });
+            tileX += REEL_TILE_WIDTH + Theme::SPACE_S;
+        }
+        y += REEL_TILE_HEIGHT + Theme::SPACE_M;
+    }
     sortTitleY = y;
     y += 22.0f;
     float chipX = area.x + Theme::SPACE_L;
@@ -191,6 +236,11 @@ void HomeScreen::update(Rectangle area)
     // Input (only inside the visible part of the scroll view).
     scroll.beginInput();
     storyRow.update();
+    seeAllReelsButton.update();
+    for (std::size_t i = 0; i < reelTiles.size(); i++)
+    {
+        reelTiles[i].update();
+    }
     for (int i = 0; i < ORDER_COUNT; i++)
     {
         sortButtons[i].update();
@@ -211,6 +261,21 @@ void HomeScreen::update(Rectangle area)
     {
         openStoriesOf(storyRow.getClickedAccount());
         return;
+    }
+
+    // B1: a reel tile opens the Reels screen at that reel.
+    if (!reelIds.empty() && seeAllReelsButton.wasClicked())
+    {
+        manager.push(new ReelsScreen(manager, reelIds[0]));
+        return;
+    }
+    for (std::size_t i = 0; i < reelTiles.size(); i++)
+    {
+        if (reelTiles[i].wasClicked())
+        {
+            manager.push(new ReelsScreen(manager, reelIds[i]));
+            return;
+        }
     }
 
     for (int i = 0; i < ORDER_COUNT; i++)
@@ -248,6 +313,26 @@ void HomeScreen::update(Rectangle area)
         refresh();
         layoutAll(area);
     }
+    recordFeedViews(area);
+}
+
+// Creator analytics: a feed card counts as VIEWED once at least half of it
+// is on the screen. The AnalyticsManager counts the same person and post
+// only once per 30 minutes, so asking every frame is safe.
+void HomeScreen::recordFeedViews(Rectangle area)
+{
+    AppServices& app = services();
+    Time now = Time::now();
+    for (std::size_t i = 0; i < cards.size(); i++)
+    {
+        Rectangle box = cards[i].getBounds();
+        float top = box.y > area.y ? box.y : area.y;
+        float bottom = box.y + box.height < area.y + area.height ? box.y + box.height : area.y + area.height;
+        if (box.height > 0.0f && bottom - top >= box.height / 2.0f)
+        {
+            app.analytics.recordView(app.me(), cards[i].getPostId(), AnalyticsRecord::FEED, now);
+        }
+    }
 }
 
 void HomeScreen::draw(Rectangle area) const
@@ -260,6 +345,29 @@ void HomeScreen::draw(Rectangle area) const
     scroll.beginDraw();
     Rectangle rowArea = storyRow.getBounds();
     UiDraw::hairline(rowArea.x, rowArea.y + rowArea.height + Theme::SPACE_S / 2.0f, rowArea.width);
+
+    // B1: the Reels strip.
+    if (!reelIds.empty())
+    {
+        drawSectionTitle("REELS", area.x + Theme::SPACE_L, reelsTitleY);
+        Rectangle seeAll = seeAllReelsButton.getBounds();
+        Fonts::drawText("See all", seeAll.x + 8.0f, seeAll.y + 4.0f, Theme::FONT_CAPTION + 1,
+                        Widget::toRaylib(Theme::current().getLink()), true);
+        for (std::size_t i = 0; i < reelTiles.size(); i++)
+        {
+            Rectangle tile = reelTiles[i].getBounds();
+            if (tile.width <= 0.0f)
+            {
+                continue;   // did not fit across
+            }
+            TextureCache::drawPicture(reelThumbnails[i], tile);
+            UiDraw::videoMark(tile, reelLengths[i]);
+            if (reelTiles[i].isHovered())
+            {
+                DrawRectangleRec(tile, Color{ 255, 255, 255, 40 });
+            }
+        }
+    }
 
     drawSectionTitle("SORT FEED", area.x + Theme::SPACE_L, sortTitleY);
     for (int i = 0; i < ORDER_COUNT; i++)

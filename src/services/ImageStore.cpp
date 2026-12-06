@@ -6,6 +6,7 @@
 #include "core/ErrorState.h"
 #include "core/Time.h"
 #include "raylib.h"
+#include "services/VideoReader.h"
 
 ImageStore::ImageStore()
     : savedCount(0)
@@ -28,7 +29,106 @@ void ImageStore::addImageUser(const ImageUser* user)
 
 std::string ImageStore::getFilePath(const std::string& imageName) const
 {
+    if (isVideoName(imageName))
+    {
+        return "videos/" + imageName;   // B1: video files have their own folder
+    }
     return "images/" + imageName;
+}
+
+bool ImageStore::isVideoName(const std::string& name)
+{
+    std::size_t dot = name.rfind('.');
+    if (dot == std::string::npos)
+    {
+        return false;
+    }
+    std::string extension = name.substr(dot);
+    for (std::size_t i = 0; i < extension.size(); i++)
+    {
+        if (extension[i] >= 'A' && extension[i] <= 'Z')
+        {
+            extension[i] = static_cast<char>(extension[i] - 'A' + 'a');
+        }
+    }
+    return extension == ".mp4" || extension == ".mov" || extension == ".m4v" ||
+           extension == ".wmv" || extension == ".avi";
+}
+
+VideoClip ImageStore::importVideo(const std::string& sourcePath, const std::string& folder, int maxSeconds)
+{
+    if (!isVideoName(sourcePath))
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Choose an MP4, MOV, M4V, WMV or AVI video.");
+        return VideoClip();
+    }
+    std::error_code error;
+    std::uintmax_t bytes = std::filesystem::file_size(sourcePath, error);
+    if (error)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "The video file could not be found.");
+        return VideoClip();
+    }
+    if (bytes > static_cast<std::uintmax_t>(MAX_VIDEO_BYTES))
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Videos can be at most 50 MB.");
+        return VideoClip();
+    }
+
+    // Can Windows play it? This also gives the length and the thumbnail.
+    Picture thumbnail;
+    double seconds = 0.0;
+    std::string problem;
+    if (!VideoReader::readThumbnail(sourcePath, thumbnail, seconds, problem))
+    {
+        ErrorState::report(ErrorState::VALIDATION, problem);
+        return VideoClip();
+    }
+    if (seconds < 0.5)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "This video is too short to share.");
+        return VideoClip();
+    }
+    if (seconds > maxSeconds + 0.5)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Videos here can be at most " +
+                           std::to_string(maxSeconds) + " seconds long.");
+        return VideoClip();
+    }
+
+    // A new name in resources/videos/<folder>, keeping the extension.
+    std::filesystem::create_directories("videos/" + folder, error);
+    std::string extension = sourcePath.substr(sourcePath.rfind('.'));
+    for (std::size_t i = 0; i < extension.size(); i++)
+    {
+        if (extension[i] >= 'A' && extension[i] <= 'Z')
+        {
+            extension[i] = static_cast<char>(extension[i] - 'A' + 'a');
+        }
+    }
+    std::string videoName;
+    do
+    {
+        savedCount++;
+        videoName = folder + "/video_" + std::to_string(Time::now().getSeconds()) + "_" +
+                    std::to_string(savedCount) + extension;
+    } while (exists(videoName));
+
+    std::filesystem::copy_file(sourcePath, getFilePath(videoName), error);
+    if (error)
+    {
+        std::filesystem::remove(getFilePath(videoName), error);
+        ErrorState::report(ErrorState::FILE, "Could not copy the video into FASTagram.");
+        return VideoClip();
+    }
+
+    std::string thumbnailName = saveUserPicture(thumbnail, folder, "video_");
+    if (thumbnailName.empty())
+    {
+        std::filesystem::remove(getFilePath(videoName), error);   // nothing half-imported stays
+        return VideoClip();
+    }
+    return VideoClip(videoName, thumbnailName, static_cast<int>(seconds * 1000.0 + 0.5));
 }
 
 bool ImageStore::exists(const std::string& imageName) const
@@ -57,6 +157,11 @@ DynamicArray<std::string> ImageStore::listAppImages() const
                 break;
             }
             std::string extension = files->path().extension().string();
+            std::string fileName = files->path().filename().string();
+            if (fileName.substr(0, 6) == "video_")
+            {
+                continue;   // B1: a video's thumbnail is not a picture to pick
+            }
             if (extension == ".png" || extension == ".jpg" || extension == ".PNG" || extension == ".JPG")
             {
                 names.push_back(std::string(folders[f]) + "/" + files->path().filename().string());

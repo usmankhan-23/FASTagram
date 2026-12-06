@@ -47,6 +47,9 @@ public:
     bool addStudyMember(int groupId, int byAccountId, int newMemberId);
     // Removes a member if allowed (a moderator/owner, or the member leaving).
     bool removeStudyMember(int groupId, int byAccountId, int memberId);
+    // Study rooms: an OPEN room lets anyone join by themselves (the
+    // StudyRoomManager checks that the room is open and not full first).
+    bool joinOpenStudyGroup(int groupId, int accountId);
     bool changeStudyRole(int groupId, int byAccountId, int memberId, GroupRole newRole);
 
     void onEvent(const InteractionEvent& event) override;

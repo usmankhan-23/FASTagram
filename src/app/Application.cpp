@@ -8,6 +8,10 @@
 #include "core/Theme.h"
 #include "models/Account.h"
 #include "models/Chat.h"
+#include "models/Claim.h"
+#include "models/Collection.h"
+#include "models/Listing.h"
+#include "models/StudySession.h"
 #include "models/Comment.h"
 #include "models/Group.h"
 #include "models/Highlight.h"
@@ -34,12 +38,21 @@ Application::Application()
       posts(events, users, groups, visibility, imageStore),
       chats(events, users, imageStore),
       stories(events, users, visibility, imageStore),
+      saved(events, posts, visibility),
+      campusEvents(events, posts, users, visibility),
+      market(events, users, chats, imageStore),
+      rooms(events, groups, users),
+      lostFound(events, posts, users, visibility),
+      moderation(events, posts, users, visibility),
+      analytics(posts, users, saved),
+      recommendations(posts, users, visibility, saved, campusEvents, market, rooms, analytics),
       notifications(users),
       activityLog(textStore),
       search(users, posts, visibility),
       badges(posts),
       services(session, events, users, posts, groups, chats, stories, notifications, search,
-               imageStore, textStore, visibility, badges, usageClock, *this),
+               imageStore, textStore, visibility, badges, usageClock, *this, saved,
+               campusEvents, market, rooms, lostFound, moderation, analytics, recommendations),
       screenManager(services),
       startupError(""),
       saveErrorShown(false)
@@ -50,6 +63,13 @@ Application::Application()
     events.addListener(&groups);          // ... and memberships
     events.addListener(&chats);           // ... and chats
     events.addListener(&stories);         // ... and stories and highlights
+    events.addListener(&saved);           // ... saved posts (after the posts are gone)
+    events.addListener(&campusEvents);    // ... event details and check-ins
+    events.addListener(&market);          // ... listings, interest and reservations
+    events.addListener(&rooms);           // ... session attendance and study minutes
+    events.addListener(&lostFound);       // ... item details and claims
+    events.addListener(&moderation);      // ... reports and moderation standing
+    events.addListener(&analytics);       // likes, comments, shares, saves, follows for creator analytics
     events.addListener(&notifications);   // N1: events become notifications
     events.addListener(&activityLog);     // N3: every event becomes a log line
 
@@ -57,6 +77,7 @@ Application::Application()
     imageStore.addImageUser(&posts);
     imageStore.addImageUser(&chats);
     imageStore.addImageUser(&stories);    // stories AND highlights keep their pictures
+    imageStore.addImageUser(&market);     // listing pictures
 
     // T5: the clock announces the usage reminder; the ScreenManager shows it.
     usageClock.addListener(&screenManager);
@@ -199,6 +220,10 @@ void Application::loadAllData()
     Relation::setNextId(config.getNextId("relation"));
     Story::setNextId(config.getNextId("story"));
     Highlight::setNextId(config.getNextId("highlight"));
+    Collection::setNextId(config.getNextId("collection"));
+    Listing::setNextId(config.getNextId("listing"));
+    StudySession::setNextId(config.getNextId("session"));
+    Claim::setNextId(config.getNextId("claim"));
 
     // 2. The binary files. "fileName" remembers which file is being read,
     //    so a problem message can say which file is damaged.
@@ -286,6 +311,49 @@ void Application::loadDataFiles(std::string& fileName)
     {
         return;
     }
+    // The campus features came later still: each file is optional.
+    fileName = "saved.dat";
+    saved.loadSaved(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    fileName = "events.dat";
+    campusEvents.loadEvents(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    fileName = "market.dat";
+    market.loadListings(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    fileName = "rooms.dat";
+    rooms.loadRooms(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    fileName = "lostfound.dat";
+    lostFound.loadItems(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    fileName = "moderation.dat";
+    moderation.loadModeration(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    fileName = "analytics.dat";
+    analytics.loadAnalytics(fileManager, Time::now());
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     // S3: stories that expired while the program was closed go right away,
     // so they can never be shown again after a restart.
     int expired = stories.removeExpired(Time::now());
@@ -315,6 +383,10 @@ void Application::updateConfig()
     config.setNextId("relation", Relation::getNextId());
     config.setNextId("story", Story::getNextId());
     config.setNextId("highlight", Highlight::getNextId());
+    config.setNextId("collection", Collection::getNextId());
+    config.setNextId("listing", Listing::getNextId());
+    config.setNextId("session", StudySession::getNextId());
+    config.setNextId("claim", Claim::getNextId());
 }
 
 void Application::saveChangedData()
@@ -374,6 +446,41 @@ void Application::saveChangedData()
     if (!ErrorState::hasError() && stories.haveStoriesChanged())
     {
         stories.saveStories(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && saved.haveSavedChanged())
+    {
+        saved.saveSaved(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && campusEvents.haveEventsChanged())
+    {
+        campusEvents.saveEvents(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && market.haveListingsChanged())
+    {
+        market.saveListings(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && rooms.haveRoomsChanged())
+    {
+        rooms.saveRooms(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && lostFound.haveItemsChanged())
+    {
+        lostFound.saveItems(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && moderation.haveModerationChanged())
+    {
+        moderation.saveModeration(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && analytics.haveAnalyticsChanged())
+    {
+        analytics.saveAnalytics(fileManager);
         savedSomething = true;
     }
 
@@ -450,6 +557,41 @@ void Application::saveAllData()
         return;
     }
     stories.saveStories(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    saved.saveSaved(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    campusEvents.saveEvents(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    market.saveListings(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    rooms.saveRooms(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    lostFound.saveItems(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    moderation.saveModeration(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    analytics.saveAnalytics(fileManager);
     if (ErrorState::hasError())
     {
         return;
@@ -588,6 +730,13 @@ void Application::checkBackupLoads(const std::string& backupName) const
     ChatManager trialChats(trialEvents, trialUsers, trialImages);
     NotificationManager trialNotifications(trialUsers);
     StoryManager trialStories(trialEvents, trialUsers, trialVisibility, trialImages);
+    SavedManager trialSaved(trialEvents, trialPosts, trialVisibility);
+    EventManager trialCampusEvents(trialEvents, trialPosts, trialUsers, trialVisibility);
+    MarketplaceManager trialMarket(trialEvents, trialUsers, trialChats, trialImages);
+    StudyRoomManager trialRooms(trialEvents, trialGroups, trialUsers);
+    LostFoundManager trialLostFound(trialEvents, trialPosts, trialUsers, trialVisibility);
+    ModerationManager trialModeration(trialEvents, trialPosts, trialUsers, trialVisibility);
+    AnalyticsManager trialAnalytics(trialPosts, trialUsers, trialSaved);
 
     // Each step runs only while nothing has failed; "fileName" names the
     // file being read, for the message.
@@ -636,6 +785,41 @@ void Application::checkBackupLoads(const std::string& backupName) const
     {
         fileName = "stories.dat";   // optional: a missing file is fine
         trialStories.loadStories(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "saved.dat";     // optional, like every later file
+        trialSaved.loadSaved(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "events.dat";
+        trialCampusEvents.loadEvents(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "market.dat";
+        trialMarket.loadListings(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "rooms.dat";
+        trialRooms.loadRooms(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "lostfound.dat";
+        trialLostFound.loadItems(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "moderation.dat";
+        trialModeration.loadModeration(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "analytics.dat";
+        trialAnalytics.loadAnalytics(backupFiles, Time::now());
     }
     if (ErrorState::hasError())
     {

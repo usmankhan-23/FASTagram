@@ -83,3 +83,38 @@ DynamicArray<std::string> TextParser::findWordsAfter(const std::string& text, ch
     }
     return words;
 }
+
+bool TextParser::parseWholeNumber(const std::string& text, int& value)
+{
+    std::string digits = trim(text);
+    if (digits.empty() || digits.size() > 9)
+    {
+        return false;   // nothing typed, or too big for an int
+    }
+    int result = 0;
+    for (std::size_t i = 0; i < digits.size(); i++)
+    {
+        if (digits[i] < '0' || digits[i] > '9')
+        {
+            return false;
+        }
+        result = result * 10 + (digits[i] - '0');
+    }
+    value = result;
+    return true;
+}
+
+std::string TextParser::trim(const std::string& text)
+{
+    std::size_t start = 0;
+    while (start < text.size() && (text[start] == ' ' || text[start] == '\t'))
+    {
+        start++;
+    }
+    std::size_t end = text.size();
+    while (end > start && (text[end - 1] == ' ' || text[end - 1] == '\t'))
+    {
+        end--;
+    }
+    return text.substr(start, end - start);
+}
