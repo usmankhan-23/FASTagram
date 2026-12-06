@@ -8,6 +8,7 @@
 #include "core/Theme.h"
 #include "models/Account.h"
 #include "models/Chat.h"
+#include "models/Collection.h"
 #include "models/Comment.h"
 #include "models/Group.h"
 #include "models/Highlight.h"
@@ -34,12 +35,13 @@ Application::Application()
       posts(events, users, groups, visibility, imageStore),
       chats(events, users, imageStore),
       stories(events, users, visibility, imageStore),
+      saved(events, posts, visibility),
       notifications(users),
       activityLog(textStore),
       search(users, posts, visibility),
       badges(posts),
       services(session, events, users, posts, groups, chats, stories, notifications, search,
-               imageStore, textStore, visibility, badges, usageClock, *this),
+               imageStore, textStore, visibility, badges, usageClock, *this, saved),
       screenManager(services),
       startupError(""),
       saveErrorShown(false)
@@ -50,6 +52,7 @@ Application::Application()
     events.addListener(&groups);          // ... and memberships
     events.addListener(&chats);           // ... and chats
     events.addListener(&stories);         // ... and stories and highlights
+    events.addListener(&saved);           // ... saved posts (after the posts are gone)
     events.addListener(&notifications);   // N1: events become notifications
     events.addListener(&activityLog);     // N3: every event becomes a log line
 
@@ -199,6 +202,7 @@ void Application::loadAllData()
     Relation::setNextId(config.getNextId("relation"));
     Story::setNextId(config.getNextId("story"));
     Highlight::setNextId(config.getNextId("highlight"));
+    Collection::setNextId(config.getNextId("collection"));
 
     // 2. The binary files. "fileName" remembers which file is being read,
     //    so a problem message can say which file is damaged.
@@ -286,6 +290,13 @@ void Application::loadDataFiles(std::string& fileName)
     {
         return;
     }
+    // The campus features came later still: each file is optional.
+    fileName = "saved.dat";
+    saved.loadSaved(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     // S3: stories that expired while the program was closed go right away,
     // so they can never be shown again after a restart.
     int expired = stories.removeExpired(Time::now());
@@ -315,6 +326,7 @@ void Application::updateConfig()
     config.setNextId("relation", Relation::getNextId());
     config.setNextId("story", Story::getNextId());
     config.setNextId("highlight", Highlight::getNextId());
+    config.setNextId("collection", Collection::getNextId());
 }
 
 void Application::saveChangedData()
@@ -374,6 +386,11 @@ void Application::saveChangedData()
     if (!ErrorState::hasError() && stories.haveStoriesChanged())
     {
         stories.saveStories(fileManager);
+        savedSomething = true;
+    }
+    if (!ErrorState::hasError() && saved.haveSavedChanged())
+    {
+        saved.saveSaved(fileManager);
         savedSomething = true;
     }
 
@@ -450,6 +467,11 @@ void Application::saveAllData()
         return;
     }
     stories.saveStories(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    saved.saveSaved(fileManager);
     if (ErrorState::hasError())
     {
         return;
@@ -588,6 +610,7 @@ void Application::checkBackupLoads(const std::string& backupName) const
     ChatManager trialChats(trialEvents, trialUsers, trialImages);
     NotificationManager trialNotifications(trialUsers);
     StoryManager trialStories(trialEvents, trialUsers, trialVisibility, trialImages);
+    SavedManager trialSaved(trialEvents, trialPosts, trialVisibility);
 
     // Each step runs only while nothing has failed; "fileName" names the
     // file being read, for the message.
@@ -636,6 +659,11 @@ void Application::checkBackupLoads(const std::string& backupName) const
     {
         fileName = "stories.dat";   // optional: a missing file is fine
         trialStories.loadStories(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "saved.dat";     // optional, like every later file
+        trialSaved.loadSaved(backupFiles);
     }
     if (ErrorState::hasError())
     {

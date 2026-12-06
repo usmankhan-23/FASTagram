@@ -337,6 +337,7 @@
     <ClInclude Include="src\models\BotAccount.h" />
     <ClInclude Include="src\models\CarouselPost.h" />
     <ClInclude Include="src\models\Chat.h" />
+    <ClInclude Include="src\models\Collection.h" />
     <ClInclude Include="src\models\Comment.h" />
     <ClInclude Include="src\models\CommentLikeNotification.h" />
     <ClInclude Include="src\models\CommentNotification.h" />
@@ -370,6 +371,7 @@
     <ClInclude Include="src\models\Relation.h" />
     <ClInclude Include="src\models\ReplyNotification.h" />
     <ClInclude Include="src\models\RequestAcceptedNotification.h" />
+    <ClInclude Include="src\models\SavedItem.h" />
     <ClInclude Include="src\models\SharedPostMessage.h" />
     <ClInclude Include="src\models\SocietyAccount.h" />
     <ClInclude Include="src\models\Story.h" />
@@ -405,6 +407,7 @@
     <ClInclude Include="src\services\PostManager.h" />
     <ClInclude Include="src\services\ProfileSummary.h" />
     <ClInclude Include="src\services\SampleDataSeeder.h" />
+    <ClInclude Include="src\services\SavedManager.h" />
     <ClInclude Include="src\services\SearchEngine.h" />
     <ClInclude Include="src\services\StoryManager.h" />
     <ClInclude Include="src\services\TextStore.h" />
@@ -417,6 +420,7 @@
     <ClInclude Include="src\ui\screens\CampusScreen.h" />
     <ClInclude Include="src\ui\screens\ChatListScreen.h" />
     <ClInclude Include="src\ui\screens\ChatScreen.h" />
+    <ClInclude Include="src\ui\screens\CollectionScreen.h" />
     <ClInclude Include="src\ui\screens\EditProfileScreen.h" />
     <ClInclude Include="src\ui\screens\ExploreScreen.h" />
     <ClInclude Include="src\ui\screens\FollowRequestsScreen.h" />
@@ -432,6 +436,8 @@
     <ClInclude Include="src\ui\screens\PostDetailScreen.h" />
     <ClInclude Include="src\ui\screens\ProfileScreen.h" />
     <ClInclude Include="src\ui\screens\RestoreBackupScreen.h" />
+    <ClInclude Include="src\ui\screens\SaveToCollectionScreen.h" />
+    <ClInclude Include="src\ui\screens\SavedScreen.h" />
     <ClInclude Include="src\ui\screens\Screen.h" />
     <ClInclude Include="src\ui\screens\ScreenAction.h" />
     <ClInclude Include="src\ui\screens\ScreenManager.h" />
@@ -504,6 +510,7 @@
     <ClCompile Include="src\models\BotAccount.cpp" />
     <ClCompile Include="src\models\CarouselPost.cpp" />
     <ClCompile Include="src\models\Chat.cpp" />
+    <ClCompile Include="src\models\Collection.cpp" />
     <ClCompile Include="src\models\Comment.cpp" />
     <ClCompile Include="src\models\CommentLikeNotification.cpp" />
     <ClCompile Include="src\models\CommentNotification.cpp" />
@@ -537,6 +544,7 @@
     <ClCompile Include="src\models\Relation.cpp" />
     <ClCompile Include="src\models\ReplyNotification.cpp" />
     <ClCompile Include="src\models\RequestAcceptedNotification.cpp" />
+    <ClCompile Include="src\models\SavedItem.cpp" />
     <ClCompile Include="src\models\SharedPostMessage.cpp" />
     <ClCompile Include="src\models\SocietyAccount.cpp" />
     <ClCompile Include="src\models\Story.cpp" />
@@ -568,6 +576,7 @@
     <ClCompile Include="src\services\PostManager.cpp" />
     <ClCompile Include="src\services\ProfileSummary.cpp" />
     <ClCompile Include="src\services\SampleDataSeeder.cpp" />
+    <ClCompile Include="src\services\SavedManager.cpp" />
     <ClCompile Include="src\services\SearchEngine.cpp" />
     <ClCompile Include="src\services\StoryManager.cpp" />
     <ClCompile Include="src\services\TextStore.cpp" />
@@ -579,6 +588,7 @@
     <ClCompile Include="src\ui\screens\CampusScreen.cpp" />
     <ClCompile Include="src\ui\screens\ChatListScreen.cpp" />
     <ClCompile Include="src\ui\screens\ChatScreen.cpp" />
+    <ClCompile Include="src\ui\screens\CollectionScreen.cpp" />
     <ClCompile Include="src\ui\screens\EditProfileScreen.cpp" />
     <ClCompile Include="src\ui\screens\ExploreScreen.cpp" />
     <ClCompile Include="src\ui\screens\FollowRequestsScreen.cpp" />
@@ -594,6 +604,8 @@
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp" />
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp" />
     <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp" />
+    <ClCompile Include="src\ui\screens\SaveToCollectionScreen.cpp" />
+    <ClCompile Include="src\ui\screens\SavedScreen.cpp" />
     <ClCompile Include="src\ui\screens\Screen.cpp" />
     <ClCompile Include="src\ui\screens\ScreenManager.cpp" />
     <ClCompile Include="src\ui\screens\ScreenTransition.cpp" />
@@ -667,6 +679,7 @@
     <Image Include="resources\images\avatars\avatar_4.png" />
     <Image Include="resources\images\avatars\avatar_5.png" />
     <Image Include="resources\images\avatars\avatar_6.png" />
+    <Image Include="resources\images\stories\story_1796465147_1.png" />
     <Image Include="resources\wabbit_alpha.png" />
   </ItemGroup>
   <ItemGroup>

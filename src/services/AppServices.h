@@ -10,6 +10,7 @@
 #include "services/ImageStore.h"
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
+#include "services/SavedManager.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -36,7 +37,7 @@ public:
                 NotificationManager& notifications,
                 SearchEngine& search, ImageStore& images, TextStore& text,
                 const VisibilityRule& visibility, const BadgeManager& badges,
-                UsageClock& usageClock, BackupController& backups);
+                UsageClock& usageClock, BackupController& backups, SavedManager& saved);
 
     Session& session;
     EventHub& events;
@@ -53,6 +54,7 @@ public:
     const BadgeManager& badges;
     UsageClock& usageClock;     // T5: the Settings screen changes the reminder time
     BackupController& backups;  // D4: backup and restore (the Application)
+    SavedManager& saved;        // P8: saved posts and collections
 
     // The signed-in account's Id (a shortcut for session.getCurrentAccountId()).
     int me() const;

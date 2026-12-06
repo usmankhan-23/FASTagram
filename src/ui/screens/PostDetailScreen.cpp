@@ -137,7 +137,9 @@ void PostDetailScreen::onToastAction(int actionId)
         pendingDelete = nullptr;
         refresh();
         manager.showToast("Post restored");
+        return;
     }
+    Screen::onToastAction(actionId);   // e.g. "Add to collection" after a save (P8)
 }
 
 void PostDetailScreen::onShow()

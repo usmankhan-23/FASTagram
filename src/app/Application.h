@@ -18,6 +18,7 @@
 #include "services/ImageStore.h"
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
+#include "services/SavedManager.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -93,6 +94,7 @@ private:
     PostManager posts;
     ChatManager chats;
     StoryManager stories;       // S1-S4 + R5 (stories.dat)
+    SavedManager saved;         // P8 saved posts and collections (saved.dat)
     NotificationManager notifications;
     ActivityLog activityLog;
     SearchEngine search;

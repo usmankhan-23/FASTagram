@@ -67,6 +67,9 @@
     <Filter Include="Game Resource Files\images\avatars">
       <UniqueIdentifier>{8004CF16-6C40-D280-D552-EA77C1AD7A9B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game Resource Files\images\stories">
+      <UniqueIdentifier>{7757B97C-6393-BCE6-CCA5-D4DDB8006501}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Windows Resource Files">
       <UniqueIdentifier>{6B659E97-575F-C7E9-40CC-5DFA2C652D56}</UniqueIdentifier>
     </Filter>
@@ -180,6 +183,9 @@
     <ClInclude Include="src\models\Chat.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\Collection.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\Comment.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -277,6 +283,9 @@
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\RequestAcceptedNotification.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\SavedItem.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\SharedPostMessage.h">
@@ -384,6 +393,9 @@
     <ClInclude Include="src\services\SampleDataSeeder.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\SavedManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\SearchEngine.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -418,6 +430,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\ChatScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\CollectionScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\EditProfileScreen.h">
@@ -463,6 +478,12 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\RestoreBackupScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\SaveToCollectionScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\SavedScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\Screen.h">
@@ -677,6 +698,9 @@
     <ClCompile Include="src\models\Chat.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\Collection.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\Comment.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -776,6 +800,9 @@
     <ClCompile Include="src\models\RequestAcceptedNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\SavedItem.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\SharedPostMessage.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -869,6 +896,9 @@
     <ClCompile Include="src\services\SampleDataSeeder.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\SavedManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\SearchEngine.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
@@ -900,6 +930,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\ChatScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\CollectionScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\EditProfileScreen.cpp">
@@ -945,6 +978,12 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\SaveToCollectionScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\SavedScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\Screen.cpp">
@@ -1153,6 +1192,9 @@
     </Image>
     <Image Include="resources\images\avatars\avatar_6.png">
       <Filter>Game Resource Files\images\avatars</Filter>
+    </Image>
+    <Image Include="resources\images\stories\story_1796465147_1.png">
+      <Filter>Game Resource Files\images\stories</Filter>
     </Image>
     <Image Include="resources\wabbit_alpha.png">
       <Filter>Game Resource Files</Filter>

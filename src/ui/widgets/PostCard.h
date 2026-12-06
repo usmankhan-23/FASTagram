@@ -63,6 +63,10 @@ public:
     bool isOpenItem() const;   // a lost-and-found item that is not claimed yet (X4)
     void setShowCommentLink(bool show);
 
+    // P8: whether the viewer has saved this post (the bookmark is filled).
+    void setSaved(bool isSaved);
+    bool wasSaveRequested() const;      // the bookmark was clicked (the screen asks the SavedManager)
+
     // --- PostPainter: called by the post's paint() ---
     int getViewerId() const override;
     void showPicture(const std::string& imageName) override;
@@ -179,4 +183,9 @@ private:
 
     void drawHeart() const;
     void drawLikeCount(float x, float y) const;
+
+    // P8 save (bookmark) button, on the right of the action row.
+    Button saveButton;
+    bool saved;
+    bool saveRequested;
 };

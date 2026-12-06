@@ -9,13 +9,16 @@
 #include "ui/screens/SharePostScreen.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/screens/PostDetailScreen.h"
+#include "ui/screens/SaveToCollectionScreen.h"
+#include "core/ErrorState.h"
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/TopBar.h"
 #include "ui/widgets/Widget.h"
 
 Screen::Screen(ScreenManager& screenManager)
-    : manager(screenManager)
+    : manager(screenManager),
+      lastSavedPostId(-1)
 {
 }
 
@@ -57,7 +60,11 @@ void Screen::onConfirmResult(int requestId, bool confirmed)
 
 void Screen::onToastAction(int actionId)
 {
-    (void)actionId;
+    // P8: "Add to collection" on the toast that follows a save.
+    if (actionId == SAVE_TOAST_ACTION && lastSavedPostId != -1)
+    {
+        manager.push(new SaveToCollectionScreen(manager, lastSavedPostId));
+    }
 }
 
 AppServices& Screen::services() const
@@ -126,6 +133,7 @@ void Screen::fillCard(PostCard& card, const Post& post) const
         comments += 1 + visible[i]->countAllReplies();
     }
     card.showPost(post, name, type, avatar, comments, app.me());
+    card.setSaved(app.saved.isSaved(app.me(), post.getId()));   // P8
 }
 
 bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool openOnRequest)
@@ -162,6 +170,26 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     if (card.wasShareRequested())
     {
         manager.push(new SharePostScreen(manager, card.getPostId()));   // I4
+    }
+    if (card.wasSaveRequested())
+    {
+        // P8: the SavedManager decides; the toast offers the collections.
+        bool nowSaved = app.saved.toggleSave(app.me(), card.getPostId());
+        if (ErrorState::hasError())
+        {
+            manager.showToast(ErrorState::getMessage());
+            ErrorState::clear();
+        }
+        else if (nowSaved)
+        {
+            lastSavedPostId = card.getPostId();
+            manager.showToast("Saved", "Add to collection", this, SAVE_TOAST_ACTION, 4.0f);
+        }
+        else
+        {
+            manager.showToast("Removed from saved");
+        }
+        card.setSaved(nowSaved);
     }
     return changed;
 }

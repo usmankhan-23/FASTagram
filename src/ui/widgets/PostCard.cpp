@@ -45,6 +45,12 @@ PostCard::PostCard()
     commentButton.setTooltip("Comments");
     shareButton.setIcon(Icons::SEND);
     shareButton.setTooltip("Send in a chat");
+    // P8: the bookmark on the right saves the post (filled while saved).
+    saveButton = Button("", Button::ICON);
+    saveButton.setIcon(Icons::BOOKMARK);
+    saveButton.setTooltip("Save");
+    saved = false;
+    saveRequested = false;
     previousButton.setTooltip("Previous picture");
     nextButton.setTooltip("Next picture");
     avatar.setClickable(true);
@@ -188,6 +194,8 @@ void PostCard::showEvent(const std::string& eventTitle, const std::string& when,
 }
 
 void PostCard::setShowCommentLink(bool show) { showCommentLink = show; }
+void PostCard::setSaved(bool isSaved) { saved = isSaved; }
+bool PostCard::wasSaveRequested() const { return saveRequested; }
 
 bool PostCard::wasOpenRequested() const { return openRequested; }
 bool PostCard::wasShareRequested() const { return shareRequested; }
@@ -374,6 +382,7 @@ float PostCard::layoutCard(float x, float y, float width)
     float commentCountWidth = Fonts::measureWidth(std::to_string(commentCount), Theme::FONT_BODY, true);
     Rectangle commentBounds = commentButton.getBounds();
     shareButton.setBounds({ commentBounds.x + 40.0f + commentCountWidth + 12.0f, cursorY + 2.0f, 40.0f, 40.0f });
+    saveButton.setBounds({ x + width - 46.0f, cursorY + 2.0f, 40.0f, 40.0f });
     cursorY += ACTIONS_HEIGHT;
 
     // Caption under the picture (photo, carousel, lost-and-found).
@@ -409,6 +418,7 @@ void PostCard::update()
     Widget::update();
     openRequested = false;
     shareRequested = false;
+    saveRequested = false;
     authorClicked = false;
     bodyClicked = false;
     likeChanged = false;
@@ -441,6 +451,13 @@ void PostCard::update()
     if (shareButton.wasClicked())
     {
         shareRequested = true;
+    }
+    saveButton.setSelected(saved);
+    saveButton.setTooltip(saved ? "Saved - click to remove" : "Save");
+    saveButton.update();
+    if (saveButton.wasClicked())
+    {
+        saveRequested = true;
     }
 
     avatar.update();
@@ -939,6 +956,7 @@ void PostCard::draw() const
     Fonts::drawText(std::to_string(commentCount), commentArea.x + commentArea.width, countY, Theme::FONT_BODY,
                     toRaylib(theme.getTextMain()), true);
     shareButton.draw();
+    saveButton.draw();
 
     if (kind == PHOTO || kind == CAROUSEL || kind == LOST_FOUND || kind == EVENT)
     {

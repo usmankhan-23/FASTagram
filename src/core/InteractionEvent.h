@@ -65,7 +65,32 @@ public:
         MESSAGE_REQUESTED,      // target = the person asked
         MESSAGE_REQUEST_ACCEPTED,
         MESSAGE_REQUEST_DECLINED,
-        POST_SHARED             // target = the person it was sent to; postId = the post
+        POST_SHARED,            // target = the person it was sent to; postId = the post
+        // Saved posts and collections (P8)
+        POST_SAVED,
+        POST_UNSAVED,
+        COLLECTION_CHANGED,
+        // Campus events
+        EVENT_JOINED,           // target = the event's organiser; postId = the event post
+        EVENT_LEFT,
+        EVENT_UPDATED,          // the organiser changed or cancelled the event
+        EVENT_CHECKED_IN,
+        // Campus marketplace
+        LISTING_CREATED,
+        LISTING_INTEREST,       // target = the seller; detail = the listing title
+        LISTING_STATUS_CHANGED, // target = the buyer (if any); detail = new status
+        // Study rooms
+        ROOM_JOINED,
+        ROOM_LEFT,
+        STUDY_SESSION_ADDED,
+        // Lost and Found 2.0
+        CLAIM_REQUESTED,        // target = the person who posted the item
+        CLAIM_RESOLVED,         // target = the claimant; detail = "accepted" / "rejected"
+        // Anonymous posts and moderation
+        POST_REPORTED,
+        POST_MODERATED,         // target = the author (never shown to others)
+        // Video and reels
+        VIDEO_WATCHED
     };
 
     // actorId          : the account that did it (-1 if nobody)

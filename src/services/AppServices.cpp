@@ -6,7 +6,8 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
                          NotificationManager& notificationManager,
                          SearchEngine& searchEngine, ImageStore& imageStore, TextStore& textStore,
                          const VisibilityRule& visibilityRule, const BadgeManager& badgeManager,
-                         UsageClock& clock, BackupController& backupController)
+                         UsageClock& clock, BackupController& backupController,
+                         SavedManager& savedManager)
     : session(sessionObject),
       events(eventHub),
       users(userManager),
@@ -21,7 +22,8 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
       visibility(visibilityRule),
       badges(badgeManager),
       usageClock(clock),
-      backups(backupController)
+      backups(backupController),
+      saved(savedManager)
 {
 }
 
