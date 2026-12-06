@@ -11,6 +11,10 @@
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
 #include "services/SavedManager.h"
+#include "services/EventManager.h"
+#include "services/MarketplaceManager.h"
+#include "services/StudyRoomManager.h"
+#include "services/LostFoundManager.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -37,7 +41,9 @@ public:
                 NotificationManager& notifications,
                 SearchEngine& search, ImageStore& images, TextStore& text,
                 const VisibilityRule& visibility, const BadgeManager& badges,
-                UsageClock& usageClock, BackupController& backups, SavedManager& saved);
+                UsageClock& usageClock, BackupController& backups, SavedManager& saved,
+                EventManager& campusEvents, MarketplaceManager& market, StudyRoomManager& rooms,
+                LostFoundManager& lostFound);
 
     Session& session;
     EventHub& events;
@@ -55,6 +61,10 @@ public:
     UsageClock& usageClock;     // T5: the Settings screen changes the reminder time
     BackupController& backups;  // D4: backup and restore (the Application)
     SavedManager& saved;        // P8: saved posts and collections
+    EventManager& campusEvents; // campus events (categories, capacity, check-in)
+    MarketplaceManager& market; // campus marketplace
+    StudyRoomManager& rooms;    // study rooms and sessions
+    LostFoundManager& lostFound;// lost and found 2.0 (claims, matching)
 
     // The signed-in account's Id (a shortcut for session.getCurrentAccountId()).
     int me() const;

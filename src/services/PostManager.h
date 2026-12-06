@@ -108,6 +108,13 @@ public:
     void editCaption(int postId, int byAccountId, const std::string& newCaption);           // P5
     bool claimItem(int postId, int byAccountId);                 // X4
 
+    // Campus events (used by the EventManager, which checks its own rules
+    // first): an answer taken back, and the organiser's new title, venue
+    // and time. Both mark posts.dat as changed.
+    bool withdrawEventAnswer(int postId, int accountId);
+    void rescheduleEvent(int postId, int byAccountId, const std::string& title, const std::string& venue,
+                         const Time& startsAt);
+
     // --- P9: archive and pin to the profile ---
     // The RULES live here, once for every screen: only the author, never a
     // study-group post or a notice, and at most MAX_PROFILE_PINS pinned posts

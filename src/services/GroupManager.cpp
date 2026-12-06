@@ -206,6 +206,19 @@ bool GroupManager::addStudyMember(int groupId, int byAccountId, int newMemberId)
     return true;
 }
 
+bool GroupManager::joinOpenStudyGroup(int groupId, int accountId)
+{
+    Group* group = findGroup(groupId);
+    if (group == nullptr || group->getKind() != Group::STUDY || group->isMember(accountId))
+    {
+        return false;
+    }
+    group->addMember(accountId, GroupRole(GroupRole::MEMBER));
+    groupsChanged = true;
+    events.publish(InteractionEvent(InteractionEvent::GROUP_JOINED, accountId, group->getOwnerId(), -1, group->getName()));
+    return true;
+}
+
 bool GroupManager::removeStudyMember(int groupId, int byAccountId, int memberId)
 {
     Group* group = findGroup(groupId);

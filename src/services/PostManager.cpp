@@ -734,6 +734,45 @@ bool PostManager::vote(int postId, int accountId, int option)
     return true;
 }
 
+bool PostManager::withdrawEventAnswer(int postId, int accountId)
+{
+    Post* post = findPost(postId);
+    if (post == nullptr || post->getTypeTag() != Post::TAG_EVENT)
+    {
+        return false;
+    }
+    // Only posts with the event tag are events, so the cast is safe.
+    if (!static_cast<EventPost*>(post)->clearAnswer(accountId))
+    {
+        return false;
+    }
+    postsChanged = true;
+    return true;
+}
+
+void PostManager::rescheduleEvent(int postId, int byAccountId, const std::string& title, const std::string& venue,
+                                  const Time& startsAt)
+{
+    Post* post = findPost(postId);
+    if (post == nullptr || post->getTypeTag() != Post::TAG_EVENT)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "This event no longer exists.");
+        return;
+    }
+    if (post->getAuthorId() != byAccountId)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "Only the organiser can change the event.");
+        return;
+    }
+    static_cast<EventPost*>(post)->reschedule(title, venue, startsAt);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    postsChanged = true;
+    rebuildTagIndex();
+}
+
 Comment* PostManager::addComment(int postId, int authorId, const std::string& text, int parentId)
 {
     Post* post = findPost(postId);

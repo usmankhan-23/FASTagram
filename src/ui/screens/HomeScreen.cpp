@@ -4,6 +4,7 @@
 #include "services/FollowingOnlyOrder.h"
 #include "services/MostLikedOrder.h"
 #include "services/NewestFirstOrder.h"
+#include "ui/screens/CampusHubScreen.h"
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/ChatListScreen.h"
 #include "ui/screens/ScreenManager.h"
@@ -65,6 +66,7 @@ bool HomeScreen::showsLogo() const
 void HomeScreen::addTopBarActions(TopBar& bar) const
 {
     bar.setIconAction(0, Icons::SEND, "Messages");
+    bar.setIconAction(1, Icons::MEGAPHONE, "Campus: events, marketplace, study rooms and more");
 }
 
 void HomeScreen::onTopBarAction(int slot)
@@ -72,6 +74,10 @@ void HomeScreen::onTopBarAction(int slot)
     if (slot == 0)
     {
         manager.push(new ChatListScreen(manager));
+    }
+    else if (slot == 1)
+    {
+        manager.push(new CampusHubScreen(manager));
     }
 }
 

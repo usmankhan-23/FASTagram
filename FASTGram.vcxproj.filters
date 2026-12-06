@@ -177,10 +177,16 @@
     <ClInclude Include="src\models\BotAccount.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\CampusNotification.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\CarouselPost.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\Chat.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\Claim.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\Collection.h">
@@ -196,6 +202,9 @@
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\DeliveryStatus.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\EventInfo.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\EventPost.h">
@@ -225,10 +234,16 @@
     <ClInclude Include="src\models\HighlightItem.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\ItemInfo.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\LikeNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\Likeable.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\Listing.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\LostFoundPost.h">
@@ -312,6 +327,12 @@
     <ClInclude Include="src\models\StudentAccount.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\StudyRoomInfo.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\StudySession.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\TextMessage.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -342,6 +363,9 @@
     <ClInclude Include="src\services\DeletePostAction.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\EventManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\FeedOrder.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -358,6 +382,12 @@
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\ImageUser.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\LostFoundManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\MarketplaceManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\services\MessageFactory.h">
@@ -402,6 +432,9 @@
     <ClInclude Include="src\services\StoryManager.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\StudyRoomManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\TextStore.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -423,6 +456,9 @@
     <ClInclude Include="src\ui\screens\BackAction.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\CampusHubScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\CampusScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
@@ -436,6 +472,15 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\EditProfileScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\EventDetailScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\EventFormScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\EventsScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\ExploreScreen.h">
@@ -456,7 +501,25 @@
     <ClInclude Include="src\ui\screens\LayoutOverlayAction.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\ListingDetailScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ListingFormScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\LoginScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\LostFoundDetailScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\LostFoundFormScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\LostFoundScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\MarketplaceScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\NewPostAction.h">
@@ -522,6 +585,15 @@
     <ClInclude Include="src\ui\screens\StudyGroupScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\StudyRoomFormScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\StudyRoomScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\StudyRoomsScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\SwitchAccountScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
@@ -547,6 +619,9 @@
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Button.h">
+      <Filter>Header Files\ui\widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\ChoiceChips.h">
       <Filter>Header Files\ui\widgets</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\widgets\Easing.h">
@@ -692,10 +767,16 @@
     <ClCompile Include="src\models\BotAccount.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\CampusNotification.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\CarouselPost.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\Chat.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\Claim.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\Collection.cpp">
@@ -711,6 +792,9 @@
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\DeliveryStatus.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\EventInfo.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\EventPost.cpp">
@@ -740,10 +824,16 @@
     <ClCompile Include="src\models\HighlightItem.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\ItemInfo.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\LikeNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\Likeable.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\Listing.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\LostFoundPost.cpp">
@@ -827,6 +917,12 @@
     <ClCompile Include="src\models\StudentAccount.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\StudyRoomInfo.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\StudySession.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\TextMessage.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -851,6 +947,9 @@
     <ClCompile Include="src\services\DeletePostAction.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\EventManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\FeedOrder.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
@@ -864,6 +963,12 @@
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\ImageStore.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\LostFoundManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\MarketplaceManager.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\services\MessageFactory.cpp">
@@ -905,6 +1010,9 @@
     <ClCompile Include="src\services\StoryManager.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\StudyRoomManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\TextStore.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
@@ -923,6 +1031,9 @@
     <ClCompile Include="src\ui\screens\BackAction.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\CampusHubScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\CampusScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
@@ -936,6 +1047,15 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\EditProfileScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\EventDetailScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\EventFormScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\EventsScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\ExploreScreen.cpp">
@@ -956,7 +1076,25 @@
     <ClCompile Include="src\ui\screens\LayoutOverlayAction.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\ListingDetailScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ListingFormScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\LoginScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\LostFoundDetailScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\LostFoundFormScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\LostFoundScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\MarketplaceScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\NewPostAction.cpp">
@@ -1019,6 +1157,15 @@
     <ClCompile Include="src\ui\screens\StudyGroupScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\StudyRoomFormScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\StudyRoomScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\StudyRoomsScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
@@ -1044,6 +1191,9 @@
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Button.cpp">
+      <Filter>Source Files\ui\widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\ChoiceChips.cpp">
       <Filter>Source Files\ui\widgets</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\widgets\Easing.cpp">

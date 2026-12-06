@@ -79,9 +79,11 @@ public:
     // Number of seconds from "earlier" to "later".
     friend std::int64_t operator-(const Time& later, const Time& earlier);
 
-private:
-    // Splits the time into local year, month (1-12), day, hour and minute.
+    // Splits the time into local year, month (1-12), day, hour and minute
+    // (also used by the calendar badges of Campus Events).
     void toLocalParts(int& year, int& month, int& day, int& hour, int& minute) const;
+
+private:
 
     std::int64_t seconds;
 };

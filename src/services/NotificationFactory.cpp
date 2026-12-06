@@ -1,6 +1,7 @@
 #include "services/NotificationFactory.h"
 
 #include "core/ErrorState.h"
+#include "models/CampusNotification.h"
 #include "models/CommentLikeNotification.h"
 #include "models/CommentNotification.h"
 #include "models/FollowNotification.h"
@@ -34,6 +35,32 @@ Notification* NotificationFactory::createForEvent(const InteractionEvent& event,
     case InteractionEvent::STORY_REPLIED:    return new StoryReplyNotification(recipientId, actor, -1);
     case InteractionEvent::MESSAGE_REACTED:  return new MessageReactionNotification(recipientId, actor, -1);
     case InteractionEvent::MESSAGE_REQUESTED: return new MessageRequestNotification(recipientId, actor, -1);
+    // Campus features: the sentence is made here from the event's detail.
+    case InteractionEvent::EVENT_JOINED:
+        return new CampusNotification(recipientId, actor, post, CampusNotification::EVENT,
+                                      "is going to your event \"" + event.getDetail() + "\".");
+    case InteractionEvent::EVENT_UPDATED:
+        return new CampusNotification(recipientId, actor, post, CampusNotification::EVENT, event.getDetail() + ".");
+    case InteractionEvent::LISTING_INTEREST:
+        return new CampusNotification(recipientId, actor, -1, CampusNotification::MARKET,
+                                      "is interested in your listing \"" + event.getDetail() + "\".");
+    case InteractionEvent::LISTING_STATUS_CHANGED:
+        return new CampusNotification(recipientId, actor, -1, CampusNotification::MARKET, event.getDetail() + ".");
+    case InteractionEvent::ROOM_JOINED:
+        return new CampusNotification(recipientId, actor, -1, CampusNotification::STUDY_ROOM,
+                                      "joined your study room (" + event.getDetail() + ").");
+    case InteractionEvent::STUDY_SESSION_ADDED:
+        return new CampusNotification(recipientId, actor, -1, CampusNotification::STUDY_ROOM,
+                                      "planned a study session: " + event.getDetail() + ".");
+    case InteractionEvent::CLAIM_REQUESTED:
+        return new CampusNotification(recipientId, actor, post, CampusNotification::LOST_FOUND,
+                                      "claimed your lost-and-found report \"" + event.getDetail() + "\". Check it and accept or reject.");
+    case InteractionEvent::CLAIM_RESOLVED:
+        return new CampusNotification(recipientId, actor, post, CampusNotification::LOST_FOUND,
+                                      event.getDetail() == "accepted" ? "accepted your claim. Arrange the hand-over in a chat."
+                                                                      : "did not accept your claim.");
+    case InteractionEvent::POST_MODERATED:
+        return new CampusNotification(recipientId, actor, post, CampusNotification::MODERATION, event.getDetail());
     default:
         return nullptr;   // this event does not make a notification
     }
@@ -56,6 +83,7 @@ Notification* NotificationFactory::createEmpty(std::uint8_t typeTag)
     case Notification::TAG_STORY_REPLY:      return new StoryReplyNotification();
     case Notification::TAG_MESSAGE_REACTION: return new MessageReactionNotification();
     case Notification::TAG_MESSAGE_REQUEST:  return new MessageRequestNotification();
+    case Notification::TAG_CAMPUS:           return new CampusNotification();
     }
     ErrorState::report(ErrorState::FILE, "notifications.dat: unknown notification tag " + std::to_string(typeTag) + ".");
     return nullptr;

@@ -29,6 +29,14 @@ public:
     // True for the characters allowed inside a tag, mention or username.
     static bool isNameCharacter(char c);
 
+    // Reads a whole number typed by a person ("2500", " 40 "). Returns false
+    // for anything else (letters, a minus sign, more than 9 digits), so no
+    // exception can ever be thrown (std::stoi would throw).
+    static bool parseWholeNumber(const std::string& text, int& value);
+
+    // The text without spaces and tabs at the start and end.
+    static std::string trim(const std::string& text);
+
 private:
     // Shared code of findTags and findMentions; "marker" is '#' or '@'.
     // Each word is returned only once.

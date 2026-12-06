@@ -19,6 +19,10 @@
 #include "services/NotificationManager.h"
 #include "services/PostManager.h"
 #include "services/SavedManager.h"
+#include "services/EventManager.h"
+#include "services/MarketplaceManager.h"
+#include "services/StudyRoomManager.h"
+#include "services/LostFoundManager.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -95,6 +99,10 @@ private:
     ChatManager chats;
     StoryManager stories;       // S1-S4 + R5 (stories.dat)
     SavedManager saved;         // P8 saved posts and collections (saved.dat)
+    EventManager campusEvents;  // campus events (events.dat)
+    MarketplaceManager market;  // campus marketplace (market.dat)
+    StudyRoomManager rooms;     // study rooms and sessions (rooms.dat)
+    LostFoundManager lostFound; // lost and found 2.0 (lostfound.dat)
     NotificationManager notifications;
     ActivityLog activityLog;
     SearchEngine search;

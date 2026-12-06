@@ -148,9 +148,26 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     }
     if (card.getVoteRequested() != -1)
     {
-        if (!app.posts.vote(card.getPostId(), app.me(), card.getVoteRequested()))
+        if (app.campusEvents.findEvent(card.getPostId()) != nullptr)
         {
-            manager.showToast("Your answer is already counted.");   // poll (P4) or event (X3)
+            // X3 + Campus Events: the EventManager checks capacity, cancelled
+            // and finished events before the post records the answer.
+            if (!app.campusEvents.answer(card.getPostId(), app.me(), card.getVoteRequested(), Time::now()))
+            {
+                if (ErrorState::hasError())
+                {
+                    manager.showToast(ErrorState::getMessage());
+                    ErrorState::clear();
+                }
+                else
+                {
+                    manager.showToast("Your answer is already counted.");
+                }
+            }
+        }
+        else if (!app.posts.vote(card.getPostId(), app.me(), card.getVoteRequested()))
+        {
+            manager.showToast("Your answer is already counted.");   // poll (P4)
         }
         changed = true;
     }
