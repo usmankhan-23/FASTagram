@@ -62,6 +62,9 @@ public:
     bool loadTags(const TextStore& textStore);   // P9: archived posts are left out of the index
     void saveTags(const TextStore& textStore);
     bool havePostsChanged() const;
+    // For a service that changed a post through the post's own steps (e.g.
+    // moderation hiding an anonymous post): posts.dat must be saved.
+    void markPostsChanged();
     bool haveCommentsChanged() const;
     bool haveTagsChanged() const;
 

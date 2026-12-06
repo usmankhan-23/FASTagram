@@ -172,7 +172,7 @@ void BubblePainter::paintSharedPost(int postId)
     }
 
     // Header: the author's name.
-    std::string author = services.users.getDisplayName(post->getAuthorId());
+    std::string author = post->isAnonymous() ? "Anonymous" : services.users.getDisplayName(post->getAuthorId());
     Fonts::drawText(Fonts::fitText(author, cardWidth - 24.0f, Theme::FONT_BODY, true), bubble.x + 12.0f,
                     bubble.y + 13.0f, Theme::FONT_BODY, main, true);
     float y = bubble.y + 44.0f;

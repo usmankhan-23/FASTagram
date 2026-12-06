@@ -15,6 +15,7 @@
 #include "services/MarketplaceManager.h"
 #include "services/StudyRoomManager.h"
 #include "services/LostFoundManager.h"
+#include "services/ModerationManager.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -43,7 +44,7 @@ public:
                 const VisibilityRule& visibility, const BadgeManager& badges,
                 UsageClock& usageClock, BackupController& backups, SavedManager& saved,
                 EventManager& campusEvents, MarketplaceManager& market, StudyRoomManager& rooms,
-                LostFoundManager& lostFound);
+                LostFoundManager& lostFound, ModerationManager& moderation);
 
     Session& session;
     EventHub& events;
@@ -65,6 +66,7 @@ public:
     MarketplaceManager& market; // campus marketplace
     StudyRoomManager& rooms;    // study rooms and sessions
     LostFoundManager& lostFound;// lost and found 2.0 (claims, matching)
+    ModerationManager& moderation; // anonymous posts, reports, admin review
 
     // The signed-in account's Id (a shortcut for session.getCurrentAccountId()).
     int me() const;

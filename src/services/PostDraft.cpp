@@ -3,6 +3,7 @@
 PostDraft::PostDraft()
     : kind(PHOTO),
       groupId(-1),
-      lost(true)
+      lost(true),
+      topic(0)
 {
 }

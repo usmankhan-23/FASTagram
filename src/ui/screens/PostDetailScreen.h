@@ -54,6 +54,7 @@ public:
     void draw(Rectangle area) const override;
 
 private:
+    std::string commenterName(int accountId) const;
     static const int DELETE_REQUEST = 1;
     static const int UNDO_ACTION = 1;
 

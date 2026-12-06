@@ -171,6 +171,9 @@
     <ClInclude Include="src\models\AdminAccount.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\AnonymousPost.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\Badge.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -261,6 +264,9 @@
     <ClInclude Include="src\models\MessageRequestNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
+    <ClInclude Include="src\models\ModerationStanding.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
     <ClInclude Include="src\models\NoticeNotification.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
@@ -286,6 +292,9 @@
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\PostHistory.h">
+      <Filter>Header Files\models</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\PostReport.h">
       <Filter>Header Files\models</Filter>
     </ClInclude>
     <ClInclude Include="src\models\ReactionSet.h">
@@ -393,6 +402,9 @@
     <ClInclude Include="src\services\MessageFactory.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
+    <ClInclude Include="src\services\ModerationManager.h">
+      <Filter>Header Files\services</Filter>
+    </ClInclude>
     <ClInclude Include="src\services\MostLikedOrder.h">
       <Filter>Header Files\services</Filter>
     </ClInclude>
@@ -448,6 +460,9 @@
       <Filter>Header Files\services</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\AddToHighlightScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\AnonymousBoardScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\ArchivedPostsScreen.h">
@@ -522,6 +537,9 @@
     <ClInclude Include="src\ui\screens\MarketplaceScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
+    <ClInclude Include="src\ui\screens\ModerationQueueScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
     <ClInclude Include="src\ui\screens\NewPostAction.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
@@ -538,6 +556,9 @@
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\ProfileScreen.h">
+      <Filter>Header Files\ui\screens</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\screens\ReportPostScreen.h">
       <Filter>Header Files\ui\screens</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\screens\RestoreBackupScreen.h">
@@ -764,6 +785,9 @@
     <ClCompile Include="src\models\AdminAccount.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\AnonymousPost.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\BotAccount.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -851,6 +875,9 @@
     <ClCompile Include="src\models\MessageRequestNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
+    <ClCompile Include="src\models\ModerationStanding.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
     <ClCompile Include="src\models\NoticeNotification.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
@@ -876,6 +903,9 @@
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\PostHistory.cpp">
+      <Filter>Source Files\models</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\PostReport.cpp">
       <Filter>Source Files\models</Filter>
     </ClCompile>
     <ClCompile Include="src\models\ReactionSet.cpp">
@@ -974,6 +1004,9 @@
     <ClCompile Include="src\services\MessageFactory.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
+    <ClCompile Include="src\services\ModerationManager.cpp">
+      <Filter>Source Files\services</Filter>
+    </ClCompile>
     <ClCompile Include="src\services\MostLikedOrder.cpp">
       <Filter>Source Files\services</Filter>
     </ClCompile>
@@ -1023,6 +1056,9 @@
       <Filter>Source Files\services</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\AddToHighlightScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\AnonymousBoardScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\ArchivedPostsScreen.cpp">
@@ -1097,6 +1133,9 @@
     <ClCompile Include="src\ui\screens\MarketplaceScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
+    <ClCompile Include="src\ui\screens\ModerationQueueScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\screens\NewPostAction.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
@@ -1113,6 +1152,9 @@
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp">
+      <Filter>Source Files\ui\screens</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\screens\ReportPostScreen.cpp">
       <Filter>Source Files\ui\screens</Filter>
     </ClCompile>
     <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp">

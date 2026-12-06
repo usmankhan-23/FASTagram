@@ -45,6 +45,7 @@ public:
     static const std::uint8_t TAG_NOTICE = 5;
     static const std::uint8_t TAG_LOST_FOUND = 6;
     static const std::uint8_t TAG_EVENT = 7;       // X3
+    static const std::uint8_t TAG_ANONYMOUS = 8;   // anonymous campus post
 
     static const int MAX_CAPTION_LENGTH = 500;
     // posts.dat record layout: version 2 adds the P9 states (archived,
@@ -64,6 +65,11 @@ public:
 
     // --- Optional behaviour with a default ---
     virtual bool isPinned() const;                      // true for notices (X2: pinned above every FEED)
+    // Anonymous campus posts: the author is NEVER shown in the interface
+    // (the Id is still stored, so moderation, limits and account deletion work).
+    virtual bool isAnonymous() const;
+    // Anonymous posts hidden by moderation (reported, waiting for review).
+    virtual bool isHiddenByModeration() const;
     virtual DynamicArray<std::string> getImageNames() const;   // pictures it uses
     virtual std::string getSearchText() const;          // text that search looks in
     virtual std::string getShortText() const;           // one line for lists and exports

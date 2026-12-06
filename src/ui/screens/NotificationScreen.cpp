@@ -367,7 +367,8 @@ void NotificationScreen::draw(Rectangle area) const
 
         // Avatar with a small round icon showing the kind of notification.
         Account* actor = app.users.findAccount(actorIds[i]);
-        std::string name = app.users.getDisplayName(actorIds[i]);
+        // Actor 0 = FASTagram itself (e.g. moderation hid a post automatically).
+        std::string name = actorIds[i] == 0 ? "FASTagram" : app.users.getDisplayName(actorIds[i]);
         Avatar avatar(name);
         if (actor != nullptr)
         {

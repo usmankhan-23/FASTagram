@@ -2,6 +2,7 @@
 
 #include "core/Theme.h"
 #include "core/ErrorState.h"
+#include "ui/screens/ReportPostScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/Fonts.h"
@@ -99,6 +100,12 @@ void PostDetailScreen::addTopBarActions(TopBar& bar) const
     {
         bar.setIconAction(0, Icons::DOTS, "Post options");
     }
+    // Anyone but the author can report a post to the moderators.
+    Post* post = services().posts.findPost(postId);
+    if (pendingDelete == nullptr && !postMissing && post != nullptr && post->getAuthorId() != services().me())
+    {
+        bar.setTextAction(1, "Report");
+    }
 }
 
 void PostDetailScreen::onTopBarAction(int slot)
@@ -106,6 +113,10 @@ void PostDetailScreen::onTopBarAction(int slot)
     if (slot == 0)
     {
         menuOpen = !menuOpen;
+    }
+    else if (slot == 1)
+    {
+        manager.push(new ReportPostScreen(manager, postId));
     }
 }
 
@@ -639,7 +650,7 @@ void PostDetailScreen::update(Rectangle area)
         if (replyButtons[i].wasClicked())
         {
             replyingTo = commentId;
-            replyingToName = app.users.getDisplayName(rowAuthorIds[i]);
+            replyingToName = commenterName(rowAuthorIds[i]);
             commentBox.setFocused(true);
         }
         if (toggleButtons[i].wasClicked())
@@ -767,9 +778,9 @@ void PostDetailScreen::drawRow(int row) const
     }
 
     Account* author = app.users.findAccount(rowAuthorIds[row]);
-    std::string name = app.users.getDisplayName(rowAuthorIds[row]);
+    std::string name = commenterName(rowAuthorIds[row]);
     Avatar avatar(name);
-    if (author != nullptr)
+    if (author != nullptr && name == author->getDisplayName())   // no picture for a hidden author
     {
         avatar.setImage(author->getAvatarName());
     }
@@ -923,4 +934,17 @@ void PostDetailScreen::draw(Rectangle area) const
         }
         deleteMenuButton.draw();
     }
+}
+
+// The name shown for a commenter. On an ANONYMOUS post the author's own
+// comments say "Anonymous (author)", so replying does not reveal them.
+std::string PostDetailScreen::commenterName(int accountId) const
+{
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    if (post != nullptr && post->isAnonymous() && accountId == post->getAuthorId())
+    {
+        return "Anonymous (author)";
+    }
+    return app.users.getDisplayName(accountId);
 }

@@ -9,7 +9,7 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
                          UsageClock& clock, BackupController& backupController,
                          SavedManager& savedManager, EventManager& eventManager,
                          MarketplaceManager& marketplaceManager, StudyRoomManager& studyRoomManager,
-                         LostFoundManager& lostFoundManager)
+                         LostFoundManager& lostFoundManager, ModerationManager& moderationManager)
     : session(sessionObject),
       events(eventHub),
       users(userManager),
@@ -29,7 +29,8 @@ AppServices::AppServices(Session& sessionObject, EventHub& eventHub, UserManager
       campusEvents(eventManager),
       market(marketplaceManager),
       rooms(studyRoomManager),
-      lostFound(lostFoundManager)
+      lostFound(lostFoundManager),
+      moderation(moderationManager)
 {
 }
 

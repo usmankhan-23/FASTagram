@@ -4,6 +4,7 @@
 
 #include "core/TextParser.h"
 #include "core/Theme.h"
+#include "models/AnonymousPost.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/screens/SharePostScreen.h"
@@ -118,7 +119,19 @@ void Screen::fillCard(PostCard& card, const Post& post) const
     std::string type = "";
     std::string avatar = "";
     Account* author = app.users.findAccount(post.getAuthorId());
-    if (author != nullptr)
+    if (post.isAnonymous())
+    {
+        // Anonymous campus post: no name, no picture, no account type - the
+        // chip shows the topic instead.
+        const AnonymousPost& anonymous = static_cast<const AnonymousPost&>(post);   // safe: isAnonymous() says so
+        name = post.getAuthorId() == app.me() ? "Anonymous (you)" : "Anonymous";
+        type = AnonymousPost::getTopicName(anonymous.getTopic());
+        if (post.isHiddenByModeration())
+        {
+            type = "Hidden for review";
+        }
+    }
+    else if (author != nullptr)
     {
         name = author->getDisplayName();
         type = author->getTypeName();
@@ -178,7 +191,11 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     }
     if (card.wasAuthorClicked())
     {
-        openProfile(card.getAuthorId());
+        Post* clicked = app.posts.findPost(card.getPostId());
+        if (clicked == nullptr || !clicked->isAnonymous())   // an anonymous author has no profile link
+        {
+            openProfile(card.getAuthorId());
+        }
     }
     if (card.wasOpenRequested() && openOnRequest)
     {

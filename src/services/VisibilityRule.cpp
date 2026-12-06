@@ -37,6 +37,25 @@ bool VisibilityRule::canSeeStoriesOf(int viewerId, int ownerId) const
 
 bool VisibilityRule::canSeePost(int viewerId, const Post& post) const
 {
+    // ANONYMOUS posts are not linked to the author's account in any way, so
+    // the author's privacy, blocks and mutes are NOT asked (otherwise blocking
+    // someone and watching a post disappear would reveal who wrote it).
+    // Safety comes from reporting and moderation instead: a post hidden for
+    // review is seen only by its author and by admins.
+    if (post.isAnonymous())
+    {
+        Account* viewer = users.findAccount(viewerId);
+        if (viewer == nullptr || users.findAccount(post.getAuthorId()) == nullptr)
+        {
+            return false;
+        }
+        if (post.isHiddenByModeration())
+        {
+            return viewerId == post.getAuthorId() || viewer->canDeleteAnyPost();
+        }
+        return true;
+    }
+
     if (!canSeeAccount(viewerId, post.getAuthorId()))
     {
         return false;
@@ -65,7 +84,9 @@ bool VisibilityRule::canSeePost(int viewerId, const Post& post) const
 
 bool VisibilityRule::showsInDiscovery(int viewerId, const Post& post) const
 {
-    if (!canSeePost(viewerId, post) || post.isArchived())   // P9: archived posts are never discovered
+    // P9: archived posts are never discovered; anonymous posts live only on
+    // the Anonymous board (not in feeds, Explore, tags or search).
+    if (!canSeePost(viewerId, post) || post.isArchived() || post.isAnonymous())
     {
         return false;
     }

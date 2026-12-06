@@ -49,6 +49,16 @@ Post::~Post()
 // Defaults for the optional virtual functions
 // ---------------------------------------------------------------------------
 
+bool Post::isAnonymous() const
+{
+    return false;   // normal posts show their author
+}
+
+bool Post::isHiddenByModeration() const
+{
+    return false;   // only anonymous posts are hidden automatically
+}
+
 bool Post::isPinned() const
 {
     return false;

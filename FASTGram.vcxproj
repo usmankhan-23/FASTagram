@@ -333,6 +333,7 @@
     <ClInclude Include="src\core\UsageListener.h" />
     <ClInclude Include="src\models\Account.h" />
     <ClInclude Include="src\models\AdminAccount.h" />
+    <ClInclude Include="src\models\AnonymousPost.h" />
     <ClInclude Include="src\models\Badge.h" />
     <ClInclude Include="src\models\BotAccount.h" />
     <ClInclude Include="src\models\CampusNotification.h" />
@@ -363,6 +364,7 @@
     <ClInclude Include="src\models\Message.h" />
     <ClInclude Include="src\models\MessageReactionNotification.h" />
     <ClInclude Include="src\models\MessageRequestNotification.h" />
+    <ClInclude Include="src\models\ModerationStanding.h" />
     <ClInclude Include="src\models\NoticeNotification.h" />
     <ClInclude Include="src\models\NoticePost.h" />
     <ClInclude Include="src\models\Notification.h" />
@@ -372,6 +374,7 @@
     <ClInclude Include="src\models\PopularBadge.h" />
     <ClInclude Include="src\models\Post.h" />
     <ClInclude Include="src\models\PostHistory.h" />
+    <ClInclude Include="src\models\PostReport.h" />
     <ClInclude Include="src\models\ReactionSet.h" />
     <ClInclude Include="src\models\Relation.h" />
     <ClInclude Include="src\models\ReplyNotification.h" />
@@ -407,6 +410,7 @@
     <ClInclude Include="src\services\LostFoundManager.h" />
     <ClInclude Include="src\services\MarketplaceManager.h" />
     <ClInclude Include="src\services\MessageFactory.h" />
+    <ClInclude Include="src\services\ModerationManager.h" />
     <ClInclude Include="src\services\MostLikedOrder.h" />
     <ClInclude Include="src\services\NewestFirstOrder.h" />
     <ClInclude Include="src\services\NotificationFactory.h" />
@@ -426,6 +430,7 @@
     <ClInclude Include="src\services\UserManager.h" />
     <ClInclude Include="src\services\VisibilityRule.h" />
     <ClInclude Include="src\ui\screens\AddToHighlightScreen.h" />
+    <ClInclude Include="src\ui\screens\AnonymousBoardScreen.h" />
     <ClInclude Include="src\ui\screens\ArchivedPostsScreen.h" />
     <ClInclude Include="src\ui\screens\BackAction.h" />
     <ClInclude Include="src\ui\screens\CampusHubScreen.h" />
@@ -450,12 +455,14 @@
     <ClInclude Include="src\ui\screens\LostFoundFormScreen.h" />
     <ClInclude Include="src\ui\screens\LostFoundScreen.h" />
     <ClInclude Include="src\ui\screens\MarketplaceScreen.h" />
+    <ClInclude Include="src\ui\screens\ModerationQueueScreen.h" />
     <ClInclude Include="src\ui\screens\NewPostAction.h" />
     <ClInclude Include="src\ui\screens\NewPostScreen.h" />
     <ClInclude Include="src\ui\screens\NotificationScreen.h" />
     <ClInclude Include="src\ui\screens\PeopleListScreen.h" />
     <ClInclude Include="src\ui\screens\PostDetailScreen.h" />
     <ClInclude Include="src\ui\screens\ProfileScreen.h" />
+    <ClInclude Include="src\ui\screens\ReportPostScreen.h" />
     <ClInclude Include="src\ui\screens\RestoreBackupScreen.h" />
     <ClInclude Include="src\ui\screens\SaveToCollectionScreen.h" />
     <ClInclude Include="src\ui\screens\SavedScreen.h" />
@@ -532,6 +539,7 @@
     <ClCompile Include="src\core\UsageClock.cpp" />
     <ClCompile Include="src\models\Account.cpp" />
     <ClCompile Include="src\models\AdminAccount.cpp" />
+    <ClCompile Include="src\models\AnonymousPost.cpp" />
     <ClCompile Include="src\models\BotAccount.cpp" />
     <ClCompile Include="src\models\CampusNotification.cpp" />
     <ClCompile Include="src\models\CarouselPost.cpp" />
@@ -561,6 +569,7 @@
     <ClCompile Include="src\models\Message.cpp" />
     <ClCompile Include="src\models\MessageReactionNotification.cpp" />
     <ClCompile Include="src\models\MessageRequestNotification.cpp" />
+    <ClCompile Include="src\models\ModerationStanding.cpp" />
     <ClCompile Include="src\models\NoticeNotification.cpp" />
     <ClCompile Include="src\models\NoticePost.cpp" />
     <ClCompile Include="src\models\Notification.cpp" />
@@ -570,6 +579,7 @@
     <ClCompile Include="src\models\PopularBadge.cpp" />
     <ClCompile Include="src\models\Post.cpp" />
     <ClCompile Include="src\models\PostHistory.cpp" />
+    <ClCompile Include="src\models\PostReport.cpp" />
     <ClCompile Include="src\models\ReactionSet.cpp" />
     <ClCompile Include="src\models\Relation.cpp" />
     <ClCompile Include="src\models\ReplyNotification.cpp" />
@@ -602,6 +612,7 @@
     <ClCompile Include="src\services\LostFoundManager.cpp" />
     <ClCompile Include="src\services\MarketplaceManager.cpp" />
     <ClCompile Include="src\services\MessageFactory.cpp" />
+    <ClCompile Include="src\services\ModerationManager.cpp" />
     <ClCompile Include="src\services\MostLikedOrder.cpp" />
     <ClCompile Include="src\services\NewestFirstOrder.cpp" />
     <ClCompile Include="src\services\NotificationFactory.cpp" />
@@ -619,6 +630,7 @@
     <ClCompile Include="src\services\UserManager.cpp" />
     <ClCompile Include="src\services\VisibilityRule.cpp" />
     <ClCompile Include="src\ui\screens\AddToHighlightScreen.cpp" />
+    <ClCompile Include="src\ui\screens\AnonymousBoardScreen.cpp" />
     <ClCompile Include="src\ui\screens\ArchivedPostsScreen.cpp" />
     <ClCompile Include="src\ui\screens\BackAction.cpp" />
     <ClCompile Include="src\ui\screens\CampusHubScreen.cpp" />
@@ -643,12 +655,14 @@
     <ClCompile Include="src\ui\screens\LostFoundFormScreen.cpp" />
     <ClCompile Include="src\ui\screens\LostFoundScreen.cpp" />
     <ClCompile Include="src\ui\screens\MarketplaceScreen.cpp" />
+    <ClCompile Include="src\ui\screens\ModerationQueueScreen.cpp" />
     <ClCompile Include="src\ui\screens\NewPostAction.cpp" />
     <ClCompile Include="src\ui\screens\NewPostScreen.cpp" />
     <ClCompile Include="src\ui\screens\NotificationScreen.cpp" />
     <ClCompile Include="src\ui\screens\PeopleListScreen.cpp" />
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp" />
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp" />
+    <ClCompile Include="src\ui\screens\ReportPostScreen.cpp" />
     <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp" />
     <ClCompile Include="src\ui\screens\SaveToCollectionScreen.cpp" />
     <ClCompile Include="src\ui\screens\SavedScreen.cpp" />

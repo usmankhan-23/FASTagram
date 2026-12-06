@@ -2,6 +2,7 @@
 
 #include "core/Theme.h"
 #include "core/Time.h"
+#include "ui/screens/AnonymousBoardScreen.h"
 #include "ui/screens/CampusScreen.h"
 #include "ui/screens/EventsScreen.h"
 #include "ui/screens/LostFoundScreen.h"
@@ -110,6 +111,7 @@ void CampusHubScreen::update(Rectangle area)
         case MARKET:     manager.push(new MarketplaceScreen(manager)); break;
         case ROOMS:      manager.push(new StudyRoomsScreen(manager)); break;
         case LOST_FOUND: manager.push(new LostFoundScreen(manager)); break;
+        case ANONYMOUS:  manager.push(new AnonymousBoardScreen(manager)); break;
         case BOARD:      manager.push(new CampusScreen(manager)); break;
         default:         manager.showToast("Coming in the next step."); break;
         }

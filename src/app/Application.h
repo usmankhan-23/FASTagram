@@ -23,6 +23,7 @@
 #include "services/MarketplaceManager.h"
 #include "services/StudyRoomManager.h"
 #include "services/LostFoundManager.h"
+#include "services/ModerationManager.h"
 #include "services/SearchEngine.h"
 #include "services/StoryManager.h"
 #include "services/TextStore.h"
@@ -103,6 +104,7 @@ private:
     MarketplaceManager market;  // campus marketplace (market.dat)
     StudyRoomManager rooms;     // study rooms and sessions (rooms.dat)
     LostFoundManager lostFound; // lost and found 2.0 (lostfound.dat)
+    ModerationManager moderation; // anonymous posts, reports and review (moderation.dat, reports.txt)
     NotificationManager notifications;
     ActivityLog activityLog;
     SearchEngine search;

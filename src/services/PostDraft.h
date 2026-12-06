@@ -11,7 +11,7 @@
 class PostDraft
 {
 public:
-    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT };
+    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT, ANONYMOUS };
 
     PostDraft();
 
@@ -24,4 +24,5 @@ public:
     std::string place;                    // lost-and-found place or event venue
     std::string when;                     // X3: event date and time as typed, "2026-12-01 15:00"
     bool lost;                            // lost-and-found: lost (true) or found (false)
+    int topic;                            // anonymous post: AnonymousPost::Topic
 };

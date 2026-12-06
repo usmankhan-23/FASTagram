@@ -43,13 +43,14 @@ Application::Application()
       market(events, users, chats, imageStore),
       rooms(events, groups, users),
       lostFound(events, posts, users, visibility),
+      moderation(events, posts, users, visibility),
       notifications(users),
       activityLog(textStore),
       search(users, posts, visibility),
       badges(posts),
       services(session, events, users, posts, groups, chats, stories, notifications, search,
                imageStore, textStore, visibility, badges, usageClock, *this, saved,
-               campusEvents, market, rooms, lostFound),
+               campusEvents, market, rooms, lostFound, moderation),
       screenManager(services),
       startupError(""),
       saveErrorShown(false)
@@ -65,6 +66,7 @@ Application::Application()
     events.addListener(&market);          // ... listings, interest and reservations
     events.addListener(&rooms);           // ... session attendance and study minutes
     events.addListener(&lostFound);       // ... item details and claims
+    events.addListener(&moderation);      // ... reports and moderation standing
     events.addListener(&notifications);   // N1: events become notifications
     events.addListener(&activityLog);     // N3: every event becomes a log line
 
@@ -337,6 +339,12 @@ void Application::loadDataFiles(std::string& fileName)
     {
         return;
     }
+    fileName = "moderation.dat";
+    moderation.loadModeration(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
     // S3: stories that expired while the program was closed go right away,
     // so they can never be shown again after a restart.
     int expired = stories.removeExpired(Time::now());
@@ -456,6 +464,11 @@ void Application::saveChangedData()
         lostFound.saveItems(fileManager);
         savedSomething = true;
     }
+    if (!ErrorState::hasError() && moderation.haveModerationChanged())
+    {
+        moderation.saveModeration(fileManager);
+        savedSomething = true;
+    }
 
     // New records use up Ids, and the theme (T1) or the usage reminder (T5)
     // may have been changed: config.txt is written whenever one changed.
@@ -555,6 +568,11 @@ void Application::saveAllData()
         return;
     }
     lostFound.saveItems(fileManager);
+    if (ErrorState::hasError())
+    {
+        return;
+    }
+    moderation.saveModeration(fileManager);
     if (ErrorState::hasError())
     {
         return;
@@ -698,6 +716,7 @@ void Application::checkBackupLoads(const std::string& backupName) const
     MarketplaceManager trialMarket(trialEvents, trialUsers, trialChats, trialImages);
     StudyRoomManager trialRooms(trialEvents, trialGroups, trialUsers);
     LostFoundManager trialLostFound(trialEvents, trialPosts, trialUsers, trialVisibility);
+    ModerationManager trialModeration(trialEvents, trialPosts, trialUsers, trialVisibility);
 
     // Each step runs only while nothing has failed; "fileName" names the
     // file being read, for the message.
@@ -771,6 +790,11 @@ void Application::checkBackupLoads(const std::string& backupName) const
     {
         fileName = "lostfound.dat";
         trialLostFound.loadItems(backupFiles);
+    }
+    if (!ErrorState::hasError())
+    {
+        fileName = "moderation.dat";
+        trialModeration.loadModeration(backupFiles);
     }
     if (ErrorState::hasError())
     {
