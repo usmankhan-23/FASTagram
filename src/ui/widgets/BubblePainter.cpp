@@ -9,6 +9,7 @@
 #include "ui/widgets/Fonts.h"
 #include "ui/widgets/Icons.h"
 #include "ui/widgets/TextureCache.h"
+#include "ui/widgets/UiDraw.h"
 #include "ui/widgets/Widget.h"
 
 static const float BUBBLE_RADIUS = 18.0f;
@@ -120,6 +121,18 @@ void BubblePainter::paintPicture(const std::string& imageName)
                           static_cast<float>(PHOTO_SIZE), static_cast<float>(PHOTO_SIZE) };
     TextureCache::drawPicture(imageName, picture);
     Widget::drawRoundedOutline(bubble, BUBBLE_RADIUS, 1.0f, Widget::toRaylib(theme.getHairline()));
+}
+
+// B1: a video - drawn like a photo, with the play mark and its length.
+void BubblePainter::paintVideo(const VideoClip& clip)
+{
+    paintPicture(clip.getThumbnailName());
+    if (drawing)
+    {
+        Rectangle picture = { bubble.x + PADDING / 2.0f, bubble.y + PADDING / 2.0f,
+                              static_cast<float>(PHOTO_SIZE), static_cast<float>(PHOTO_SIZE) };
+        UiDraw::videoMark(picture, clip.getDurationLabel());
+    }
 }
 
 // ---------------------------------------------------------------------------

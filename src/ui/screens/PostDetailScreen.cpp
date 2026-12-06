@@ -376,6 +376,20 @@ void PostDetailScreen::layoutScreen(Rectangle area, bool allowScrolling)
     sendButton.setBounds({ x + area.width - 52.0f, rowTop + 12.0f, 40.0f, 40.0f });
 }
 
+// B1: loads the post's video into the player and starts it.
+void PostDetailScreen::startVideo()
+{
+    AppServices& app = services();
+    Post* post = app.posts.findPost(postId);
+    const VideoClip* clip = post == nullptr ? nullptr : post->getVideo();
+    if (clip == nullptr || !player.load(app.images.getFilePath(clip->getVideoName())))
+    {
+        manager.showToast("This video cannot be played.");
+        return;
+    }
+    player.play();
+}
+
 void PostDetailScreen::sendComment()
 {
     std::string text = commentBox.getText();
@@ -601,6 +615,14 @@ void PostDetailScreen::update(Rectangle area)
 
     scroll.beginInput();
     card.update();
+    if (card.isVideo())
+    {
+        player.setBounds(card.getPictureArea());   // the video covers the thumbnail
+        if (player.isLoaded())
+        {
+            player.update();
+        }
+    }
     for (std::size_t i = 0; i < rowCommentIds.size(); i++)
     {
         rowTexts[i].update();
@@ -620,6 +642,10 @@ void PostDetailScreen::update(Rectangle area)
 
     // ----- React -----
     bool changed = handleCard(card, "", false);
+    if (card.wasPlayRequested() && !player.isLoaded())
+    {
+        startVideo();
+    }
     if (card.wasOpenRequested())
     {
         commentBox.setFocused(true);   // the comment icon here means "write a comment"
@@ -868,6 +894,10 @@ void PostDetailScreen::draw(Rectangle area) const
     }
 
     card.draw();
+    if (player.isLoaded())
+    {
+        player.draw();
+    }
 
     // "Comments" with the count beside it in a quieter colour.
     Fonts::drawText("Comments", area.x + Theme::SPACE_L, commentsTitleY, Theme::FONT_BODY,

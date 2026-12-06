@@ -54,6 +54,16 @@ bool StoryManager::loadStories(const FileManager& files)
     {
         return false;
     }
+    // Every story and highlight item reads its record in this file's layout
+    // (version 1 has no videos); afterwards the current layout is set back.
+    Story::setLoadingVersion(version);
+    bool loaded = readStoryRecords(files, in, count);
+    Story::setLoadingVersion(STORIES_FILE_VERSION);
+    return loaded;
+}
+
+bool StoryManager::readStoryRecords(const FileManager& files, std::istream& in, int count)
+{
     for (int i = 0; i < count; i++)
     {
         std::uint8_t tag = 0;
@@ -149,11 +159,16 @@ bool StoryManager::haveStoriesChanged() const
 void StoryManager::eraseStoryAt(std::size_t index)
 {
     std::string picture = stories[index]->getImageName();
+    std::string video = stories[index]->getVideo().getVideoName();   // "" for a picture story
     delete stories[index];
     stories.erase(stories.begin() + index);
     markChanged();
-    // The file goes only if no post, message, story or highlight uses it.
+    // The files go only if no post, message, story or highlight uses them.
     images.deleteIfUnused(picture);
+    if (!video.empty())
+    {
+        images.deleteIfUnused(video);
+    }
 }
 
 void StoryManager::eraseHighlightAt(std::size_t index)
@@ -163,6 +178,10 @@ void StoryManager::eraseHighlightAt(std::size_t index)
     for (std::size_t i = 0; i < items.size(); i++)
     {
         pictures.push_back(items[i].getImageName());
+        if (!items[i].getVideo().isEmpty())
+        {
+            pictures.push_back(items[i].getVideo().getVideoName());   // B1
+        }
     }
     delete highlights[index];
     highlights.erase(highlights.begin() + index);
@@ -214,10 +233,35 @@ Story* StoryManager::findStory(int storyId) const
 
 Story* StoryManager::createStory(int ownerId, const std::string& imageName, const Time& now)
 {
+    if (!checkCanAddStory(ownerId, now))
+    {
+        return nullptr;
+    }
+    return keepNewStory(new Story(ownerId, imageName, now), ownerId);   // the Story checks the rest
+}
+
+Story* StoryManager::createVideoStory(int ownerId, const VideoClip& video, const Time& now)
+{
+    if (!checkCanAddStory(ownerId, now))
+    {
+        return nullptr;
+    }
+    if (video.getDurationSeconds() > ImageStore::MAX_STORY_VIDEO_SECONDS + 0.5)
+    {
+        ErrorState::report(ErrorState::VALIDATION, "A story video can be at most " +
+                           std::to_string(ImageStore::MAX_STORY_VIDEO_SECONDS) + " seconds long.");
+        return nullptr;
+    }
+    return keepNewStory(new Story(ownerId, video, now), ownerId);
+}
+
+// The checks shared by picture and video stories (before an Id is used).
+bool StoryManager::checkCanAddStory(int ownerId, const Time& now) const
+{
     if (users.findAccount(ownerId) == nullptr)
     {
         ErrorState::report(ErrorState::VALIDATION, "Sign in to share a story.");
-        return nullptr;
+        return false;
     }
     int active = 0;
     for (std::size_t i = 0; i < stories.size(); i++)
@@ -230,9 +274,14 @@ Story* StoryManager::createStory(int ownerId, const std::string& imageName, cons
     if (active >= MAX_ACTIVE_STORIES)
     {
         ErrorState::report(ErrorState::VALIDATION, "You already have 30 active stories.");
-        return nullptr;
+        return false;
     }
-    Story* story = new Story(ownerId, imageName, now);   // may report a broken rule
+    return true;
+}
+
+// Keeps a story the constructor accepted; deletes one it refused.
+Story* StoryManager::keepNewStory(Story* story, int ownerId)
+{
     if (ErrorState::hasError())
     {
         delete story;
@@ -478,7 +527,8 @@ Highlight* StoryManager::createHighlight(int ownerId, const std::string& title, 
         ErrorState::report(ErrorState::VALIDATION, "Choose one of your active stories.");
         return nullptr;
     }
-    HighlightItem item(story->getId(), story->getImageName(), story->getCreatedAt());
+    HighlightItem item(story->getId(), story->getImageName(), story->getCreatedAt(),
+                       story->getVideo());   // B1: a video story stays a video
     Highlight* highlight = new Highlight(ownerId, title, item);   // may report a broken rule
     if (ErrorState::hasError())
     {
@@ -533,7 +583,8 @@ void StoryManager::addToHighlight(int highlightId, int byAccountId, int storyId,
         ErrorState::report(ErrorState::VALIDATION, "Choose one of your active stories.");
         return;
     }
-    highlight->addItem(HighlightItem(story->getId(), story->getImageName(), story->getCreatedAt()));
+    highlight->addItem(HighlightItem(story->getId(), story->getImageName(), story->getCreatedAt(),
+                                     story->getVideo()));   // B1: a video story stays a video
     if (!ErrorState::hasError())
     {
         markChanged();
@@ -548,12 +599,14 @@ bool StoryManager::removeFromHighlight(int highlightId, int byAccountId, int sto
         return false;
     }
     std::string picture;
+    std::string video;
     const DynamicArray<HighlightItem>& items = highlight->getItems();
     for (std::size_t i = 0; i < items.size(); i++)
     {
         if (items[i].getStoryId() == storyId)
         {
             picture = items[i].getImageName();
+            video = items[i].getVideo().getVideoName();
         }
     }
     if (!highlight->removeItem(storyId))
@@ -574,9 +627,17 @@ bool StoryManager::removeFromHighlight(int highlightId, int byAccountId, int sto
             }
         }
         images.deleteIfUnused(picture);
+        if (!video.empty())
+        {
+            images.deleteIfUnused(video);
+        }
         return true;
     }
     images.deleteIfUnused(picture);   // e.g. the story itself expired earlier
+    if (!video.empty())
+    {
+        images.deleteIfUnused(video);
+    }
     return false;
 }
 
@@ -633,7 +694,7 @@ bool StoryManager::usesImage(const std::string& imageName) const
 {
     for (std::size_t i = 0; i < stories.size(); i++)
     {
-        if (stories[i]->getImageName() == imageName)
+        if (stories[i]->usesFile(imageName))   // its picture or (B1) its video
         {
             return true;
         }

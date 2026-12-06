@@ -7,6 +7,7 @@
 #include "models/AnonymousPost.h"
 #include "ui/screens/ProfileScreen.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/ReelsScreen.h"
 #include "ui/screens/SharePostScreen.h"
 #include "ui/screens/TagScreen.h"
 #include "ui/screens/PostDetailScreen.h"
@@ -200,6 +201,10 @@ bool Screen::handleCard(PostCard& card, const std::string& ignoredLink, bool ope
     if (card.wasOpenRequested() && openOnRequest)
     {
         openPost(card.getPostId());
+    }
+    if (card.wasPlayRequested() && openOnRequest)
+    {
+        manager.push(new ReelsScreen(manager, card.getPostId()));   // B1: watch it as a reel
     }
     if (card.wasShareRequested())
     {

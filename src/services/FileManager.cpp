@@ -36,10 +36,12 @@ static const char* RESTORE_MARKER = "restore_pending.txt";
 // that write the files hold the same numbers, e.g. follows.dat = version 2.)
 static std::int32_t newestVersionOf(const std::string& fileName)
 {
-    if (fileName == "follows.dat" || fileName == "posts.dat" || fileName == "messages.dat")
+    if (fileName == "follows.dat" || fileName == "posts.dat" || fileName == "messages.dat" ||
+        fileName == "stories.dat")
     {
         return 2;   // follows.dat: Relation Ids; posts.dat: P9 states;
-                    // messages.dat: reactions, unsend and requests (M4, M5)
+                    // messages.dat: reactions, unsend and requests (M4, M5);
+                    // stories.dat: video stories (B1)
     }
     return FileManager::FILE_VERSION;
 }

@@ -6,9 +6,12 @@
 #include "core/DynamicArray.h"
 #include "core/Serializable.h"
 #include "core/Time.h"
+#include "core/VideoClip.h"
 #include "models/ReactionSet.h"
 
-// Story is one picture shared for 24 hours (features S1-S4).
+// Story is one picture - or (B1) one short video - shared for 24 hours
+// (features S1-S4). A video story keeps its thumbnail as imageName, so the
+// story row, rings and replies show it like any picture story.
 //
 // EXPIRY (S3): a story stores two real timestamps, createdAt and expiresAt
 // (= createdAt + exactly 24 hours). Whether it is still shown is decided by
@@ -33,6 +36,8 @@ public:
     // A new story, created now ("createdAt"; tests pass their own time).
     // Reports a validation error (ErrorState) without a picture or owner.
     Story(int ownerId, const std::string& imageName, const Time& createdAt);
+    // B1: a video story; the clip's thumbnail becomes the story's picture.
+    Story(int ownerId, const VideoClip& video, const Time& createdAt);
     Story();   // for loading
 
     // Stories are owned through Story* by the StoryManager; copying one
@@ -45,6 +50,9 @@ public:
     std::string getImageName() const;
     Time getCreatedAt() const;
     Time getExpiresAt() const;
+    const VideoClip& getVideo() const;   // empty for a picture story
+    bool hasVideo() const;
+    bool usesFile(const std::string& fileName) const;   // its picture or its video
 
     // S3: expired once the clock reaches expiresAt.
     bool isExpiredAt(const Time& now) const;
@@ -71,8 +79,16 @@ public:
     static int getNextId();
     static void setNextId(int id);
 
+    // stories.dat record layout: version 1 = picture stories only; version 2
+    // adds a VideoClip at the end of every story (and highlight item). The
+    // StoryManager sets the version of the file being loaded, then sets it back.
+    static const int RECORD_VERSION = 2;
+    static void setLoadingVersion(int version);
+    static int getLoadingVersion();
+
 private:
     static int nextId;
+    static int loadingVersion;
 
     int id;
     int ownerId;
@@ -81,4 +97,5 @@ private:
     Time expiresAt;
     DynamicArray<int> viewerIds;
     ReactionSet reactions;
+    VideoClip video;   // B1 (empty = a picture story)
 };

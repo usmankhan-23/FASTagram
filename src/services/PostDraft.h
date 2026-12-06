@@ -2,6 +2,7 @@
 
 #include <string>
 #include "core/DynamicArray.h"
+#include "core/VideoClip.h"
 
 // PostDraft collects what the New post screen (C1) has filled in, before a
 // post exists. The PostFactory reads it and creates the right kind of post.
@@ -11,7 +12,7 @@
 class PostDraft
 {
 public:
-    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT, ANONYMOUS };
+    enum Kind { PHOTO, TEXT, CAROUSEL, POLL, NOTICE, LOST_FOUND, EVENT, ANONYMOUS, VIDEO };
 
     PostDraft();
 
@@ -25,4 +26,5 @@ public:
     std::string when;                     // X3: event date and time as typed, "2026-12-01 15:00"
     bool lost;                            // lost-and-found: lost (true) or found (false)
     int topic;                            // anonymous post: AnonymousPost::Topic
+    VideoClip video;                      // B1 video post: the imported video
 };

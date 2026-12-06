@@ -43,7 +43,10 @@ static std::wstring toUtf16(const std::string& text)
     return result;
 }
 
-bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath, const std::string& title)
+// Shared by choosePicture() and chooseVideo(): only the list of file types
+// (the "filter") is different.
+static bool chooseFile(void* ownerWindow, std::string& chosenPath, const std::string& title,
+                       const wchar_t* filter)
 {
     wchar_t fileName[PATH_BUFFER_LENGTH] = { 0 };   // the dialog writes the chosen path here
     std::wstring wideTitle = toUtf16(title);        // must live until the dialog closes
@@ -52,7 +55,7 @@ bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath,
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = static_cast<HWND>(ownerWindow);
     // Pairs of "description\0pattern\0", ending with an extra \0.
-    dialog.lpstrFilter = L"Pictures (*.png, *.jpg, *.jpeg)\0*.png;*.jpg;*.jpeg\0";
+    dialog.lpstrFilter = filter;
     dialog.lpstrFile = fileName;
     dialog.nMaxFile = PATH_BUFFER_LENGTH;
     dialog.lpstrTitle = wideTitle.empty() ? nullptr : wideTitle.c_str();   // nullptr = Windows' own "Open"
@@ -68,4 +71,15 @@ bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath,
     }
     chosenPath = toUtf8(fileName);
     return !chosenPath.empty();
+}
+
+bool NativeFilePicker::choosePicture(void* ownerWindow, std::string& chosenPath, const std::string& title)
+{
+    return chooseFile(ownerWindow, chosenPath, title, L"Pictures (*.png, *.jpg, *.jpeg)\0*.png;*.jpg;*.jpeg\0");
+}
+
+bool NativeFilePicker::chooseVideo(void* ownerWindow, std::string& chosenPath, const std::string& title)
+{
+    return chooseFile(ownerWindow, chosenPath, title,
+                      L"Videos (*.mp4, *.mov, *.m4v, *.wmv, *.avi)\0*.mp4;*.mov;*.m4v;*.wmv;*.avi\0");
 }

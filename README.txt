@@ -202,6 +202,15 @@ External libraries
 raylib only (see build/external/raylib-master/LICENSE). Password hashing
 uses Windows CNG (bcrypt.lib), which is part of Windows itself.
 
+Video (bonus B1 - video posts, Reels, video Stories and chat videos) uses
+Windows Media Foundation (mfplat.lib, mfreadwrite.lib, mfuuid.lib,
+ole32.lib), part of Windows 10/11, licensed with Windows; no download is
+needed. Only src/services/VideoReader.cpp includes its headers, so the
+rest of the program never sees Windows types. Limits: videos play WITHOUT
+sound (pictures only), posts up to 60 seconds, Stories up to 30 seconds,
+files up to 50 MB (MP4, MOV, M4V, WMV, AVI). Videos are copied into
+resources/videos/<posts|stories|chat> with a thumbnail PNG.
+
 The interface font is Inter (Regular, SemiBold and Bold; SIL Open Font
 License 1.1), stored in resources/fonts together with its licence. If the
 font files are missing,

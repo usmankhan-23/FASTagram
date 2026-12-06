@@ -65,6 +65,11 @@ std::string Message::getImageName() const
     return "";
 }
 
+std::string Message::getVideoName() const
+{
+    return "";
+}
+
 int Message::getId() const
 {
     return id;

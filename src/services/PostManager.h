@@ -87,6 +87,11 @@ public:
     EventPost* getNextEventBy(int authorId, int viewerId) const;
     DynamicArray<Post*> getLostAndFound(int viewerId) const;
     DynamicArray<Post*> getExplorePosts(int viewerId) const;   // F2: public posts
+    // B1 Reels: every VIDEO post this viewer may discover (the same rule as
+    // Explore: visible, not archived, author not muted), newest first. Unlike
+    // Explore it also includes followed private accounts and group videos the
+    // viewer can see, because VisibilityRule decides each one.
+    DynamicArray<Post*> getReels(int viewerId) const;
     DynamicArray<Post*> getPostsBy(int authorId, int viewerId) const;   // R1
     DynamicArray<Post*> getGroupPosts(int groupId, int viewerId) const; // X6
     DynamicArray<Post*> getPostsWithTag(const std::string& tag, int viewerId) const;   // Q2

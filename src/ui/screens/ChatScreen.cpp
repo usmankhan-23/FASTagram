@@ -5,6 +5,8 @@
 #include "models/Post.h"
 #include "models/SharedPostMessage.h"
 #include "ui/screens/ScreenManager.h"
+#include "ui/screens/VideoViewerScreen.h"
+#include "services/ImageStore.h"
 #include "ui/widgets/Avatar.h"
 #include "ui/widgets/BubblePainter.h"
 #include "ui/widgets/Fonts.h"
@@ -33,6 +35,7 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
       sendButton("", Button::ICON),
       pickerOpen(false),
       browseButton("", Button::TEXT),
+      videoTileButton("", Button::TEXT),
       selectedMessageId(0),
       panelRect({ 0.0f, 0.0f, 0.0f, 0.0f }),
       openPostButton("Open post", Button::TEXT),
@@ -50,6 +53,7 @@ ChatScreen::ChatScreen(ScreenManager& screenManager, int shownChatId)
     sendButton.setIcon(Icons::SEND);
     sendButton.setTooltip("Send");
     browseButton.setTooltip("Browse computer...");
+    videoTileButton.setTooltip("Send a video (up to 60 seconds)");
     unsendButton.setTooltip("Remove it for both of you");
 
     // The pictures that can be sent (from the app image folder).
@@ -229,6 +233,8 @@ void ChatScreen::update(Rectangle area)
         float stripRight = area.x + area.width - Theme::SPACE_L;
         browseButton.setBounds({ thumbX, thumbY, THUMB_SIZE, THUMB_SIZE });
         thumbX += THUMB_SIZE + Theme::SPACE_S;
+        videoTileButton.setBounds({ thumbX, thumbY, THUMB_SIZE, THUMB_SIZE });
+        thumbX += THUMB_SIZE + Theme::SPACE_S;
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
             pictureButtons[i].setBounds({ thumbX, thumbY, THUMB_SIZE, THUMB_SIZE });
@@ -248,11 +254,14 @@ void ChatScreen::update(Rectangle area)
     // are read right here, straight after update(), and kept in these
     // variables: an old click can never fire again when the strip reopens.
     bool browseClicked = false;
+    bool videoClicked = false;
     int pickedPicture = -1;              // index into pictureNames, -1 = none
     if (pickerOpen)
     {
         browseButton.update();
         browseClicked = browseButton.wasClicked();
+        videoTileButton.update();
+        videoClicked = videoTileButton.wasClicked();
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
             pictureButtons[i].update();
@@ -282,6 +291,11 @@ void ChatScreen::update(Rectangle area)
     {
         pickerOpen = false;
         browseForPhoto();        // waits here until the Windows dialog is closed
+    }
+    else if (pickerOpen && videoClicked)
+    {
+        pickerOpen = false;
+        browseForVideo();
     }
     else if (pickerOpen && pickedPicture != -1)
     {
@@ -318,6 +332,12 @@ void ChatScreen::handleBubbleClick(Rectangle listArea)
         if (message == nullptr || message->isUnsent())
         {
             return;   // nothing to do with an unsent message
+        }
+        if (leftClick && !message->getVideoName().empty())
+        {
+            // B1: a video message plays full size.
+            manager.push(new VideoViewerScreen(manager, message->getVideoName(), "Video"));
+            return;
         }
         if (leftClick && message->getTypeTag() == Message::TAG_SHARED_POST)
         {
@@ -547,6 +567,16 @@ void ChatScreen::draw(Rectangle area) const
         DrawRectangleRec(strip, Widget::toRaylib(theme.getBackground()));
         UiDraw::hairline(strip.x, strip.y, strip.width);
         drawBrowseTile();
+        // B1: the "Video..." tile, drawn like the browse tile.
+        Rectangle videoTile = videoTileButton.getBounds();
+        UiDraw::card(videoTile, 6.0f);
+        if (videoTileButton.isHovered())
+        {
+            Widget::drawRoundedOutline(videoTile, 6.0f, 2.0f, Widget::toRaylib(theme.getTextMain()));
+        }
+        UiDraw::playButton({ videoTile.x + videoTile.width / 2.0f, videoTile.y + 20.0f }, 11.0f);
+        Fonts::drawTextCentred("Video", { videoTile.x, videoTile.y + 38.0f, videoTile.width, 14.0f }, Theme::FONT_FINE,
+                               Widget::toRaylib(theme.getTextMain()), true);
         for (std::size_t i = 0; i < pictureButtons.size(); i++)
         {
             if (!pictureButtons[i].isVisible())
@@ -685,6 +715,35 @@ void ChatScreen::browseForPhoto()
         std::string message = ErrorState::getMessage();
         ErrorState::clear();
         app.images.deleteIfUnused(imageName);
+        manager.showToast(message);
+    }
+}
+
+// B1: the Windows "Open" dialog for videos. The ImageStore checks the video
+// and copies it into videos/chat (with a thumbnail in images/chat); only
+// the names are sent. If sending fails, the copied files are removed again.
+void ChatScreen::browseForVideo()
+{
+    std::string path;
+    if (!NativeFilePicker::chooseVideo(GetWindowHandle(), path, "Choose a video to send"))
+    {
+        return;   // Cancel: nothing is sent
+    }
+    AppServices& app = services();
+    VideoClip clip = app.images.importVideo(path, "chat", ImageStore::MAX_VIDEO_SECONDS);
+    if (ErrorState::hasError())
+    {
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
+        return;
+    }
+    app.chats.sendVideo(chatId, app.me(), clip);
+    if (ErrorState::hasError())
+    {
+        std::string message = ErrorState::getMessage();
+        ErrorState::clear();
+        app.images.deleteIfUnused(clip.getVideoName());
+        app.images.deleteIfUnused(clip.getThumbnailName());
         manager.showToast(message);
     }
 }

@@ -109,7 +109,7 @@ bool Highlight::usesImage(const std::string& imageName) const
     }
     for (std::size_t i = 0; i < items.size(); i++)
     {
-        if (items[i].getImageName() == imageName)
+        if (items[i].usesFile(imageName))   // its picture or (B1) its video
         {
             return true;
         }

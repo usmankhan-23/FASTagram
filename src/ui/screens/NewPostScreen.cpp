@@ -12,6 +12,7 @@
 #include "models/NoticePost.h"
 #include "models/PollPost.h"
 #include "models/TextPost.h"
+#include "services/ImageStore.h"
 #include "services/PostDraft.h"
 #include "ui/screens/ScreenManager.h"
 #include "ui/widgets/Fonts.h"
@@ -60,6 +61,9 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
       pickerOpen(false),
       pickerY(0.0f),
       captionBox("Write a caption..."),
+      chooseVideoButton("Choose video...", Button::SECONDARY),
+      removeVideoButton("Remove video", Button::SECONDARY),
+      videoHintY(0.0f),
       textBox("What's on your mind?"),
       questionBox("Ask a question"),
       optionCount(2),
@@ -79,12 +83,15 @@ NewPostScreen::NewPostScreen(ScreenManager& screenManager)
 {
     previewTexture = Texture2D{ 0, 0, 0, 0, 0 };
 
-    const char* kindNames[KIND_COUNT] = { "Photo", "Text", "Carousel", "Poll", "Notice", "Lost & Found", "Event" };
+    // Index = PostDraft::Kind. ANONYMOUS ("") has no chip on this screen.
+    const char* kindNames[KIND_COUNT] = { "Photo", "Text", "Carousel", "Poll", "Notice", "Lost & Found", "Event",
+                                          "", "Video" };
     for (int i = 0; i < KIND_COUNT; i++)
     {
         kindChips[i] = Button(kindNames[i], Button::CHIP);
     }
     kindChips[PostDraft::NOTICE].setTooltip("Only Faculty, Society and Admin accounts can post notices");
+    kindChips[PostDraft::VIDEO].setTooltip("A short video (up to 60 seconds); it also shows in Reels");
 
     const char* filterNames[FILTER_COUNT] = { "Grayscale", "Brightness", "Contrast", "Blur" };
     for (int i = 0; i < FILTER_COUNT; i++)
@@ -138,11 +145,17 @@ NewPostScreen::~NewPostScreen()
         UnloadTexture(previewTexture);
     }
     clearCarousel();   // a draft that was never shared leaves no files behind
+    discardDraftVideo();
 }
 
 std::string NewPostScreen::getTitle() const
 {
     return "New post";
+}
+
+bool NewPostScreen::hasChip(int chipKind)
+{
+    return chipKind != PostDraft::ANONYMOUS;
 }
 
 void NewPostScreen::selectKind(int newKind)
@@ -234,7 +247,15 @@ void NewPostScreen::receiveDroppedFile()
     FilePathList files = LoadDroppedFiles();
     if (files.count > 0)
     {
-        receivePictureFile(files.paths[0]);   // the same import as "Browse computer..."
+        // A video goes to the video import (B1), anything else to the pictures.
+        if (ImageStore::isVideoName(files.paths[0]))
+        {
+            receiveVideoFile(files.paths[0]);
+        }
+        else
+        {
+            receivePictureFile(files.paths[0]);   // the same import as "Browse computer..."
+        }
     }
     UnloadDroppedFiles(files);   // raylib gave us memory for the list; give it back
 }
@@ -280,6 +301,82 @@ void NewPostScreen::receivePictureFile(const std::string& path)
         selectKind(PostDraft::PHOTO);
         usePicture(picture, GetFileName(path.c_str()));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Video (B1)
+// ---------------------------------------------------------------------------
+
+void NewPostScreen::browseForVideo()
+{
+    std::string path;
+    if (NativeFilePicker::chooseVideo(GetWindowHandle(), path, "Choose a video for your post"))
+    {
+        receiveVideoFile(path);
+    }
+}
+
+// The ONE import path for a video (browse or drag-and-drop). Unlike a
+// picture, a video is copied into the app straight away: it is far too big
+// to keep in memory until Share. discardDraftVideo() removes it again if it
+// is never shared.
+void NewPostScreen::receiveVideoFile(const std::string& path)
+{
+    selectKind(PostDraft::VIDEO);
+    discardDraftVideo();   // an earlier, unshared choice
+    VideoClip clip = services().images.importVideo(path, "posts", ImageStore::MAX_VIDEO_SECONDS);
+    if (ErrorState::hasError())
+    {
+        manager.showToast(ErrorState::getMessage());
+        ErrorState::clear();
+        return;
+    }
+    draftVideo = clip;
+    if (!videoPreview.load(services().images.getFilePath(clip.getVideoName())))
+    {
+        manager.showToast("The video was added, but its preview cannot be shown.");
+    }
+}
+
+void NewPostScreen::discardDraftVideo()
+{
+    videoPreview.unload();   // closes the file first (Windows cannot delete an open file)
+    if (draftVideo.isEmpty())
+    {
+        return;
+    }
+    // Only deleted if no post uses them (a shared video is never deleted here).
+    services().images.deleteIfUnused(draftVideo.getVideoName());
+    services().images.deleteIfUnused(draftVideo.getThumbnailName());
+    draftVideo = VideoClip();
+}
+
+float NewPostScreen::layoutVideoSection(float x, float y, float width)
+{
+    if (draftVideo.isEmpty())
+    {
+        chooseVideoButton.setText("Choose video...");
+        chooseVideoButton.setBounds({ x, y, width, static_cast<float>(Theme::BUTTON_HEIGHT) });
+        y += Theme::BUTTON_HEIGHT + Theme::SPACE_S;
+        videoHintY = y;
+        y += 44.0f;
+    }
+    else
+    {
+        float height = width * 0.75f;
+        videoPreview.setBounds({ x, y, width, height });
+        y += height + Theme::SPACE_S;
+        videoHintY = y;
+        y += 24.0f;
+        float half = (width - Theme::SPACE_S) / 2.0f;
+        chooseVideoButton.setText("Choose another...");
+        chooseVideoButton.setBounds({ x, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
+        removeVideoButton.setBounds({ x + half + Theme::SPACE_S, y, half, static_cast<float>(Theme::BUTTON_HEIGHT) });
+        y += Theme::BUTTON_HEIGHT + Theme::SPACE_L;
+    }
+    captionBox.setBounds({ x, y, width, FIELD_HEIGHT });
+    y += FIELD_HEIGHT + FIELD_GAP;
+    return y;
 }
 
 // C3 + C4: gives an editor the crop and the chosen filters. The calls are
@@ -514,6 +611,7 @@ float NewPostScreen::layoutEventSection(float x, float y, float width)
 
 void NewPostScreen::resetForm()
 {
+    discardDraftVideo();   // after a successful share this is already empty
     hasPicture = false;
     pictureName = "";
     editor.reset();
@@ -586,6 +684,10 @@ void NewPostScreen::share()
         draft.place = eventVenueBox.getText();
         draft.caption = captionBox.getText();
     }
+    else if (kind == PostDraft::VIDEO)
+    {
+        draft.video = draftVideo;   // B1: the files were imported when it was chosen
+    }
     // Pictures saved by THIS share. If publishing fails after saving, they
     // are removed again, so a failed Share leaves no unused files.
     DynamicArray<std::string> savedNow;
@@ -644,6 +746,13 @@ void NewPostScreen::share()
         return;
     }
 
+    // A shared video now belongs to its post: resetForm() must not delete it.
+    if (kind == PostDraft::VIDEO)
+    {
+        videoPreview.unload();
+        draftVideo = VideoClip();
+    }
+
     // Publishing returns to Home with the feed refreshed (handbook section 2).
     manager.showToast("Your post was shared.");
     resetForm();
@@ -681,6 +790,10 @@ void NewPostScreen::update(Rectangle area)
     float chipX = x;
     for (int i = 0; i < KIND_COUNT; i++)
     {
+        if (!hasChip(i))
+        {
+            continue;
+        }
         float chipWidth = Fonts::measureWidth(kindChips[i].getText(), Theme::FONT_CAPTION + 1) + 26.0f;
         if (chipX + chipWidth > x + width)
         {
@@ -723,6 +836,10 @@ void NewPostScreen::update(Rectangle area)
     {
         y = layoutEventSection(x, y, width);
     }
+    else if (kind == PostDraft::VIDEO)
+    {
+        y = layoutVideoSection(x, y, width);
+    }
 
     shareButton.setBounds({ x, y, width, static_cast<float>(Theme::BUTTON_HEIGHT) });
     y += Theme::BUTTON_HEIGHT + Theme::SPACE_XL;
@@ -740,7 +857,10 @@ void NewPostScreen::update(Rectangle area)
     scroll.beginInput();
     for (int i = 0; i < KIND_COUNT; i++)
     {
-        kindChips[i].update();
+        if (hasChip(i))
+        {
+            kindChips[i].update();
+        }
     }
     if (kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL)
     {
@@ -811,13 +931,23 @@ void NewPostScreen::update(Rectangle area)
         eventVenueBox.update();
         captionBox.update();
     }
+    else if (kind == PostDraft::VIDEO)
+    {
+        chooseVideoButton.update();
+        if (!draftVideo.isEmpty())
+        {
+            videoPreview.update();
+            removeVideoButton.update();
+        }
+        captionBox.update();
+    }
     shareButton.update();
     scroll.endInput();
 
     // ----- React -----
     for (int i = 0; i < KIND_COUNT; i++)
     {
-        if (kindChips[i].wasClicked())
+        if (hasChip(i) && kindChips[i].wasClicked())
         {
             selectKind(i);
             pickerOpen = false;
@@ -826,6 +956,15 @@ void NewPostScreen::update(Rectangle area)
     if (choosePictureButton.wasClicked())
     {
         pickerOpen = !pickerOpen;
+    }
+    if (kind == PostDraft::VIDEO && chooseVideoButton.wasClicked())
+    {
+        videoPreview.pause();
+        browseForVideo();   // waits here until the dialog is closed
+    }
+    if (kind == PostDraft::VIDEO && !draftVideo.isEmpty() && removeVideoButton.wasClicked())
+    {
+        discardDraftVideo();
     }
     if ((kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL) && browseButton.wasClicked())
     {
@@ -1103,7 +1242,10 @@ void NewPostScreen::draw(Rectangle area) const
     drawSectionTitle("KIND OF POST", contentX, kindTitleY);
     for (int i = 0; i < KIND_COUNT; i++)
     {
-        kindChips[i].draw();
+        if (hasChip(i))
+        {
+            kindChips[i].draw();
+        }
     }
 
     if (kind == PostDraft::PHOTO || kind == PostDraft::CAROUSEL)
@@ -1149,6 +1291,32 @@ void NewPostScreen::draw(Rectangle area) const
         eventTitleBox.draw();
         eventWhenBox.draw();
         eventVenueBox.draw();
+        captionBox.draw();
+    }
+    else if (kind == PostDraft::VIDEO)
+    {
+        const Theme& theme = Theme::current();
+        drawSectionTitle("VIDEO", contentX, sectionTitleY);
+        std::string hint = "MP4, MOV, M4V, WMV or AVI, up to 60 seconds and 50 MB. "
+                           "You can also drag a video onto the window.";
+        if (!draftVideo.isEmpty())
+        {
+            videoPreview.draw();
+            hint = "Length " + draftVideo.getDurationLabel() + ". Click the video to play or pause it.";
+        }
+        Rectangle chooseArea = chooseVideoButton.getBounds();
+        float hintWidth = draftVideo.isEmpty() ? chooseArea.width : chooseArea.width * 2.0f + Theme::SPACE_S;
+        DynamicArray<std::string> lines = Fonts::wrapText(hint, hintWidth, Theme::FONT_CAPTION + 1);
+        for (std::size_t i = 0; i < lines.size() && i < 2; i++)
+        {
+            Fonts::drawText(lines[i], contentX, videoHintY + 2.0f + i * 18.0f, Theme::FONT_CAPTION + 1,
+                            Widget::toRaylib(theme.getTextMuted()));
+        }
+        chooseVideoButton.draw();
+        if (!draftVideo.isEmpty())
+        {
+            removeVideoButton.draw();
+        }
         captionBox.draw();
     }
 

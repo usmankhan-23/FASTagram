@@ -10,6 +10,7 @@
 #include "models/PhotoPost.h"
 #include "models/PollPost.h"
 #include "models/TextPost.h"
+#include "models/VideoPost.h"
 
 // A post constructor that found a broken rule has reported it: the
 // half-made post is deleted here, so an invalid post never leaves the factory.
@@ -58,6 +59,8 @@ Post* PostFactory::createFromDraft(const PostDraft& draft, int authorId)
     }
     case PostDraft::ANONYMOUS:
         return keepIfValid(new AnonymousPost(authorId, draft.caption, draft.topic));
+    case PostDraft::VIDEO:
+        return keepIfValid(new VideoPost(authorId, draft.groupId, draft.caption, draft.video));
     }
     ErrorState::report(ErrorState::VALIDATION, "Choose the kind of post.");
     return nullptr;
@@ -75,6 +78,7 @@ Post* PostFactory::createEmpty(std::uint8_t typeTag)
     case Post::TAG_LOST_FOUND: return new LostFoundPost();
     case Post::TAG_EVENT:      return new EventPost();
     case Post::TAG_ANONYMOUS:  return new AnonymousPost();
+    case Post::TAG_VIDEO:      return new VideoPost();
     }
     ErrorState::report(ErrorState::FILE, "posts.dat: unknown post type tag " + std::to_string(typeTag) + ".");
     return nullptr;

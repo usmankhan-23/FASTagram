@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "raylib.h"
 
 // UiDraw collects the small drawing "recipes" of the FASTagram design
@@ -44,4 +46,12 @@ public:
 
     // The same colour with its opacity multiplied by "opacity" (0..1).
     static Color fade(Color colour, float opacity);
+
+    // B1: a "play" triangle inside a dark see-through circle.
+    static void playButton(Vector2 centre, float radius);
+
+    // B1: what marks a picture as a VIDEO thumbnail - a play button in the
+    // middle and the length ("0:12") in a dark pill in the top-right corner.
+    // An empty label leaves the pill out.
+    static void videoMark(Rectangle picture, const std::string& durationLabel);
 };

@@ -11,6 +11,7 @@
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/ScrollView.h"
 #include "ui/widgets/TextBox.h"
+#include "ui/widgets/VideoPlayer.h"
 
 // PostDetailScreen (screen 05) - one post with its comments.
 //   - Comments and replies (feature I2): add a comment, reply to any
@@ -24,6 +25,9 @@
 //   - Undo delete (feature I7): deleting creates a DeletePostAction; an
 //     "Undo" toast is shown for five seconds. Undo -> the action puts the
 //     post back; otherwise the action is finished and the screen closes.
+//
+//   - B1: a video post plays right here, in place of its thumbnail (the
+//     VideoPlayer is created empty and loads the video on the first click).
 //
 // The screen shows COPIES of the data (rows rebuilt by refresh()) and refers
 // to the post and its comments only by Id.
@@ -78,6 +82,8 @@ private:
     bool postMissing;
     PostCard card;
     ScrollView scroll;
+    VideoPlayer player;   // B1: plays a video post (empty for other kinds)
+    void startVideo();
 
     // One row per comment shown (parallel lists: entry i belongs to row i).
     DynamicArray<int> rowCommentIds;

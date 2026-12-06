@@ -59,6 +59,11 @@ bool Post::isHiddenByModeration() const
     return false;   // only anonymous posts are hidden automatically
 }
 
+const VideoClip* Post::getVideo() const
+{
+    return nullptr;
+}
+
 bool Post::isPinned() const
 {
     return false;

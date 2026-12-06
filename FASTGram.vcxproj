@@ -331,6 +331,7 @@
     <ClInclude Include="src\core\Time.h" />
     <ClInclude Include="src\core\UsageClock.h" />
     <ClInclude Include="src\core\UsageListener.h" />
+    <ClInclude Include="src\core\VideoClip.h" />
     <ClInclude Include="src\models\Account.h" />
     <ClInclude Include="src\models\AdminAccount.h" />
     <ClInclude Include="src\models\AnonymousPost.h" />
@@ -392,6 +393,8 @@
     <ClInclude Include="src\models\StudySession.h" />
     <ClInclude Include="src\models\TextMessage.h" />
     <ClInclude Include="src\models\TextPost.h" />
+    <ClInclude Include="src\models\VideoMessage.h" />
+    <ClInclude Include="src\models\VideoPost.h" />
     <ClInclude Include="src\resource_dir.h" />
     <ClInclude Include="src\services\AccountFactory.h" />
     <ClInclude Include="src\services\ActivityLog.h" />
@@ -428,6 +431,7 @@
     <ClInclude Include="src\services\TextStore.h" />
     <ClInclude Include="src\services\UndoableAction.h" />
     <ClInclude Include="src\services\UserManager.h" />
+    <ClInclude Include="src\services\VideoReader.h" />
     <ClInclude Include="src\services\VisibilityRule.h" />
     <ClInclude Include="src\ui\screens\AddToHighlightScreen.h" />
     <ClInclude Include="src\ui\screens\AnonymousBoardScreen.h" />
@@ -462,6 +466,7 @@
     <ClInclude Include="src\ui\screens\PeopleListScreen.h" />
     <ClInclude Include="src\ui\screens\PostDetailScreen.h" />
     <ClInclude Include="src\ui\screens\ProfileScreen.h" />
+    <ClInclude Include="src\ui\screens\ReelsScreen.h" />
     <ClInclude Include="src\ui\screens\ReportPostScreen.h" />
     <ClInclude Include="src\ui\screens\RestoreBackupScreen.h" />
     <ClInclude Include="src\ui\screens\SaveToCollectionScreen.h" />
@@ -483,6 +488,7 @@
     <ClInclude Include="src\ui\screens\StudyRoomsScreen.h" />
     <ClInclude Include="src\ui\screens\SwitchAccountScreen.h" />
     <ClInclude Include="src\ui\screens\TagScreen.h" />
+    <ClInclude Include="src\ui\screens\VideoViewerScreen.h" />
     <ClInclude Include="src\ui\screens\YourStoriesScreen.h" />
     <ClInclude Include="src\ui\widgets\AnimatedValue.h" />
     <ClInclude Include="src\ui\widgets\AppMark.h" />
@@ -511,6 +517,7 @@
     <ClInclude Include="src\ui\widgets\Toggle.h" />
     <ClInclude Include="src\ui\widgets\TopBar.h" />
     <ClInclude Include="src\ui\widgets\UiDraw.h" />
+    <ClInclude Include="src\ui\widgets\VideoPlayer.h" />
     <ClInclude Include="src\ui\widgets\Widget.h" />
   </ItemGroup>
   <ItemGroup>
@@ -537,6 +544,7 @@
     <ClCompile Include="src\core\ThemeColour.cpp" />
     <ClCompile Include="src\core\Time.cpp" />
     <ClCompile Include="src\core\UsageClock.cpp" />
+    <ClCompile Include="src\core\VideoClip.cpp" />
     <ClCompile Include="src\models\Account.cpp" />
     <ClCompile Include="src\models\AdminAccount.cpp" />
     <ClCompile Include="src\models\AnonymousPost.cpp" />
@@ -597,6 +605,8 @@
     <ClCompile Include="src\models\StudySession.cpp" />
     <ClCompile Include="src\models\TextMessage.cpp" />
     <ClCompile Include="src\models\TextPost.cpp" />
+    <ClCompile Include="src\models\VideoMessage.cpp" />
+    <ClCompile Include="src\models\VideoPost.cpp" />
     <ClCompile Include="src\services\AccountFactory.cpp" />
     <ClCompile Include="src\services\ActivityLog.cpp" />
     <ClCompile Include="src\services\AppServices.cpp" />
@@ -628,6 +638,7 @@
     <ClCompile Include="src\services\StudyRoomManager.cpp" />
     <ClCompile Include="src\services\TextStore.cpp" />
     <ClCompile Include="src\services\UserManager.cpp" />
+    <ClCompile Include="src\services\VideoReader.cpp" />
     <ClCompile Include="src\services\VisibilityRule.cpp" />
     <ClCompile Include="src\ui\screens\AddToHighlightScreen.cpp" />
     <ClCompile Include="src\ui\screens\AnonymousBoardScreen.cpp" />
@@ -662,6 +673,7 @@
     <ClCompile Include="src\ui\screens\PeopleListScreen.cpp" />
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp" />
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp" />
+    <ClCompile Include="src\ui\screens\ReelsScreen.cpp" />
     <ClCompile Include="src\ui\screens\ReportPostScreen.cpp" />
     <ClCompile Include="src\ui\screens\RestoreBackupScreen.cpp" />
     <ClCompile Include="src\ui\screens\SaveToCollectionScreen.cpp" />
@@ -682,6 +694,7 @@
     <ClCompile Include="src\ui\screens\StudyRoomsScreen.cpp" />
     <ClCompile Include="src\ui\screens\SwitchAccountScreen.cpp" />
     <ClCompile Include="src\ui\screens\TagScreen.cpp" />
+    <ClCompile Include="src\ui\screens\VideoViewerScreen.cpp" />
     <ClCompile Include="src\ui\screens\YourStoriesScreen.cpp" />
     <ClCompile Include="src\ui\widgets\AnimatedValue.cpp" />
     <ClCompile Include="src\ui\widgets\AppMark.cpp" />
@@ -710,6 +723,7 @@
     <ClCompile Include="src\ui\widgets\Toggle.cpp" />
     <ClCompile Include="src\ui\widgets\TopBar.cpp" />
     <ClCompile Include="src\ui\widgets\UiDraw.cpp" />
+    <ClCompile Include="src\ui\widgets\VideoPlayer.cpp" />
     <ClCompile Include="src\ui\widgets\Widget.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -557,6 +557,20 @@ DynamicArray<Post*> PostManager::getExplorePosts(int viewerId) const
     return list;
 }
 
+DynamicArray<Post*> PostManager::getReels(int viewerId) const
+{
+    DynamicArray<Post*> list;
+    for (std::size_t i = 0; i < posts.size(); i++)
+    {
+        if (posts[i]->getTypeTag() == Post::TAG_VIDEO && visibility.showsInDiscovery(viewerId, *posts[i]))
+        {
+            list.push_back(posts[i]);
+        }
+    }
+    sortPosts(list, NewestFirstOrder());
+    return list;
+}
+
 DynamicArray<Post*> PostManager::getPostsBy(int authorId, int viewerId) const
 {
     DynamicArray<Post*> list;

@@ -2,6 +2,7 @@
 
 #include <string>
 #include "core/DynamicArray.h"
+#include "core/VideoClip.h"
 
 // PostPainter is the DRAWING CONTEXT that a post draws itself through
 // (handbook section 4, "Where drawing code lives").
@@ -27,6 +28,9 @@ public:
 
     // A photo post: one square picture (imageName is relative to resources/images).
     virtual void showPicture(const std::string& imageName) = 0;
+
+    // B1 a video post: its thumbnail with a play mark and the length.
+    virtual void showVideo(const VideoClip& clip) = 0;
 
     // A carousel: several pictures with arrows and dots.
     virtual void showPictures(const DynamicArray<std::string>& imageNames) = 0;

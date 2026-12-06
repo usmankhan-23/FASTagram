@@ -4,12 +4,14 @@
 #include "core/DynamicArray.h"
 
 #include "core/PictureEditor.h"
+#include "core/VideoClip.h"
 #include "ui/screens/Screen.h"
 #include "ui/widgets/Button.h"
 #include "ui/widgets/PostCard.h"
 #include "ui/widgets/ScrollView.h"
 #include "ui/widgets/Slider.h"
 #include "ui/widgets/TextBox.h"
+#include "ui/widgets/VideoPlayer.h"
 
 // NewPostScreen (screen 04) is the third tab: create and publish a post.
 //   - C1: choose the kind (Photo, Text, Carousel, Poll, Notice, Lost & Found).
@@ -26,6 +28,11 @@
 //     and Cancel costs nothing.
 //   - C4: Grayscale, Brightness, Contrast and Blur, each with its own
 //     strength; they can be STACKED. Every filter is a functor object.
+//   - B1 Video: "Choose video..." (or drag a video file onto the window).
+//     The ImageStore checks and copies it straight away (videos are too big
+//     to keep in memory) and the preview plays it. If the draft is never
+//     shared - another video, Remove, or the screen closing - those files
+//     are deleted again, so nothing unused stays behind.
 //   - Share publishes and returns to Home with the feed refreshed.
 //
 // OWNERSHIP: the preview texture and the carousel thumbnail textures
@@ -46,11 +53,14 @@ public:
     void draw(Rectangle area) const override;
 
 private:
-    static const int KIND_COUNT = 7;     // in the order of PostDraft::Kind
+    // One chip per PostDraft::Kind, in the same order. ANONYMOUS has no chip
+    // here (anonymous posts are written on the Anonymous board): see hasChip().
+    static const int KIND_COUNT = 9;
     static const int FILTER_COUNT = 4;   // Grayscale, Brightness, Contrast, Blur
     static const int MAX_POLL_OPTIONS = 4;
 
     void selectKind(int newKind);
+    static bool hasChip(int chipKind);
     void usePicture(const Picture& picture, const std::string& name);
     void addCarouselPicture(const std::string& imageName);     // from the app image folder
     void addDroppedCarouselPicture(const Picture& picture);    // a dropped/browsed file, kept in memory
@@ -65,6 +75,10 @@ private:
     float layoutPollSection(float x, float y, float width);
     float layoutLostFoundSection(float x, float y, float width);
     float layoutEventSection(float x, float y, float width);   // X3
+    void browseForVideo();                              // B1: Windows Open dialog for videos
+    void receiveVideoFile(const std::string& path);     // B1: shared by browse and drag-and-drop
+    void discardDraftVideo();                           // B1: deletes the files of an unshared video
+    float layoutVideoSection(float x, float y, float width);
     void share();
     void resetForm();
     void drawPictureSection() const;
@@ -108,6 +122,13 @@ private:
     float pickerY;
 
     TextBox captionBox;
+
+    // Video (B1)
+    VideoClip draftVideo;                // imported but not shared yet (empty = none)
+    VideoPlayer videoPreview;            // OWNS its reader and texture (see VideoPlayer)
+    Button chooseVideoButton;
+    Button removeVideoButton;
+    float videoHintY;
 
     // Text
     TextBox textBox;

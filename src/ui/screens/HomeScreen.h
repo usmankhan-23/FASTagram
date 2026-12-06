@@ -61,6 +61,16 @@ private:
 
     float sortTitleY;
 
+    // B1: the REELS strip under the story row - the newest reels this viewer
+    // may see (PostManager::getReels), as tall thumbnails. A click opens the
+    // Reels screen at that reel. Only Ids and names are kept (copies).
+    DynamicArray<int> reelIds;
+    DynamicArray<std::string> reelThumbnails;
+    DynamicArray<std::string> reelLengths;
+    DynamicArray<Button> reelTiles;
+    Button seeAllReelsButton;
+    float reelsTitleY;
+
     // Entrance motion: on the first load (and after choosing another order)
     // the posts fade in and rise a little, one after another. -1 = not playing.
     void startEntrance();
